@@ -38,6 +38,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 - Resetting the interaction, connector, or timer rotation of a layer inside an instance points it at the instance's own layers instead of the main component's, and it follows the main component again (#287).
 - A layer with both a drop shadow and a layer blur keeps the blurred edge of its shadow: the canvas measured how far the layer paints by the larger of the two instead of adding the blur to the shadow, so a canvas bitmap could cut off the shadow's blur and a layer whose shadow was still in view could be left out (#295).
 - A main component cut and then pasted into a selected component set keeps its id, so its instances stay linked to the new variant instead of becoming ordinary layers when the file is opened again (#300).
+- Chat panel with DeepSeek: the default model is now `deepseek-flash`. The previous default, `deepseek-chat`, was discontinued by DeepSeek on 2026-07-24 and is not in its model list, so the context ring had no context window for it (#169).
 
 ## [0.0.6] - 2026-12-02
 
