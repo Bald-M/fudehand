@@ -14,6 +14,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 - *Edit → Find* (⌘F) and `design_find_nodes` also find connectors by the text of their labels (#301).
 - Interaction lines: while the inspector shows its *Prototype* tab, the canvas draws a line from each layer to the frame its *Navigate to* or *Open Overlay* interaction goes to, with the selection's lines standing out and a mark where the frame was deleted. Dragging the selected layer's handle to a frame adds an interaction; dragging a line's arrowhead to another frame changes it, and to empty canvas removes it (#327).
+- *File → Export as HTML…* and `design_export_html` now export layer effects as CSS: drop and inner shadows become `box-shadow` (`text-shadow` on text, `filter: drop-shadow()` on icons and shapes), *Layer Blur* and *Background Blur* become `filter: blur()` and `backdrop-filter: blur()` at the same Gaussian blur as the canvas, *Glass* becomes `backdrop-filter: saturate() blur()` with its tint as a background layer and its highlight as an inset shadow, *3D Transform* becomes `transform: rotateX() rotateY() translateZ()`, and a frame's *Perspective* becomes `perspective` and `perspective-origin`. *Noise*, *Texture*, *Shader*, and the shadows and blurs CSS cannot draw on text, icons, and shapes are named with their parameters in an HTML comment before the element; hidden effects are left out (#225).
 
 ### Changed
 
