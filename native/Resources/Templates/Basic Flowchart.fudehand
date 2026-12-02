@@ -1,0 +1,436 @@
+{
+  "format" : "fudehand.design",
+  "nodes" : [
+    {
+      "children" : [
+        {
+          "connector" : {
+            "cornerRadius" : 8,
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "check",
+              "x" : 0,
+              "y" : 64
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 64
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "start",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 64,
+          "id" : "l1",
+          "name" : "Start to check",
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 0,
+          "x" : 176,
+          "y" : 120
+        },
+        {
+          "connector" : {
+            "cornerRadius" : 8,
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "decide",
+              "x" : 0,
+              "y" : 64
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 64
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "check",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 64,
+          "id" : "l2",
+          "name" : "Check to decision",
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 0,
+          "x" : 176,
+          "y" : 256
+        },
+        {
+          "connector" : {
+            "cornerRadius" : 8,
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "ship",
+              "x" : 0,
+              "y" : 80
+            },
+            "labels" : [
+              {
+                "color" : "#1D1C21",
+                "fontSize" : 12,
+                "placement" : "center",
+                "position" : 0.5,
+                "text" : "Yes"
+              }
+            ],
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 80
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "decide",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 80,
+          "id" : "l3",
+          "name" : "In stock",
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 0,
+          "x" : 176,
+          "y" : 456
+        },
+        {
+          "connector" : {
+            "cornerRadius" : 8,
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "reorder",
+              "x" : 128,
+              "y" : 0
+            },
+            "labels" : [
+              {
+                "color" : "#1D1C21",
+                "fontSize" : 12,
+                "placement" : "center",
+                "position" : 0.5,
+                "text" : "No"
+              }
+            ],
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 128,
+                "y" : 0
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "decide",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 0,
+          "id" : "l4",
+          "name" : "Out of stock",
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 128,
+          "x" : 288,
+          "y" : 388
+        },
+        {
+          "connector" : {
+            "cornerRadius" : 8,
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "end",
+              "x" : 0,
+              "y" : 64
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 64
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "ship",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 64,
+          "id" : "l5",
+          "name" : "Ship to end",
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 0,
+          "x" : 176,
+          "y" : 608
+        },
+        {
+          "connector" : {
+            "cornerRadius" : 8,
+            "end" : {
+              "anchor" : {
+                "x" : 1,
+                "y" : 0.5
+              },
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "check",
+              "x" : 0,
+              "y" : 0
+            },
+            "route" : [
+              {
+                "x" : 240,
+                "y" : 132
+              },
+              {
+                "x" : 240,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 0
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "anchor" : {
+                "x" : 0.5,
+                "y" : 0
+              },
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "reorder",
+              "x" : 240,
+              "y" : 132
+            }
+          },
+          "height" : 132,
+          "id" : "l6",
+          "name" : "Check again",
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 240,
+          "x" : 288,
+          "y" : 220
+        },
+        {
+          "fill" : "#1F6B57",
+          "height" : 56,
+          "id" : "start",
+          "name" : "Start",
+          "shape" : {
+            "kind" : "terminator"
+          },
+          "text" : {
+            "align" : "center",
+            "color" : "#FFFFFF",
+            "content" : "Order received",
+            "fontFamily" : "Avenir Next",
+            "fontSize" : 16,
+            "fontWeight" : 600
+          },
+          "type" : "shape",
+          "width" : 192,
+          "x" : 80,
+          "y" : 64
+        },
+        {
+          "fill" : "#FFFFFF",
+          "height" : 72,
+          "id" : "check",
+          "name" : "Check stock",
+          "shape" : {
+            "kind" : "process"
+          },
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 1
+          },
+          "text" : {
+            "align" : "center",
+            "color" : "#1D1C21",
+            "content" : "Check stock",
+            "fontFamily" : "Avenir Next",
+            "fontSize" : 16,
+            "fontWeight" : 400
+          },
+          "type" : "shape",
+          "width" : 224,
+          "x" : 64,
+          "y" : 184
+        },
+        {
+          "fill" : "#E1EEE9",
+          "height" : 136,
+          "id" : "decide",
+          "name" : "In stock?",
+          "shape" : {
+            "kind" : "decision"
+          },
+          "stroke" : {
+            "color" : "#1F6B57",
+            "width" : 1
+          },
+          "text" : {
+            "align" : "center",
+            "color" : "#1D1C21",
+            "content" : "In stock?",
+            "fontFamily" : "Avenir Next",
+            "fontSize" : 16,
+            "fontWeight" : 500
+          },
+          "type" : "shape",
+          "width" : 224,
+          "x" : 64,
+          "y" : 320
+        },
+        {
+          "fill" : "#FFFFFF",
+          "height" : 72,
+          "id" : "ship",
+          "name" : "Pack and ship",
+          "shape" : {
+            "kind" : "process"
+          },
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 1
+          },
+          "text" : {
+            "align" : "center",
+            "color" : "#1D1C21",
+            "content" : "Pack and ship",
+            "fontFamily" : "Avenir Next",
+            "fontSize" : 16,
+            "fontWeight" : 400
+          },
+          "type" : "shape",
+          "width" : 224,
+          "x" : 64,
+          "y" : 536
+        },
+        {
+          "fill" : "#1F6B57",
+          "height" : 56,
+          "id" : "end",
+          "name" : "End",
+          "shape" : {
+            "kind" : "terminator"
+          },
+          "text" : {
+            "align" : "center",
+            "color" : "#FFFFFF",
+            "content" : "Order complete",
+            "fontFamily" : "Avenir Next",
+            "fontSize" : 16,
+            "fontWeight" : 600
+          },
+          "type" : "shape",
+          "width" : 192,
+          "x" : 80,
+          "y" : 672
+        },
+        {
+          "fill" : "#FFFFFF",
+          "height" : 72,
+          "id" : "reorder",
+          "name" : "Reorder",
+          "shape" : {
+            "kind" : "process"
+          },
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 1
+          },
+          "text" : {
+            "align" : "center",
+            "color" : "#1D1C21",
+            "content" : "Reorder from supplier",
+            "fontFamily" : "Avenir Next",
+            "fontSize" : 16,
+            "fontWeight" : 400
+          },
+          "type" : "shape",
+          "width" : 224,
+          "x" : 416,
+          "y" : 352
+        }
+      ],
+      "fill" : "#F6F5F2",
+      "height" : 792,
+      "id" : "flowchart",
+      "name" : "Basic Flowchart",
+      "type" : "frame",
+      "width" : 704,
+      "x" : 0,
+      "y" : 0
+    }
+  ],
+  "version" : 16
+}

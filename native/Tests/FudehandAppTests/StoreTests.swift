@@ -1060,6 +1060,22 @@ private func colorList(_ result: [String: Any]) -> [String] {
     #expect(try Data(contentsOf: templateURL) == original)
 }
 
+@Test(arguments: [("Mind Map", "思维导图"), ("Concept Map", "concept map"), ("Basic Flowchart", "流程图"), ("Sequence Flow", "时序"),
+                  ("E-commerce ER Model", "ERD")])
+@MainActor func agentFindsAndOpensABundledDiagramTemplate(name: String, query: String) async throws {
+    let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Resources/Templates")
+    let store = FudehandStore(defaults: UserDefaults(suiteName: "fudehand-tests-\(UUID().uuidString)")!, templateDirectory: directory)
+    let listed = try #require(try await control(store, .listTemplates(query: query))["templates"] as? [[String: Any]])
+    let entry = try #require(listed.first { $0["name"] as? String == name })
+    #expect((entry["description"] as? String)?.isEmpty == false)
+    let created = try await control(store, .newDocumentFromTemplate(name, discard: false))
+    #expect(created["file"] is NSNull && created["dirty"] as? Bool == false)
+    // The file is what the App writes: opening it changes nothing.
+    #expect(try store.editor.document.encoded() == Data(contentsOf: directory.appendingPathComponent("\(name).fudehand")))
+    #expect(store.editor.document.nodes.contains { $0.type == .frame && $0.children.contains { $0.type == .connector } })
+}
+
 private func temporaryDirectory() -> URL {
     FileManager.default.temporaryDirectory.appendingPathComponent("fudehand-export-\(UUID().uuidString)")
 }

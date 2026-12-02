@@ -1,0 +1,813 @@
+{
+  "format" : "fudehand.design",
+  "nodes" : [
+    {
+      "children" : [
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "inputs",
+              "x" : 0,
+              "y" : 0
+            },
+            "labels" : [
+              {
+                "color" : "#1D1C21",
+                "fontSize" : 12,
+                "placement" : "center",
+                "position" : 0.5,
+                "text" : "requires"
+              }
+            ],
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 112
+              },
+              {
+                "x" : 0,
+                "y" : 0
+              }
+            ],
+            "routing" : "straight",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "core",
+              "x" : 0,
+              "y" : 112
+            }
+          },
+          "height" : 112,
+          "id" : "inputs-link",
+          "name" : "Core to what goes in",
+          "stroke" : {
+            "color" : "#2B62A8",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 0,
+          "x" : 608,
+          "y" : 240
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "products",
+              "x" : 176,
+              "y" : 0
+            },
+            "labels" : [
+              {
+                "color" : "#1D1C21",
+                "fontSize" : 12,
+                "placement" : "center",
+                "position" : 0.5,
+                "text" : "produces"
+              }
+            ],
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 176,
+                "y" : 0
+              }
+            ],
+            "routing" : "straight",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "core",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 0,
+          "id" : "products-link",
+          "name" : "Core to what comes out",
+          "stroke" : {
+            "color" : "#9A5B13",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 176,
+          "x" : 696,
+          "y" : 440
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "stages",
+              "x" : 0,
+              "y" : 112
+            },
+            "labels" : [
+              {
+                "color" : "#1D1C21",
+                "fontSize" : 12,
+                "placement" : "center",
+                "position" : 0.5,
+                "text" : "goes through"
+              }
+            ],
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 112
+              }
+            ],
+            "routing" : "straight",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "core",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 112,
+          "id" : "stages-link",
+          "name" : "Core to stages",
+          "stroke" : {
+            "color" : "#6A4A9C",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 0,
+          "x" : 608,
+          "y" : 528
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "place",
+              "x" : 0,
+              "y" : 0
+            },
+            "labels" : [
+              {
+                "color" : "#1D1C21",
+                "fontSize" : 12,
+                "placement" : "center",
+                "position" : 0.5,
+                "text" : "takes place in"
+              }
+            ],
+            "route" : [
+              {
+                "x" : 176,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 0
+              }
+            ],
+            "routing" : "straight",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "core",
+              "x" : 176,
+              "y" : 0
+            }
+          },
+          "height" : 0,
+          "id" : "place-link",
+          "name" : "Core to where it happens",
+          "stroke" : {
+            "color" : "#1F6B57",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 176,
+          "x" : 344,
+          "y" : 440
+        },
+        {
+          "fill" : "#1D1C21",
+          "height" : 176,
+          "id" : "core",
+          "name" : "Core topic",
+          "shape" : {
+            "kind" : "connector"
+          },
+          "text" : {
+            "align" : "center",
+            "color" : "#FFFFFF",
+            "content" : "Photosynthesis",
+            "fontFamily" : "Avenir Next",
+            "fontSize" : 16,
+            "fontWeight" : 600
+          },
+          "type" : "shape",
+          "width" : 176,
+          "x" : 520,
+          "y" : 352
+        },
+        {
+          "children" : [
+            {
+              "children" : [
+                {
+                  "height" : 20,
+                  "id" : "inputs-1-text",
+                  "name" : "Label",
+                  "text" : {
+                    "align" : "left",
+                    "autoResize" : "width-and-height",
+                    "color" : "#1D1C21",
+                    "content" : "Light",
+                    "fontFamily" : "Avenir Next",
+                    "fontSize" : 14,
+                    "fontWeight" : 400
+                  },
+                  "type" : "text",
+                  "width" : 33,
+                  "x" : 99.5,
+                  "y" : 6
+                }
+              ],
+              "cornerRadius" : 8,
+              "fill" : "#F6F5F2",
+              "height" : 32,
+              "id" : "inputs-1",
+              "layout" : {
+                "align" : "center",
+                "crossAlign" : "center",
+                "direction" : "horizontal",
+                "padding" : {
+                  "bottom" : 8,
+                  "left" : 16,
+                  "right" : 16,
+                  "top" : 8
+                },
+                "spacing" : 8
+              },
+              "name" : "Light",
+              "stroke" : {
+                "color" : "#E4E1DB",
+                "width" : 1
+              },
+              "type" : "frame",
+              "width" : 232,
+              "x" : 24,
+              "y" : 48
+            },
+            {
+              "children" : [
+                {
+                  "height" : 20,
+                  "id" : "inputs-2-text",
+                  "name" : "Label",
+                  "text" : {
+                    "align" : "left",
+                    "autoResize" : "width-and-height",
+                    "color" : "#1D1C21",
+                    "content" : "Water",
+                    "fontFamily" : "Avenir Next",
+                    "fontSize" : 14,
+                    "fontWeight" : 400
+                  },
+                  "type" : "text",
+                  "width" : 38,
+                  "x" : 97,
+                  "y" : 6
+                }
+              ],
+              "cornerRadius" : 8,
+              "fill" : "#F6F5F2",
+              "height" : 32,
+              "id" : "inputs-2",
+              "layout" : {
+                "align" : "center",
+                "crossAlign" : "center",
+                "direction" : "horizontal",
+                "padding" : {
+                  "bottom" : 8,
+                  "left" : 16,
+                  "right" : 16,
+                  "top" : 8
+                },
+                "spacing" : 8
+              },
+              "name" : "Water",
+              "stroke" : {
+                "color" : "#E4E1DB",
+                "width" : 1
+              },
+              "type" : "frame",
+              "width" : 232,
+              "x" : 24,
+              "y" : 88
+            },
+            {
+              "children" : [
+                {
+                  "height" : 20,
+                  "id" : "inputs-3-text",
+                  "name" : "Label",
+                  "text" : {
+                    "align" : "left",
+                    "autoResize" : "width-and-height",
+                    "color" : "#1D1C21",
+                    "content" : "Carbon dioxide",
+                    "fontFamily" : "Avenir Next",
+                    "fontSize" : 14,
+                    "fontWeight" : 400
+                  },
+                  "type" : "text",
+                  "width" : 100,
+                  "x" : 66,
+                  "y" : 6
+                }
+              ],
+              "cornerRadius" : 8,
+              "fill" : "#F6F5F2",
+              "height" : 32,
+              "id" : "inputs-3",
+              "layout" : {
+                "align" : "center",
+                "crossAlign" : "center",
+                "direction" : "horizontal",
+                "padding" : {
+                  "bottom" : 8,
+                  "left" : 16,
+                  "right" : 16,
+                  "top" : 8
+                },
+                "spacing" : 8
+              },
+              "name" : "Carbon dioxide",
+              "stroke" : {
+                "color" : "#E4E1DB",
+                "width" : 1
+              },
+              "type" : "frame",
+              "width" : 232,
+              "x" : 24,
+              "y" : 128
+            }
+          ],
+          "fill" : "#FFFFFF",
+          "height" : 176,
+          "id" : "inputs",
+          "name" : "What goes in",
+          "shape" : {
+            "kind" : "titled-container"
+          },
+          "stroke" : {
+            "color" : "#2B62A8",
+            "width" : 1
+          },
+          "text" : {
+            "align" : "center",
+            "color" : "#1D1C21",
+            "content" : "What goes in",
+            "fontFamily" : "Avenir Next",
+            "fontSize" : 14,
+            "fontWeight" : 600
+          },
+          "type" : "shape",
+          "width" : 280,
+          "x" : 468,
+          "y" : 64
+        },
+        {
+          "children" : [
+            {
+              "children" : [
+                {
+                  "height" : 20,
+                  "id" : "products-1-text",
+                  "name" : "Label",
+                  "text" : {
+                    "align" : "left",
+                    "autoResize" : "width-and-height",
+                    "color" : "#1D1C21",
+                    "content" : "Glucose",
+                    "fontFamily" : "Avenir Next",
+                    "fontSize" : 14,
+                    "fontWeight" : 400
+                  },
+                  "type" : "text",
+                  "width" : 53,
+                  "x" : 89.5,
+                  "y" : 6
+                }
+              ],
+              "cornerRadius" : 8,
+              "fill" : "#F6F5F2",
+              "height" : 32,
+              "id" : "products-1",
+              "layout" : {
+                "align" : "center",
+                "crossAlign" : "center",
+                "direction" : "horizontal",
+                "padding" : {
+                  "bottom" : 8,
+                  "left" : 16,
+                  "right" : 16,
+                  "top" : 8
+                },
+                "spacing" : 8
+              },
+              "name" : "Glucose",
+              "stroke" : {
+                "color" : "#E4E1DB",
+                "width" : 1
+              },
+              "type" : "frame",
+              "width" : 232,
+              "x" : 24,
+              "y" : 68
+            },
+            {
+              "children" : [
+                {
+                  "height" : 20,
+                  "id" : "products-2-text",
+                  "name" : "Label",
+                  "text" : {
+                    "align" : "left",
+                    "autoResize" : "width-and-height",
+                    "color" : "#1D1C21",
+                    "content" : "Oxygen",
+                    "fontFamily" : "Avenir Next",
+                    "fontSize" : 14,
+                    "fontWeight" : 400
+                  },
+                  "type" : "text",
+                  "width" : 51,
+                  "x" : 90.5,
+                  "y" : 6
+                }
+              ],
+              "cornerRadius" : 8,
+              "fill" : "#F6F5F2",
+              "height" : 32,
+              "id" : "products-2",
+              "layout" : {
+                "align" : "center",
+                "crossAlign" : "center",
+                "direction" : "horizontal",
+                "padding" : {
+                  "bottom" : 8,
+                  "left" : 16,
+                  "right" : 16,
+                  "top" : 8
+                },
+                "spacing" : 8
+              },
+              "name" : "Oxygen",
+              "stroke" : {
+                "color" : "#E4E1DB",
+                "width" : 1
+              },
+              "type" : "frame",
+              "width" : 232,
+              "x" : 24,
+              "y" : 108
+            }
+          ],
+          "fill" : "#FFFFFF",
+          "height" : 176,
+          "id" : "products",
+          "name" : "What comes out",
+          "shape" : {
+            "kind" : "titled-container"
+          },
+          "stroke" : {
+            "color" : "#9A5B13",
+            "width" : 1
+          },
+          "text" : {
+            "align" : "center",
+            "color" : "#1D1C21",
+            "content" : "What comes out",
+            "fontFamily" : "Avenir Next",
+            "fontSize" : 14,
+            "fontWeight" : 600
+          },
+          "type" : "shape",
+          "width" : 280,
+          "x" : 872,
+          "y" : 352
+        },
+        {
+          "children" : [
+            {
+              "children" : [
+                {
+                  "height" : 20,
+                  "id" : "stages-1-text",
+                  "name" : "Label",
+                  "text" : {
+                    "align" : "left",
+                    "autoResize" : "width-and-height",
+                    "color" : "#1D1C21",
+                    "content" : "Light reactions",
+                    "fontFamily" : "Avenir Next",
+                    "fontSize" : 14,
+                    "fontWeight" : 400
+                  },
+                  "type" : "text",
+                  "width" : 94,
+                  "x" : 69,
+                  "y" : 6
+                }
+              ],
+              "cornerRadius" : 8,
+              "fill" : "#F6F5F2",
+              "height" : 32,
+              "id" : "stages-1",
+              "layout" : {
+                "align" : "center",
+                "crossAlign" : "center",
+                "direction" : "horizontal",
+                "padding" : {
+                  "bottom" : 8,
+                  "left" : 16,
+                  "right" : 16,
+                  "top" : 8
+                },
+                "spacing" : 8
+              },
+              "name" : "Light reactions",
+              "stroke" : {
+                "color" : "#E4E1DB",
+                "width" : 1
+              },
+              "type" : "frame",
+              "width" : 232,
+              "x" : 24,
+              "y" : 68
+            },
+            {
+              "children" : [
+                {
+                  "height" : 20,
+                  "id" : "stages-2-text",
+                  "name" : "Label",
+                  "text" : {
+                    "align" : "left",
+                    "autoResize" : "width-and-height",
+                    "color" : "#1D1C21",
+                    "content" : "Calvin cycle",
+                    "fontFamily" : "Avenir Next",
+                    "fontSize" : 14,
+                    "fontWeight" : 400
+                  },
+                  "type" : "text",
+                  "width" : 76,
+                  "x" : 78,
+                  "y" : 6
+                }
+              ],
+              "cornerRadius" : 8,
+              "fill" : "#F6F5F2",
+              "height" : 32,
+              "id" : "stages-2",
+              "layout" : {
+                "align" : "center",
+                "crossAlign" : "center",
+                "direction" : "horizontal",
+                "padding" : {
+                  "bottom" : 8,
+                  "left" : 16,
+                  "right" : 16,
+                  "top" : 8
+                },
+                "spacing" : 8
+              },
+              "name" : "Calvin cycle",
+              "stroke" : {
+                "color" : "#E4E1DB",
+                "width" : 1
+              },
+              "type" : "frame",
+              "width" : 232,
+              "x" : 24,
+              "y" : 108
+            }
+          ],
+          "fill" : "#FFFFFF",
+          "height" : 176,
+          "id" : "stages",
+          "name" : "Stages",
+          "shape" : {
+            "kind" : "titled-container"
+          },
+          "stroke" : {
+            "color" : "#6A4A9C",
+            "width" : 1
+          },
+          "text" : {
+            "align" : "center",
+            "color" : "#1D1C21",
+            "content" : "Stages",
+            "fontFamily" : "Avenir Next",
+            "fontSize" : 14,
+            "fontWeight" : 600
+          },
+          "type" : "shape",
+          "width" : 280,
+          "x" : 468,
+          "y" : 640
+        },
+        {
+          "children" : [
+            {
+              "children" : [
+                {
+                  "height" : 20,
+                  "id" : "place-1-text",
+                  "name" : "Label",
+                  "text" : {
+                    "align" : "left",
+                    "autoResize" : "width-and-height",
+                    "color" : "#1D1C21",
+                    "content" : "Chloroplast",
+                    "fontFamily" : "Avenir Next",
+                    "fontSize" : 14,
+                    "fontWeight" : 400
+                  },
+                  "type" : "text",
+                  "width" : 75,
+                  "x" : 78.5,
+                  "y" : 6
+                }
+              ],
+              "cornerRadius" : 8,
+              "fill" : "#F6F5F2",
+              "height" : 32,
+              "id" : "place-1",
+              "layout" : {
+                "align" : "center",
+                "crossAlign" : "center",
+                "direction" : "horizontal",
+                "padding" : {
+                  "bottom" : 8,
+                  "left" : 16,
+                  "right" : 16,
+                  "top" : 8
+                },
+                "spacing" : 8
+              },
+              "name" : "Chloroplast",
+              "stroke" : {
+                "color" : "#E4E1DB",
+                "width" : 1
+              },
+              "type" : "frame",
+              "width" : 232,
+              "x" : 24,
+              "y" : 48
+            },
+            {
+              "children" : [
+                {
+                  "height" : 20,
+                  "id" : "place-2-text",
+                  "name" : "Label",
+                  "text" : {
+                    "align" : "left",
+                    "autoResize" : "width-and-height",
+                    "color" : "#1D1C21",
+                    "content" : "Thylakoid",
+                    "fontFamily" : "Avenir Next",
+                    "fontSize" : 14,
+                    "fontWeight" : 400
+                  },
+                  "type" : "text",
+                  "width" : 62,
+                  "x" : 85,
+                  "y" : 6
+                }
+              ],
+              "cornerRadius" : 8,
+              "fill" : "#F6F5F2",
+              "height" : 32,
+              "id" : "place-2",
+              "layout" : {
+                "align" : "center",
+                "crossAlign" : "center",
+                "direction" : "horizontal",
+                "padding" : {
+                  "bottom" : 8,
+                  "left" : 16,
+                  "right" : 16,
+                  "top" : 8
+                },
+                "spacing" : 8
+              },
+              "name" : "Thylakoid",
+              "stroke" : {
+                "color" : "#E4E1DB",
+                "width" : 1
+              },
+              "type" : "frame",
+              "width" : 232,
+              "x" : 24,
+              "y" : 88
+            },
+            {
+              "children" : [
+                {
+                  "height" : 20,
+                  "id" : "place-3-text",
+                  "name" : "Label",
+                  "text" : {
+                    "align" : "left",
+                    "autoResize" : "width-and-height",
+                    "color" : "#1D1C21",
+                    "content" : "Stroma",
+                    "fontFamily" : "Avenir Next",
+                    "fontSize" : 14,
+                    "fontWeight" : 400
+                  },
+                  "type" : "text",
+                  "width" : 46,
+                  "x" : 93,
+                  "y" : 6
+                }
+              ],
+              "cornerRadius" : 8,
+              "fill" : "#F6F5F2",
+              "height" : 32,
+              "id" : "place-3",
+              "layout" : {
+                "align" : "center",
+                "crossAlign" : "center",
+                "direction" : "horizontal",
+                "padding" : {
+                  "bottom" : 8,
+                  "left" : 16,
+                  "right" : 16,
+                  "top" : 8
+                },
+                "spacing" : 8
+              },
+              "name" : "Stroma",
+              "stroke" : {
+                "color" : "#E4E1DB",
+                "width" : 1
+              },
+              "type" : "frame",
+              "width" : 232,
+              "x" : 24,
+              "y" : 128
+            }
+          ],
+          "fill" : "#FFFFFF",
+          "height" : 176,
+          "id" : "place",
+          "name" : "Where it happens",
+          "shape" : {
+            "kind" : "titled-container"
+          },
+          "stroke" : {
+            "color" : "#1F6B57",
+            "width" : 1
+          },
+          "text" : {
+            "align" : "center",
+            "color" : "#1D1C21",
+            "content" : "Where it happens",
+            "fontFamily" : "Avenir Next",
+            "fontSize" : 14,
+            "fontWeight" : 600
+          },
+          "type" : "shape",
+          "width" : 280,
+          "x" : 64,
+          "y" : 352
+        }
+      ],
+      "fill" : "#F6F5F2",
+      "height" : 880,
+      "id" : "concept-map",
+      "name" : "Concept Map",
+      "type" : "frame",
+      "width" : 1216,
+      "x" : 0,
+      "y" : 0
+    }
+  ],
+  "version" : 16
+}

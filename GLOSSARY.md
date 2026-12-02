@@ -138,7 +138,7 @@ _Avoid_: cache (too vague), rasterization (Core Animation's `shouldRasterize`, w
 **Launch window (启动窗口 / 啟動視窗)**: The window shown when the App starts, with three areas: New, Recent, and Templates. It closes once editing begins and can be reopened from *Window → Launch Window (窗口 › 启动窗口)*.
 _Avoid_: welcome page (欢迎页), home page (首页)
 
-**Template (模板 / 範本)**: A `.fudehand` design bundled with the App (`native/Resources/Templates/`), used in the launch window to create a new untitled design document; the new document is not linked to the template file, so saving never overwrites the template. The bundled starter templates follow the *design foundations*.
+**Template (模板 / 範本)**: A `.fudehand` design bundled with the App (`native/Resources/Templates/`), used in the launch window to create a new untitled design document; the new document is not linked to the template file, so saving never overwrites the template. The bundled starter templates follow the *design foundations*; the *diagram templates* (图表模板 / 圖表範本), built from connectors, shapes, and entity tables, follow them with a color per branch.
 _Avoid_: example (示例), work template (作品模板) (these refer to the removed web-project pipeline)
 
 **Design foundations (基础设计规范 / 基礎設計規範)**: The shared colors, type scale, spacing scale, and corner radii in `docs/design-foundations.md` that the bundled starter templates use and show in their "Design system" frame. A convention people and agents can follow, not part of the design document: changing a value in one design updates nothing else.

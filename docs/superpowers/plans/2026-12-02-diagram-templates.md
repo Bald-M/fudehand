@@ -29,23 +29,23 @@
 
 **Interfaces — Produces:** `TemplateCatalog.details: [String: Details]` (`Details.description`, `Details.keywords`, string-table keys), `TemplateCatalog.description(of: String) -> String?` (current language), `TemplateCatalog.matches(_ name: String, query: String) -> Bool`.
 
-- [ ] Failing tests: Chinese and English keywords find Mind Map, Basic Flowchart, and E-commerce ER Model; blank query matches; own templates match by name; every entry is translated
-- [ ] Implement, run `pnpm test:native --filter TemplateCatalog`, commit
+- [x] Failing tests: Chinese and English keywords find Mind Map, Basic Flowchart, and E-commerce ER Model; blank query matches; own templates match by name; every entry is translated
+- [x] Implement, run `pnpm test:native --filter TemplateCatalog`, commit
 
 ### Task 2: Launch window and Agent tool
 
 **Files:** `ControlProtocol.swift` (`case listTemplates(query: String?)`), `ControlCommands.swift`, `FudehandStore.swift`, `LaunchView.swift`, `scripts/fudehand-tools.mjs`, `docs/agent-tools.md`, `docs/macos.md`, their tests.
 
-- [ ] Failing tests: protocol decodes `query` and refuses a number; the store filters and returns `description`; the tool forwards `query`
-- [ ] Implement, run `pnpm test:native` and `pnpm check`, commit
+- [x] Failing tests: protocol decodes `query` and refuses a number; the store filters and returns `description`; the tool forwards `query`
+- [x] Implement, run `pnpm test:native` and `pnpm check`, commit
 
 ### Task 3: Design foundations
 
-- [ ] Add the branch colors to `docs/design-foundations.md`, commit
+- [x] Add the branch colors to `docs/design-foundations.md`, commit
 
 ### Task 4: The five templates (after #264, #265, #266 merge)
 
-- [ ] Rebase on `main`; extend `BundledTemplateTests` (expected names, diagram exemptions, branch colors, Mind Map branches curved, without end symbols, one color each, both ends connected) and see it fail
-- [ ] Author and save the five templates in the App; tests pass
-- [ ] Test that opening a bundled diagram and moving a branch card re-routes its connector, and that the Agent can list and create from each
-- [ ] Light and dark screenshots in `docs/evidence/`; `CHANGELOG.md`, `GLOSSARY.md`, the templates README; full gate
+- [x] Rebase on `main`; extend `BundledTemplateTests` (expected names, diagram exemptions, branch colors, Mind Map branches curved, without end symbols, one color each, both ends connected) and see it fail
+- [x] Author and save the five templates in the App; tests pass
+- [x] Test that opening a bundled diagram and moving a branch card re-routes its connector, and that the Agent can list and create from each
+- [x] Light and dark screenshots in `docs/evidence/`; `CHANGELOG.md`, `GLOSSARY.md`, the templates README; full gate

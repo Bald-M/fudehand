@@ -9,6 +9,7 @@ struct LaunchView: View {
     /// The recent entries and whether each file exists; checked again when the entries change, the window appears, or any window becomes the key window.
     @State private var entries: [RecentDocuments.Entry] = []
     @State private var templateQuery = ""
+    @FocusState private var isSearching: Bool
     private var templates: [FudehandStore.Template] { store.templates(matching: templateQuery) }
 
     var body: some View {
@@ -28,7 +29,11 @@ struct LaunchView: View {
         .ignoresSafeArea()
         .frame(width: 780, height: 500)
         .storeAlert(store)
-        .onAppear(perform: refresh)
+        .onAppear {
+            refresh()
+            // A window gives its first text field the keyboard when it opens; searching starts with a click or Tab.
+            DispatchQueue.main.async { isSearching = false }
+        }
         .onReceive(store.$recents) { _ in DispatchQueue.main.async(execute: refresh) }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in refresh() }
     }
@@ -107,6 +112,7 @@ struct LaunchView: View {
                     TextField(L("Search Templates"), text: $templateQuery)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 180)
+                        .focused($isSearching)
                 }
             }
             if templates.isEmpty {

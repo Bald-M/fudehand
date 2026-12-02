@@ -1,0 +1,623 @@
+{
+  "format" : "fudehand.design",
+  "nodes" : [
+    {
+      "children" : [
+        {
+          "children" : [
+            {
+              "fill" : "#F6F5F2",
+              "height" : 64,
+              "id" : "enter",
+              "name" : "Enter email and password",
+              "shape" : {
+                "kind" : "process"
+              },
+              "stroke" : {
+                "color" : "#6B6874",
+                "width" : 1
+              },
+              "text" : {
+                "align" : "center",
+                "color" : "#1D1C21",
+                "content" : "Enter email and password",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "shape",
+              "width" : 200,
+              "x" : 80,
+              "y" : 80
+            },
+            {
+              "fill" : "#F6F5F2",
+              "height" : 64,
+              "id" : "see",
+              "name" : "See the home page",
+              "shape" : {
+                "kind" : "process"
+              },
+              "stroke" : {
+                "color" : "#6B6874",
+                "width" : 1
+              },
+              "text" : {
+                "align" : "center",
+                "color" : "#1D1C21",
+                "content" : "See the home page",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "shape",
+              "width" : 200,
+              "x" : 80,
+              "y" : 464
+            }
+          ],
+          "fill" : "#FFFFFF",
+          "height" : 600,
+          "id" : "user",
+          "name" : "User",
+          "shape" : {
+            "kind" : "swimlane-vertical"
+          },
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 1
+          },
+          "text" : {
+            "align" : "center",
+            "color" : "#1D1C21",
+            "content" : "User",
+            "fontFamily" : "Avenir Next",
+            "fontSize" : 16,
+            "fontWeight" : 600
+          },
+          "type" : "shape",
+          "width" : 360,
+          "x" : 64,
+          "y" : 64
+        },
+        {
+          "children" : [
+            {
+              "fill" : "#F6F5F2",
+              "height" : 64,
+              "id" : "validate",
+              "name" : "Check the form",
+              "shape" : {
+                "kind" : "process"
+              },
+              "stroke" : {
+                "color" : "#6B6874",
+                "width" : 1
+              },
+              "text" : {
+                "align" : "center",
+                "color" : "#1D1C21",
+                "content" : "Check the form",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "shape",
+              "width" : 200,
+              "x" : 80,
+              "y" : 80
+            },
+            {
+              "fill" : "#F6F5F2",
+              "height" : 64,
+              "id" : "request",
+              "name" : "Send the request",
+              "shape" : {
+                "kind" : "process"
+              },
+              "stroke" : {
+                "color" : "#6B6874",
+                "width" : 1
+              },
+              "text" : {
+                "align" : "center",
+                "color" : "#1D1C21",
+                "content" : "Send the request",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "shape",
+              "width" : 200,
+              "x" : 80,
+              "y" : 208
+            },
+            {
+              "fill" : "#F6F5F2",
+              "height" : 64,
+              "id" : "store",
+              "name" : "Keep the session",
+              "shape" : {
+                "kind" : "process"
+              },
+              "stroke" : {
+                "color" : "#6B6874",
+                "width" : 1
+              },
+              "text" : {
+                "align" : "center",
+                "color" : "#1D1C21",
+                "content" : "Keep the session",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "shape",
+              "width" : 200,
+              "x" : 80,
+              "y" : 336
+            },
+            {
+              "fill" : "#F6F5F2",
+              "height" : 64,
+              "id" : "open",
+              "name" : "Open the home page",
+              "shape" : {
+                "kind" : "process"
+              },
+              "stroke" : {
+                "color" : "#6B6874",
+                "width" : 1
+              },
+              "text" : {
+                "align" : "center",
+                "color" : "#1D1C21",
+                "content" : "Open the home page",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "shape",
+              "width" : 200,
+              "x" : 80,
+              "y" : 464
+            }
+          ],
+          "fill" : "#FFFFFF",
+          "height" : 600,
+          "id" : "front",
+          "name" : "Front end",
+          "shape" : {
+            "kind" : "swimlane-vertical"
+          },
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 1
+          },
+          "text" : {
+            "align" : "center",
+            "color" : "#1D1C21",
+            "content" : "Front end",
+            "fontFamily" : "Avenir Next",
+            "fontSize" : 16,
+            "fontWeight" : 600
+          },
+          "type" : "shape",
+          "width" : 360,
+          "x" : 424,
+          "y" : 64
+        },
+        {
+          "children" : [
+            {
+              "fill" : "#F6F5F2",
+              "height" : 64,
+              "id" : "verify",
+              "name" : "Verify the password",
+              "shape" : {
+                "kind" : "process"
+              },
+              "stroke" : {
+                "color" : "#6B6874",
+                "width" : 1
+              },
+              "text" : {
+                "align" : "center",
+                "color" : "#1D1C21",
+                "content" : "Verify the password",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "shape",
+              "width" : 200,
+              "x" : 80,
+              "y" : 208
+            },
+            {
+              "fill" : "#F6F5F2",
+              "height" : 64,
+              "id" : "session",
+              "name" : "Create a session",
+              "shape" : {
+                "kind" : "process"
+              },
+              "stroke" : {
+                "color" : "#6B6874",
+                "width" : 1
+              },
+              "text" : {
+                "align" : "center",
+                "color" : "#1D1C21",
+                "content" : "Create a session",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "shape",
+              "width" : 200,
+              "x" : 80,
+              "y" : 336
+            }
+          ],
+          "fill" : "#FFFFFF",
+          "height" : 600,
+          "id" : "service",
+          "name" : "Service",
+          "shape" : {
+            "kind" : "swimlane-vertical"
+          },
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 1
+          },
+          "text" : {
+            "align" : "center",
+            "color" : "#1D1C21",
+            "content" : "Service",
+            "fontFamily" : "Avenir Next",
+            "fontSize" : 16,
+            "fontWeight" : 600
+          },
+          "type" : "shape",
+          "width" : 360,
+          "x" : 784,
+          "y" : 64
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "validate",
+              "x" : 160,
+              "y" : 0
+            },
+            "labels" : [
+              {
+                "color" : "#1D1C21",
+                "fontSize" : 12,
+                "placement" : "center",
+                "position" : 0.27000000000000002,
+                "text" : "Sign in"
+              }
+            ],
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 160,
+                "y" : 0
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "enter",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 0,
+          "id" : "m1",
+          "name" : "Sign in",
+          "stroke" : {
+            "color" : "#1F6B57",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 160,
+          "x" : 344,
+          "y" : 176
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "request",
+              "x" : 0,
+              "y" : 64
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 64
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "validate",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 64,
+          "id" : "n1",
+          "name" : "Then request",
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 0,
+          "x" : 604,
+          "y" : 208
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "verify",
+              "x" : 160,
+              "y" : 0
+            },
+            "labels" : [
+              {
+                "color" : "#1D1C21",
+                "fontSize" : 12,
+                "placement" : "center",
+                "position" : 0.27000000000000002,
+                "text" : "Credentials"
+              }
+            ],
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 160,
+                "y" : 0
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "request",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 0,
+          "id" : "m2",
+          "name" : "Credentials",
+          "stroke" : {
+            "color" : "#1F6B57",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 160,
+          "x" : 704,
+          "y" : 304
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "session",
+              "x" : 0,
+              "y" : 64
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 64
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "verify",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 64,
+          "id" : "n2",
+          "name" : "Then create session",
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 0,
+          "x" : 964,
+          "y" : 336
+        },
+        {
+          "connector" : {
+            "dash" : [
+              6,
+              4
+            ],
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "store",
+              "x" : 0,
+              "y" : 0
+            },
+            "labels" : [
+              {
+                "color" : "#1D1C21",
+                "fontSize" : 12,
+                "placement" : "center",
+                "position" : 0.27000000000000002,
+                "text" : "Token"
+              }
+            ],
+            "route" : [
+              {
+                "x" : 160,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 0
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "session",
+              "x" : 160,
+              "y" : 0
+            }
+          },
+          "height" : 0,
+          "id" : "m3",
+          "name" : "Session token",
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 160,
+          "x" : 704,
+          "y" : 432
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "open",
+              "x" : 0,
+              "y" : 64
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 64
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "store",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 64,
+          "id" : "n3",
+          "name" : "Then open",
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 0,
+          "x" : 604,
+          "y" : 464
+        },
+        {
+          "connector" : {
+            "dash" : [
+              6,
+              4
+            ],
+            "end" : {
+              "marker" : "arrow",
+              "markerSize" : 10,
+              "node" : "see",
+              "x" : 0,
+              "y" : 0
+            },
+            "labels" : [
+              {
+                "color" : "#1D1C21",
+                "fontSize" : 12,
+                "placement" : "center",
+                "position" : 0.27000000000000002,
+                "text" : "Home page"
+              }
+            ],
+            "route" : [
+              {
+                "x" : 160,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 0
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "open",
+              "x" : 160,
+              "y" : 0
+            }
+          },
+          "height" : 0,
+          "id" : "m4",
+          "name" : "Home page",
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 160,
+          "x" : 344,
+          "y" : 560
+        }
+      ],
+      "fill" : "#F6F5F2",
+      "height" : 728,
+      "id" : "sequence",
+      "name" : "Sequence Flow",
+      "type" : "frame",
+      "width" : 1208,
+      "x" : 0,
+      "y" : 0
+    }
+  ],
+  "version" : 16
+}
