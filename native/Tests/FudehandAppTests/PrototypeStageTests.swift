@@ -28,7 +28,7 @@ import Testing
 
 @Test @MainActor func theStagePerformsTimedInteractionsUntilItsWindowCloses() async throws {
     let document = try DesignDocument.decode(Data("""
-    {"format":"fudehand.design","version":13,"nodes":[
+    {"format":"fudehand.design","version":14,"nodes":[
       {"id":"a","type":"frame","interaction":{"trigger":"after-delay","delay":0.05,"action":"navigate","destination":"b","transition":{"type":"dissolve","duration":0.05}}},
       {"id":"b","type":"frame","children":[{"id":"bar","type":"rectangle","animation":{"type":"fade-in","duration":0.05},
         "interaction":{"trigger":"animation-end","layer":"bar","action":"navigate","destination":"c"}}]},
@@ -52,7 +52,7 @@ import Testing
 
 @Test @MainActor func anOverlayFramesOwnAnimationOutlastsItsOpeningTransition() async throws {
     let document = try DesignDocument.decode(Data("""
-    {"format":"fudehand.design","version":13,"nodes":[
+    {"format":"fudehand.design","version":14,"nodes":[
       {"id":"a","type":"frame","interaction":{"trigger":"after-delay","delay":0.05,"action":"open-overlay","destination":"menu","transition":{"type":"dissolve","duration":0.05}}},
       {"id":"menu","type":"frame","animation":{"type":"spin"}}]}
     """.utf8))
@@ -70,7 +70,7 @@ import Testing
 
 @Test @MainActor func clickingPlaysTheTargetsAnimationFromTheStart() throws {
     let document = try DesignDocument.decode(Data("""
-    {"format":"fudehand.design","version":13,"nodes":[{"id":"home","type":"frame","width":100,"height":100,"children":[
+    {"format":"fudehand.design","version":14,"nodes":[{"id":"home","type":"frame","width":100,"height":100,"children":[
       {"id":"bar","type":"rectangle","y":60,"width":10,"height":10,"animation":{"type":"fade-in","duration":5,"start":"interaction"}},
       {"id":"button","type":"rectangle","width":50,"height":50,"interaction":{"action":"play-animation","targets":["bar"]}}]}]}
     """.utf8))

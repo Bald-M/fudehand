@@ -232,3 +232,27 @@ private func guides(_ effects: [InteractionEffect]) -> [Guide]? {
     #expect(down(&machine, 30, 40, hit: .label("a"), context: ctx) == [])
     #expect(machine.pointerDragged(to: Point(x: 90, y: 90), modifiers: [], context: ctx) == [])
 }
+
+@Test func draggingAConnectionPointOrAHandleChangesAConnector() {
+    var machine = CanvasInteraction()
+    let ctx = context(selection: ["a"])
+    let drag = ConnectorDrag.connect("a", anchor: Point(x: 1, y: 0.5))
+    #expect(down(&machine, 100, 100, hit: .connectionPoint("a", Point(x: 1, y: 0.5)), context: ctx) == [])
+    #expect(machine.pointerDragged(to: Point(x: 102, y: 100), modifiers: [], context: ctx) == [])
+    #expect(machine.pointerDragged(to: Point(x: 110, y: 100), modifiers: [.shift], context: ctx)
+        == [.beginConnector(drag), .dragConnector(drag, Point(x: 220, y: 200), constrained: true, freely: false)])
+    #expect(machine.pointerUp(at: Point(x: 110, y: 100), context: ctx) == [.endConnector(drag)])
+    // A press without a drag does nothing.
+    _ = down(&machine, 10, 10, hit: .connectorHandle("c", .segment(0, 0.5)), context: ctx)
+    #expect(machine.pointerUp(at: Point(x: 10, y: 10), context: ctx) == [])
+}
+
+@Test func escapeAbandonsAConnectorDrag() {
+    var machine = CanvasInteraction()
+    let ctx = context(tool: .connector)
+    #expect(machine.escape() == nil)
+    _ = down(&machine, 10, 10, hit: .node("a"), context: ctx)
+    _ = machine.pointerDragged(to: Point(x: 60, y: 60), modifiers: [], context: ctx)
+    #expect(machine.escape() == [.cancelConnector] && machine.isIdle)
+    #expect(machine.pointerUp(at: Point(x: 60, y: 60), context: ctx) == [])
+}

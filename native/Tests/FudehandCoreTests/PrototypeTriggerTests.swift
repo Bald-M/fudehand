@@ -17,7 +17,7 @@ private func layer(_ id: String, y: Double, _ fields: String) -> String {
 }
 
 private func decode(frames: String...) throws -> DesignDocument {
-    try decode(#"{"format":"fudehand.design","version":13,"nodes":[\#(frames.joined(separator: ","))]}"#)
+    try decode(#"{"format":"fudehand.design","version":14,"nodes":[\#(frames.joined(separator: ","))]}"#)
 }
 
 private func frame(_ id: String, _ children: String...) -> String {

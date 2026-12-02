@@ -44,7 +44,7 @@ private func message(_ object: [String: Any]) -> String? {
     }
     for type in [NodeType.text, .image, .icon, .group] { #expect(!EffectType.noise.supports(type)) }
     for type in [NodeType.frame, .rectangle, .ellipse] { #expect(EffectType.noise.supports(type)) }
-    for type in NodeType.allCases where type != .group { #expect(EffectType.dropShadow.supports(type)) }
+    for type in NodeType.allCases where type != .group && type != .connector { #expect(EffectType.dropShadow.supports(type)) }
 }
 
 @Test func noiseTileIsDeterministicAndFollowsDensity() {

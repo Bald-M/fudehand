@@ -13,6 +13,10 @@ final class CanvasOverlay: NSView {
     private let handleLayer = CAShapeLayer()
     private let marqueeLayer = CAShapeLayer()
     private let guideLayer = CAShapeLayer()
+    /// The handles of a selected connector: filled circles for its ends and waypoints, smaller hollow ones where bends are pulled from.
+    private let connectorHandleLayer = CAShapeLayer()
+    private let bendHandleLayer = CAShapeLayer()
+    private let connectionPointLayer = CAShapeLayer()
     private let labelHost = CALayer()
     private let layoutGuideHost = CALayer()
     /// One shape per drawn layout guide, reused across renders; the first `layoutGuideCount` are in use.
@@ -28,6 +32,7 @@ final class CanvasOverlay: NSView {
     static let draftMarker = "#draft"
     static let handleSize = 7.0
     static let handleHitRadius = 6.0
+    static let connectionPointRadius = 4.0
     static let labelHeight = 16.0
     static let labelFont = NSFont.systemFont(ofSize: 11, weight: .medium)
 
@@ -39,7 +44,8 @@ final class CanvasOverlay: NSView {
         handleLayer.lineWidth = 1
         marqueeLayer.lineWidth = 1
         guideLayer.lineWidth = 1
-        for shape in [hoverLayer, fieldRowLayer, selectionLayer, handleLayer, marqueeLayer, guideLayer] {
+        for shape in [connectorHandleLayer, bendHandleLayer, connectionPointLayer] { shape.lineWidth = 1 }
+        for shape in [hoverLayer, fieldRowLayer, selectionLayer, connectionPointLayer, handleLayer, bendHandleLayer, connectorHandleLayer, marqueeLayer, guideLayer] {
             shape.fillColor = nil
             shape.actions = DesignRenderer.noActions
             layer?.addSublayer(shape)
@@ -59,6 +65,16 @@ final class CanvasOverlay: NSView {
 
     /// Screen-space bounds of the drawn selection outlines; `.null` when nothing is selected.
     var selectionBounds: CGRect { selectionLayer.path?.boundingBoxOfPath ?? .null }
+    /// How many connection points and connector handles are drawn; for tests.
+    var connectionPointCount: Int { Self.subpaths(connectionPointLayer.path) }
+    var connectorHandleCount: Int { Self.subpaths(connectorHandleLayer.path) + Self.subpaths(bendHandleLayer.path) }
+
+    private static func subpaths(_ path: CGPath?) -> Int {
+        var count = 0
+        path?.applyWithBlock { if $0.pointee.type == .moveToPoint { count += 1 } }
+        return count
+    }
+
     var labelTexts: [String: String] { labels.compactMapValues { $0.string as? String } }
     /// The screen-space paths of the layout guides drawn now, in drawing order.
     var layoutGuidePaths: [CGPath] { layoutGuideLayers.prefix(layoutGuideCount).compactMap(\.path) }
@@ -72,7 +88,7 @@ final class CanvasOverlay: NSView {
         super.layout()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for shape in [hoverLayer, fieldRowLayer, selectionLayer, handleLayer, marqueeLayer, guideLayer, labelHost, layoutGuideHost, markerHost] { shape.frame = bounds }
+        for shape in [hoverLayer, fieldRowLayer, selectionLayer, connectionPointLayer, handleLayer, bendHandleLayer, connectorHandleLayer, marqueeLayer, guideLayer, labelHost, layoutGuideHost, markerHost] { shape.frame = bounds }
         CATransaction.commit()
     }
 
@@ -93,6 +109,12 @@ final class CanvasOverlay: NSView {
             fieldRowLayer.fillColor = accent.copy(alpha: 0.18)
             handleLayer.strokeColor = accent
             handleLayer.fillColor = NSColor.white.cgColor
+            connectorHandleLayer.strokeColor = accent
+            connectorHandleLayer.fillColor = NSColor.white.cgColor
+            bendHandleLayer.strokeColor = NSColor.white.cgColor
+            bendHandleLayer.fillColor = accent
+            connectionPointLayer.strokeColor = NSColor.white.cgColor
+            connectionPointLayer.fillColor = accent
             marqueeLayer.strokeColor = accent
             marqueeLayer.fillColor = NSColor.controlAccentColor.withAlphaComponent(0.12).cgColor
             guideLayer.strokeColor = NSColor.systemRed.cgColor
@@ -140,15 +162,39 @@ final class CanvasOverlay: NSView {
     func render(viewport: Viewport, index: DesignIndex, selection: Set<String>, hover: String?,
                 marquee: Rect?, guides: [Guide], handlesFor handleTarget: String?,
                 markers: [(id: String, count: Int, anchor: Point)] = [], expanded: String? = nil,
-                fieldRow: Rect? = nil) {
+                connectionPoints: [Point] = [], connectorHandles: [ConnectorHandle] = [], insertTarget: String? = nil, fieldRow: Rect? = nil) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         func outline(_ ids: [String]) -> CGPath {
             let path = CGMutablePath()
-            for id in ids { if let rect = index.worldRect(id) { path.addRect(Self.screenRect(rect, viewport: viewport)) } }
+            for id in ids {
+                guard let rect = index.worldRect(id) else { continue }
+                if let node = index.node(id), let connector = node.connector {
+                    // A connector is outlined along its line.
+                    var plain = connector
+                    plain.isDouble = false
+                    path.addPath(ConnectorLayer.cgPath(ConnectorPath.drawing(plain, strokeWidth: 0).lines) {
+                        CGPoint(x: (rect.x + $0.x) * viewport.scale + viewport.x, y: (rect.y + $0.y) * viewport.scale + viewport.y)
+                    })
+                } else {
+                    path.addRect(Self.screenRect(rect, viewport: viewport))
+                }
+            }
             return path
         }
-        hoverLayer.path = outline(hover.flatMap { selection.contains($0) ? nil : [$0] } ?? [])
+        hoverLayer.path = outline([hover.flatMap { selection.contains($0) ? nil : $0 }, insertTarget].compactMap { $0 })
+        func dots(_ points: [Point], _ radius: CGFloat) -> CGPath {
+            let path = CGMutablePath()
+            for point in points {
+                path.addEllipse(in: CGRect(x: point.x * viewport.scale + viewport.x - radius, y: point.y * viewport.scale + viewport.y - radius,
+                                           width: 2 * radius, height: 2 * radius))
+            }
+            return path
+        }
+        connectionPointLayer.path = dots(connectionPoints, Self.connectionPointRadius)
+        func isBend(_ handle: ConnectorHandle) -> Bool { if case .segment = handle.kind { return true } else { return false } }
+        connectorHandleLayer.path = dots(connectorHandles.filter { !isBend($0) }.map(\.point), 4.5)
+        bendHandleLayer.path = dots(connectorHandles.filter(isBend).map(\.point), 3)
         selectionLayer.path = outline(Array(selection))
         fieldRowLayer.path = fieldRow.map { CGPath(rect: Self.screenRect($0, viewport: viewport), transform: nil) }
         let handles = CGMutablePath()

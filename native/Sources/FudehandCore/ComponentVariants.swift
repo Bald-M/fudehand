@@ -194,6 +194,7 @@ public enum ComponentVariants {
                         return removed.contains(id) ? nil : id
                     }
                 }
+                if layer.type == .connector { layer.connector?.renameAttachments(renamed) }
                 for index in layer.children.indices { retarget(&layer.children[index]) }
             }
             retarget(&switched)
@@ -302,7 +303,7 @@ public enum ComponentVariants {
         return variant.id
     }
 
-    /// Copies of `nodes` and their layers with ids `existing` lacks (added to it). Layers their interactions name, and instances in
+    /// Copies of `nodes` and their layers with ids `existing` lacks (added to it). Layers their interactions name, connector ends inside them, and instances in
     /// them of main components among them, follow the copies.
     static func freshCopies(_ nodes: [DesignNode], existing: inout Set<String>) -> [DesignNode] {
         var renamed: [String: String] = [:]
@@ -317,6 +318,7 @@ public enum ComponentVariants {
             next.instance = layer.instance.map { renamed[$0] ?? $0 }
             next.source = layer.source.map { renamed[$0] ?? $0 }
             next.interactions = layer.interactions.compactMap { $0.retargeted { renamed[$0] ?? $0 } }
+            if layer.type == .connector { next.connector?.renameAttachments(renamed) }
             next.children = layer.children.map(copy)
             return next
         }

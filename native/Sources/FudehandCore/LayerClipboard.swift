@@ -144,6 +144,7 @@ public struct LayerClipboard: Equatable {
         }
         ComponentSync.repair(&document, within: Set(roots))
         try dropUnreachableReferences(of: copies, in: &document)
+        ConnectorSync.keepPaths(of: copies, in: &document)
         return roots
     }
 
@@ -184,6 +185,7 @@ public struct LayerClipboard: Equatable {
         for offset in variants { result[offset] = try ComponentVariants.addVariant(from: sources[offset], in: &document) }
         ComponentSync.repair(&document, within: Set(result))
         try dropUnreachableReferences(of: copies, in: &document)
+        ConnectorSync.keepPaths(of: copies, in: &document)
         return result
     }
 
@@ -231,6 +233,18 @@ public struct LayerClipboard: Equatable {
             var next = node
             next.id = renamed[node.id]!
             next.interactions = node.interactions.compactMap { $0.retargeted { renamed[$0] ?? $0 } }
+            if node.type == .connector, var connector = node.connector {
+                for end in ConnectorEndpoint.allCases {
+                    guard let attachment = connector.end(end).attachment else { continue }
+                    if let id = renamed[attachment.node] {
+                        connector[keyPath: end.keyPath].attachment = attachment.pointed(at: id)
+                    } else {
+                        // Its target was not copied: the end stays where it is.
+                        connector.free(end.keyPath)
+                    }
+                }
+                next.connector = connector
+            }
             let isRoot = !inInstance && node.instance != nil
             let relink = relink || (isRoot && node.instance.map(movedMains.contains) == true)
             if !inInstance && !isRoot {

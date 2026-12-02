@@ -68,8 +68,11 @@ Every feature and the tool that covers it. When a pull request changes this, upd
 | Feature | Tool |
 |---|---|
 | Read the document overview, the layer tree, one layer | `design_get_state`, `design_get_document`, `design_get_node` |
-| Create layers (frame, rectangle, ellipse, text, image, icon, entity table, group), insert an image or an entity table preset | `design_create_node` |
+| Create layers (frame, rectangle, ellipse, text, image, icon, entity table, group, connector), insert an image or an entity table preset | `design_create_node` |
 | Edit layer properties: position, size, fill, stroke, effects (shadows, blurs, noise, texture, glass, shaders, 3D transform, and perspective), corner radius, opacity, text, auto layout, image, icon name and color, entity table (field rows, keys, types, row height, collapsed, shown columns, colors), clip content, interactions (trigger and action), scrolling, fixed position when scrolling, hover and pressed states, animation (and what starts it), text sequence, frame layout guides (grid, columns, rows) | `design_update_node` |
+| Draw a connector, reconnect its ends, bend, reset, label, and style it (connector tool, connection points, handles, right-click menu, properties panel) | `design_create_node`, `design_update_node` (`connector`, `stroke`) |
+| Insert a layer into a connector (drop it on the line) | `design_split_connector` |
+| Set the document's default connector style and line jumps | `design_set_connector_defaults`; read with `design_get_document` |
 | Rename, show/hide, lock a layer | `design_update_node` |
 | Reorder or reparent layers (bring forward, send to back, drag in the layers panel) | `design_move_node` |
 | Delete layers | `design_delete_nodes` |
@@ -100,7 +103,7 @@ Every feature and the tool that covers it. When a pull request changes this, upd
 | Zoom, zoom in/out, actual size | `canvas_zoom` |
 | Fit all | `canvas_fit_all` |
 | Zoom to a layer, zoom to a multi-layer selection | `canvas_focus_node` (`id` or `ids`) |
-| Choose the canvas tool (move, hand, frame, rectangle, ellipse, text, annotate) | `canvas_set_view` (`tool`); read in `design_get_state` (`view`) |
+| Choose the canvas tool (move, hand, frame, rectangle, ellipse, text, connector, annotate) | `canvas_set_view` (`tool`); read in `design_get_state` (`view`) |
 | Show or hide the inspector, switch its tab (design, prototype, chat) | `canvas_set_view` (`inspector`, `inspectorTab`); read in `design_get_state` (`view`) |
 | Expand or collapse layers in the layers panel | `canvas_set_view` (`expand`, `collapse`); read in `design_get_state` (`view.collapsed`) |
 | Play the prototype, play from the start, close the prototype window | `prototype_play`, `prototype_close`; `prototype_get_playback` reads whether the window is open and the frame on show |

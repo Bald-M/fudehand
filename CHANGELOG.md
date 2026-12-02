@@ -12,7 +12,8 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ### Added
 
-- Prototype interactions can be triggered by a click, after a delay, or when a layer's animation ends, a layer can have several, and the new *Play Animation* action plays layers' animations from the start. An animation can wait for an interaction to start it (*Inspector → Prototype → Animation → Starts*). The project file format moves to version 13 (#269).
+- Prototype interactions can be triggered by a click, after a delay, or when a layer's animation ends, a layer can have several, and the new *Play Animation* action plays layers' animations from the start. An animation can wait for an interaction to start it (*Inspector → Prototype → Animation → Starts*). The project file format moves to version 14 (#269).
+- Connectors: a new layer that joins two layers with a line and is rerouted as they move. Drag from a connection point beside a hovered or selected layer, or use the *Connector* tool (L). Ends are smart, fixed, free, or attached to another connector; the line runs straight, orthogonal (around the other layers of its frame), or curved, with bends, rounded corners, dashes, double lines, end markers, labels, and line jumps, set in the properties panel. Dropping a layer on a connector inserts it into the line. Saved in the project file (format version 13). Agents use `design_create_node` and `design_update_node`, `design_split_connector`, and `design_set_connector_defaults` (#264).
 - Entity tables for ER diagrams: the bottom toolbar's *Insert Entity Table* offers four presets of a new layer with a title bar and field rows (key, name, data type). Double-click a cell to edit it, move with Tab and Return, insert and delete rows, collapse the table, and set its columns, row height, and colors in the properties panel; Agents use `design_create_node` and `design_update_node` with `table`. The format version becomes 12 (#266).
 
 ### Changed

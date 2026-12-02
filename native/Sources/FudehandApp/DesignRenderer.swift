@@ -67,6 +67,7 @@ final class DesignRenderer {
                 (layer as? ImageLayer)?.rasterize(force: true)
                 (layer as? IconLayer)?.rasterize(force: true)
             }
+            for record in records.values { (record.content as? ConnectorLayer)?.rasterize(contentsScale) }
             CATransaction.commit()
         }
     }
@@ -94,6 +95,7 @@ final class DesignRenderer {
         // Forgetting only the text keeps the layer (a nil `applied` would read as a type change and replace it).
         for record in records.values {
             if record.content is TextLayer { record.applied?.text = nil }
+            if record.content is ConnectorLayer { record.applied?.connector = nil }
             // Text layers anywhere in the tree must be reached again.
             record.syncedChildren = nil
         }
@@ -175,7 +177,7 @@ final class DesignRenderer {
             if skipping, unchanged, current.syncedBare == bare, let synced = current.syncedChildren, synced == node.children {
                 seen += current.subtreeCount
             } else {
-                current.subtreeCount = syncChildren(of: current.content, node.children, below: current.innerShadows, skipping: skipping, bare: bare)
+                current.subtreeCount = syncChildren(of: current.content, node.children, below: current.innerShadows + ((current.content as? ConnectorLayer)?.parts ?? []), skipping: skipping, bare: bare)
                 current.syncedChildren = node.children
                 current.syncedBare = bare
                 seen += current.subtreeCount
@@ -268,6 +270,7 @@ final class DesignRenderer {
         case .text: layer = TextLayer()
         case .image: layer = ImageLayer()
         case .icon: layer = IconLayer()
+        case .connector: layer = ConnectorLayer()
         case .entityTable: layer = EntityTableLayer()
         default: layer = CALayer()
         }
@@ -296,6 +299,7 @@ final class DesignRenderer {
         if node.type == .text || node.type == .image || node.type == .icon || node.type == .entityTable { layer.contentsScale = rasterScale(scale, for: layer.bounds.size) }
         layer.isHidden = !node.visible
         layer.opacity = Float(node.opacity)
+        if let connector = layer as? ConnectorLayer { connector.update(node, previous: previous, scale: scale); return }
         let stroke = node.stroke.flatMap { $0.width > 0 ? $0 : nil }
         if let shape = layer as? CAShapeLayer {
             // The stroke is drawn on the inside, matching rectangles.
