@@ -68,7 +68,7 @@ private func pixel(_ data: Data, _ x: Int, _ y: Int) throws -> [UInt8] {
     // The first image is written once.
     let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     let image = try #require(((object["nodes"] as? [[String: Any]])?[0]["image"]) as? [String: Any])
-    #expect(object["version"] as? Int == 17 && image["data"] == nil && image["fit"] as? String == "fill")
+    #expect(object["version"] as? Int == DesignDocument.formatVersion && image["data"] == nil && image["fit"] as? String == "fill")
     // A still image is written as before.
     var still = DesignNode(id: "s", type: .image)
     still.image = DesignImage(data: png(2))
