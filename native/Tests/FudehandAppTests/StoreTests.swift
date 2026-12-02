@@ -123,13 +123,16 @@ private func temporaryFile() -> URL {
 @Test @MainActor func anEditWhileAFileIsReadIsKeptUnlessDiscarded() async throws {
     let url = temporaryFile()
     defer { try? FileManager.default.removeItem(at: url) }
-    try DesignDocument(nodes: [DesignNode(id: "opened", type: .rectangle)]).encoded().write(to: url)
+    // Large, so it is still being read when the edit lands.
+    var large = DesignNode(id: "opened", type: .frame, width: 100, height: 100)
+    large.children = (0..<20_000).map { DesignNode(id: "r\($0)", type: .rectangle, width: 1, height: 1) }
+    try DesignDocument(nodes: [large]).encoded().write(to: url)
     for allowed in [false, true] {
         let store = makeStore()
         var asked = 0
         let open = Task { try await store.open(url) { asked += 1; return allowed } }
-        // The open starts and waits for the read; the edit lands before it resumes.
-        await Task.yield()
+        // The open has started and waits for the read; the edit lands before it resumes.
+        while store.openRequest == 0 { await Task.yield() }
         _ = try await control(store, .createNode(parent: nil, index: nil, node: JSONObject(["id": "edit", "type": "ellipse"])))
         try await open.value
         #expect(asked == 1)

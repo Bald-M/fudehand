@@ -636,8 +636,8 @@ final class FudehandStore: ObservableObject {
 
     /// The open last started from the UI (the Open panel, Finder, recent files); tests wait for it.
     private(set) var opening: Task<Void, Never>?
-    /// Counts opens, so only the latest one shows its file.
-    private var openRequest = 0
+    /// Counts opens, so only the latest one shows its file; tests wait for an open to start.
+    private(set) var openRequest = 0
 
     /// Reads and validates a project file away from the main thread, which a large file would hold for hundreds of
     /// milliseconds (#248); on failure the current document is unchanged. The caller has already decided the current
