@@ -853,6 +853,8 @@ private struct NodeInspector: View {
             }
             ForEach(Array(interactions.enumerated()), id: \.offset) { index, interaction in
                 interactionControls(index, interaction)
+                    // Rows are told apart by index, so a draft typed in one is dropped once the list changes.
+                    .environment(\.inspectedLayer, "\(node.id) \(index)/\(interactions.count)")
                 Divider()
             }
             Button(L("Add Interaction")) {
@@ -876,7 +878,7 @@ private struct NodeInspector: View {
         })) {
             Text(L("On click")).tag("click")
             Text(L("After delay")).tag("after-delay")
-            Text(L("Animation ends")).tag("animation-end")
+            if !animatedLayers.isEmpty || Self.trigger(interaction.trigger) == "animation-end" { Text(L("Animation ends")).tag("animation-end") }
         }
         switch interaction.trigger {
         case .click: EmptyView()
@@ -896,7 +898,7 @@ private struct NodeInspector: View {
             Text(L("Open Overlay")).tag("open-overlay")
             Text(L("Close Overlay")).tag("close-overlay")
             Text(L("Toggle Visibility")).tag("toggle-visibility")
-            Text(L("Play Animation")).tag("play-animation")
+            if !animatedLayers.isEmpty || Self.action(interaction.action) == "play-animation" { Text(L("Play Animation")).tag("play-animation") }
         }
         switch interaction.action {
         case .navigate(let destination, let transition):

@@ -81,7 +81,7 @@ final class PrototypeStageView: NSView {
         didSet { if scale != oldValue { content.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale)); rasterize() } }
     }
     private let content = CALayer()
-    private var shown = DesignRenderer()
+    private(set) var shown = DesignRenderer()
     private var spare = DesignRenderer()
     /// Each renderer's layer animations, restarted whenever it brings a frame in.
     private var players: [ObjectIdentifier: LayerAnimationPlayer] = [:]
@@ -161,8 +161,14 @@ final class PrototypeStageView: NSView {
     /// transition plays; its end calls this again.
     private func tick() {
         player?.advance(to: CACurrentMediaTime(), in: document)
-        while let effect = player?.next(in: document) { perform(effect) }
+        var changed = false
+        while let effect = player?.next(in: document) { perform(effect); changed = true }
         schedule()
+        // The layers under a still pointer may have changed.
+        if changed, let window, window.isKeyWindow {
+            let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+            if bounds.contains(point) { updateHover(Point(x: point.x / scale, y: point.y / scale)) }
+        }
     }
 
     private func schedule() {
@@ -215,8 +221,8 @@ final class PrototypeStageView: NSView {
         return Point(x: point.x / scale, y: point.y / scale)
     }
 
-    private func target(_ event: NSEvent) -> PrototypePlayer.Target {
-        player?.target(at: stagePoint(event), in: document) ?? PrototypePlayer.Target()
+    private func target(_ point: Point) -> PrototypePlayer.Target {
+        player?.target(at: point, in: document) ?? PrototypePlayer.Target()
     }
 
     /// Draws the layers now in a state, easing those that enter or leave one from how they look now.
@@ -249,8 +255,10 @@ final class PrototypeStageView: NSView {
         }
     }
 
-    private func updateHover(_ event: NSEvent) {
-        let target = target(event)
+    private func updateHover(_ event: NSEvent) { updateHover(stagePoint(event)) }
+
+    private func updateHover(_ point: Point) {
+        let target = target(point)
         (target.responder == nil ? NSCursor.arrow : NSCursor.pointingHand).set()
         setStates(hovered: target.styled, pressed: pressedStyled != nil && target.styled == pressedStyled ? pressedStyled : nil)
     }
@@ -260,7 +268,7 @@ final class PrototypeStageView: NSView {
     override func mouseExited(with event: NSEvent) { setStates(hovered: nil, pressed: nil) }
 
     override func mouseDown(with event: NSEvent) {
-        let target = target(event)
+        let target = target(stagePoint(event))
         pressedResponder = target.responder?.node.id
         pressedStyled = target.styled
         pressedOutside = target.outside
@@ -271,15 +279,15 @@ final class PrototypeStageView: NSView {
     override func mouseDragged(with event: NSEvent) { updateHover(event) }
 
     override func mouseUp(with event: NSEvent) {
-        let released = target(event)
+        // What is already due comes before the click.
+        tick()
+        let released = target(stagePoint(event))
         // A click fires on the layer it was pressed on, or outside the topmost overlay when it was pressed outside it too.
         let fires = (pressedResponder != nil && pressedResponder == released.responder?.node.id) || (pressedOutside && released.outside)
         pressedResponder = nil
         pressedStyled = nil
         pressedOutside = false
         if fires {
-            // What is already due comes before the click.
-            tick()
             if let effect = player?.click(at: stagePoint(event), in: document) { perform(effect) }
             tick()
         }
@@ -335,9 +343,11 @@ final class PrototypeStageView: NSView {
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self] in
             guard let self, self.token == session else { return }
-            renderer.layer(for: overlay.frame)?.removeAllAnimations()
-            renderer.backdrops(for: overlay.frame).forEach { $0.removeAllAnimations() }
-            renderer.layer(for: Prototype.scrimID(overlay.frame))?.removeAllAnimations()
+            // Only the transition's: the frame's own animation goes on.
+            for layer in [renderer.layer(for: overlay.frame), renderer.layer(for: Prototype.scrimID(overlay.frame))].compactMap({ $0 }) + renderer.backdrops(for: overlay.frame) {
+                layer.removeAnimation(forKey: "overlay.position")
+                layer.removeAnimation(forKey: "overlay.opacity")
+            }
             self.player?.finishTransition()
             // Finishing drops the closing overlay from the scene.
             if !opening { self.render(renderer) }
@@ -368,6 +378,11 @@ final class PrototypeStageView: NSView {
         for target in [layer] + shown.backdrops(for: overlay.frame) {
             if let away { animate(target, "position", hidden: NSValue(point: away), visible: NSValue(point: place)) }
             else { animate(target, "opacity", hidden: 0, visible: 1) }
+            // A frame that itself comes in stays in its starting state meanwhile: added last, its animation wins.
+            if opening, let entrance = player?.runs[overlay.frame]?.animation.type, [.fadeIn, .slideIn, .scaleIn].contains(entrance),
+               let own = target.animation(forKey: LayerAnimationPlayer.key) {
+                target.add(own, forKey: LayerAnimationPlayer.key)
+            }
         }
         CATransaction.commit()
     }

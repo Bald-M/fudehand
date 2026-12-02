@@ -103,6 +103,11 @@ public struct TextSequence: Hashable, Sendable {
         node.visible && (node.text?.sequence != nil || node.children.contains { hasSequences(in: $0) })
     }
 
+    /// Whether `node` holds a sequence, shown or not.
+    static func containsSequences(_ node: DesignNode) -> Bool {
+        node.text?.sequence != nil || node.children.contains(where: containsSequences)
+    }
+
     /// The earliest time after `now` at which a sequence in `node` changes; nil when none ever does again. Sequences start at
     /// `start`, or later when their layer or one holding it was shown only then (`shown`, by layer id).
     public static func nextChange(in node: DesignNode, after now: Double, start: Double = 0, shown: [String: Double] = [:]) -> Double? {

@@ -278,7 +278,7 @@ public struct PrototypePlayer: Equatable {
         guard let base = placed.first?.frame else { return [] }
         return placed.flatMap { item -> [DesignNode] in
             var source = item.frame
-            if let now, let start = frameStarts[source.id] {
+            if let now, let start = frameStarts[source.id], TextSequence.containsSequences(source) {
                 let shown = toggled(source)
                 if TextSequence.hasSequences(in: shown) { source = TextSequence.playing(shown, at: now, start: start, shown: shownAt, measure: measure) }
             }

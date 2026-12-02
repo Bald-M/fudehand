@@ -205,9 +205,12 @@ private func run(_ player: inout PrototypePlayer, to time: Double, in document: 
     var document = try decode(frames:
         frame("home", layer("timer", y: 0, #""interaction":{"trigger":"after-delay","delay":2,"action":"navigate","destination":"done"}"#)), frame("done"))
     var player = started(document)
+    try document.update("timer") { $0.interactions[0].trigger = .delay(3) }
+    #expect(run(&player, to: 4, in: document).isEmpty && player.current == "home")
+    player.appear(at: 10, in: document)
+    #expect(run(&player, to: 12.5, in: document).isEmpty)
     try document.delete(["timer"])
-    let effects = run(&player, to: 3, in: document)
-    #expect(effects.isEmpty && player.current == "home")
+    #expect(run(&player, to: 20, in: document).isEmpty && player.current == "home")
 }
 
 @Test func screensThatSendToEachOtherWithoutDelayTakeTurns() throws {

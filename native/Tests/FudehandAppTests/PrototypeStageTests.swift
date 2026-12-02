@@ -42,9 +42,28 @@ import Testing
     stage.show(document, request: PrototypeRequest(start: "a", token: 1))
     window.contentView = stage
     for _ in 0..<200 where shown.last != "c" { try await Task.sleep(for: .milliseconds(20)) }
-    #expect(shown.suffix(2) == ["b", "c"])
+    // The start is reported after the view update it came with, so when it comes in between is left open.
+    #expect(shown.filter { $0 != "a" } == ["b", "c"])
     window.contentView = nil
     let left = shown
     try await Task.sleep(for: .milliseconds(500))
     #expect(shown == left)
+}
+
+@Test @MainActor func anOverlayFramesOwnAnimationOutlastsItsOpeningTransition() async throws {
+    let document = try DesignDocument.decode(Data("""
+    {"format":"fudehand.design","version":12,"nodes":[
+      {"id":"a","type":"frame","interaction":{"trigger":"after-delay","delay":0.05,"action":"open-overlay","destination":"menu","transition":{"type":"dissolve","duration":0.05}}},
+      {"id":"menu","type":"frame","animation":{"type":"spin"}}]}
+    """.utf8))
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    let stage = PrototypeStageView()
+    stage.show(document, request: PrototypeRequest(start: "a", token: 1))
+    window.contentView = stage
+    for _ in 0..<200 where stage.shown.layer(for: "menu")?.animation(forKey: "overlay.opacity") == nil { try await Task.sleep(for: .milliseconds(5)) }
+    for _ in 0..<200 where stage.shown.layer(for: "menu")?.animation(forKey: "overlay.opacity") != nil { try await Task.sleep(for: .milliseconds(20)) }
+    let layer = try #require(stage.shown.layer(for: "menu"))
+    #expect(layer.animation(forKey: "overlay.opacity") == nil && layer.animation(forKey: LayerAnimationPlayer.key) != nil)
+    window.contentView = nil
 }
