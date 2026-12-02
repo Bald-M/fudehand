@@ -160,14 +160,13 @@ final class PrototypeStageView: NSView {
     /// Performs what has come due and what is queued, then sets the timer for what comes next. Nothing is performed while a
     /// transition plays; its end calls this again.
     private func tick() {
-        player?.advance(to: CACurrentMediaTime(), in: document)
-        var changed = false
-        while let effect = player?.next(in: document) { perform(effect); changed = true }
+        player?.advance(to: CACurrentMediaTime(), in: document, measure: TextMetrics.measure)
+        while let effect = player?.next(in: document) { perform(effect) }
         // The next text of a text sequence or timer; an action's own rendering may have come before it.
         render(shown)
         schedule()
-        // The layers under a still pointer may have changed.
-        if changed, let window, window.isKeyWindow {
+        // The layers under a still pointer may have changed, also where a new text moved them.
+        if let window, window.isKeyWindow {
             let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
             if bounds.contains(point) { updateHover(Point(x: point.x / scale, y: point.y / scale)) }
         }
@@ -211,7 +210,7 @@ final class PrototypeStageView: NSView {
                 styles[id] = style
             }
         }
-        renderer.sync(player.scene(in: document, styles: styles, sequencesAt: CACurrentMediaTime(), measure: TextMetrics.measure))
+        renderer.sync(player.scene(in: document, styles: styles, sequencesAt: player.now, measure: TextMetrics.measure))
         animations(renderer).sync(player.runs, images: player.imageRuns(in: document), hands: player.hands(in: document))
     }
 
@@ -221,7 +220,7 @@ final class PrototypeStageView: NSView {
     }
 
     private func target(_ point: Point) -> PrototypePlayer.Target {
-        player?.target(at: point, in: document) ?? PrototypePlayer.Target()
+        player?.target(at: point, in: document, measure: TextMetrics.measure) ?? PrototypePlayer.Target()
     }
 
     /// Draws the layers now in a state, easing those that enter or leave one from how they look now.
@@ -287,7 +286,7 @@ final class PrototypeStageView: NSView {
         pressedStyled = nil
         pressedOutside = false
         if fires {
-            if let effect = player?.click(at: stagePoint(event), in: document) { perform(effect) }
+            if let effect = player?.click(at: stagePoint(event), in: document, measure: TextMetrics.measure) { perform(effect) }
             tick()
         }
         updateHover(event)
@@ -299,7 +298,7 @@ final class PrototypeStageView: NSView {
         let delta = CanvasGeometry.wheelDelta(Point(x: event.scrollingDeltaX, y: event.scrollingDeltaY), precise: event.hasPreciseScrollingDeltas)
         // Content follows the fingers: moving them up scrolls further into it.
         guard player.scroll(by: Point(x: -delta.x / scale, y: -delta.y / scale), at: stagePoint(event), wheel: !event.hasPreciseScrollingDeltas,
-                            in: document) else { return }
+                            in: document, measure: TextMetrics.measure) else { return }
         self.player = player
         render(shown)
         updateHover(event)

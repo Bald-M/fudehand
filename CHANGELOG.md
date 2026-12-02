@@ -10,6 +10,10 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- In the prototype window, clicks, hover, scrolling, and overlays opened *Below Layer* now follow the layout on screen when a timer or text sequence re-flows an auto layout frame; they used the document's own layout, so buttons moved by the text could not be clicked where they were drawn (#285).
+
 ## [0.0.6] - 2026-12-02
 
 ### Summary
