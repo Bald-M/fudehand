@@ -4,14 +4,14 @@ import ImageIO
 /// The single conversion and validation between design nodes and JSON: reading project files and the Agent creating and updating layers all go through here.
 public enum DesignJSON {
     static let nodeKeys: Set<String> = ["id", "type", "name", "x", "y", "width", "height", "visible", "locked", "opacity", "fill",
-                                        "stroke", "cornerRadius", "clipsContent", "sizing", "text", "image", "icon", "layout", "interaction", "animation",
+                                        "stroke", "cornerRadius", "clipsContent", "sizing", "text", "image", "icon", "shape", "layout", "interaction", "animation",
                                         "scroll", "fixedOnScroll", "states", "versionSnapshot", "layoutGuides", "effects", "children",
                                         "component", "instance", "source", "overrides", "componentSet", "variant"]
     /// The component fields: read from files and the clipboard, but never changed by an update.
     public static let componentKeys: Set<String> = ["component", "instance", "source", "overrides", "componentSet", "variant"]
     /// The nested objects that are merged field by field on update. `interaction`, `animation`, `states`, `effects`, and `text.sequence` are
     /// not among them, nor is the `layoutGuides` array: an update replaces them whole.
-    static let nestedKeys: Set<String> = ["stroke", "sizing", "text", "image", "icon", "layout", "padding", "versionSnapshot"]
+    static let nestedKeys: Set<String> = ["stroke", "sizing", "text", "image", "icon", "shape", "layout", "padding", "versionSnapshot"]
 
     /// The upper limit on the absolute value of every numeric field.
     public static let maximumMagnitude = 1_000_000.0
@@ -129,9 +129,10 @@ public enum DesignJSON {
         try unsupported("layout", type == .frame)
         try unsupported("scroll", type == .frame)
         try unsupported("layoutGuides", type == .frame)
-        try unsupported("text", type == .text)
+        try unsupported("text", type == .text || type == .shape)
         try unsupported("image", type == .image)
         try unsupported("icon", type == .icon)
+        try unsupported("shape", type == .shape)
         try unsupported("versionSnapshot", type == .image)
         try unsupported("effects", type.hasEffects)
 
@@ -144,8 +145,10 @@ public enum DesignJSON {
         node.opacity = try reader.number("opacity", default: 1, min: 0, max: 1)
         node.fill = try reader.color("fill")
         if let stroke = try reader.child("stroke") {
-            try stroke.checkKeys(["color", "width"])
-            node.stroke = DesignStroke(color: try stroke.color("color", default: .black)!, width: try stroke.number("width", default: 1, min: 0))
+            try stroke.checkKeys(["color", "width", "dash"])
+            if type != .shape, stroke.value("dash") != nil { throw reader.fail("\(type.rawValue) does not support stroke.dash") }
+            node.stroke = DesignStroke(color: try stroke.color("color", default: .black)!, width: try stroke.number("width", default: 1, min: 0),
+                                       dash: try dash(stroke))
         }
         node.cornerRadius = try reader.number("cornerRadius", default: 0, min: 0)
         node.clipsContent = try reader.bool("clipsContent", default: true)
@@ -153,19 +156,25 @@ public enum DesignJSON {
             try sizing.checkKeys(["horizontal", "vertical"])
             node.sizing = Sizing(horizontal: try sizing.choice("horizontal", default: .fixed), vertical: try sizing.choice("vertical", default: .fixed))
         }
-        if type == .text {
-            guard let text = try reader.child("text") else { throw reader.fail("text layer is missing text") }
-            try text.checkKeys(["content", "fontSize", "fontWeight", "fontFamily", "color", "align", "lineHeight", "autoResize", "sequence"])
+        if type == .text, reader.value("text") == nil { throw reader.fail("text layer is missing text") }
+        if let text = try reader.child("text") {
+            // A shape's text is laid out in the shape, so it has no size of its own.
+            if type == .shape {
+                for key in ["autoResize", "sequence"] where text.value(key) != nil { throw reader.fail("shape does not support text.\(key)") }
+            }
+            try text.checkKeys(["content", "fontSize", "fontWeight", "fontFamily", "color", "align", "lineHeight", "autoResize", "sequence", "italic", "underline"])
             let family = try text.string("fontFamily", default: "")
             node.text = DesignText(content: try text.string("content", default: ""),
                                    fontSize: try text.number("fontSize", default: 16, min: 1),
                                    fontWeight: try text.integer("fontWeight", default: 400, min: 100, max: 900),
                                    fontFamily: family.isEmpty ? nil : family,
                                    color: try text.color("color", default: .black)!,
-                                   align: try text.choice("align", default: .left),
+                                   align: try text.choice("align", default: type == .shape ? .center : .left),
                                    lineHeight: try text.optionalNumber("lineHeight", min: 0.1),
-                                   autoResize: try text.choice("autoResize", default: .widthAndHeight),
-                                   sequence: try text.child("sequence").map(sequence))
+                                   autoResize: try text.choice("autoResize", default: type == .shape ? .none : .widthAndHeight),
+                                   sequence: try text.child("sequence").map(sequence),
+                                   italic: try text.bool("italic", default: false),
+                                   underline: try text.bool("underline", default: false))
         }
         if type == .image {
             guard let image = try reader.child("image") else { throw reader.fail("image layer is missing image") }
@@ -186,6 +195,13 @@ public enum DesignJSON {
                 throw reader.fail("icon.name must be <library>/<name> with library one of \(IconLibrary.allCases.map(\.rawValue).joined(separator: ", ")); got \(name)")
             }
             node.icon = DesignIcon(name: name, color: try icon.color("color", default: .black)!)
+        }
+        if type == .shape {
+            guard let shape = try reader.child("shape") else { throw reader.fail("shape layer is missing shape") }
+            try shape.checkKeys(["kind", "rotation"])
+            guard shape.value("kind") != nil else { throw reader.fail("missing shape.kind") }
+            node.shape = DesignShape(kind: try shape.choice("kind", default: .process),
+                                     rotation: try shape.number("rotation", default: 0, min: -360, max: 360))
         }
         if let layout = try reader.child("layout") {
             try layout.checkKeys(["direction", "spacing", "padding", "align", "crossAlign"])
@@ -274,6 +290,14 @@ public enum DesignJSON {
             node.children = try list.map(node(from:))
         }
         return node
+    }
+
+    private static func dash(_ stroke: Reader) throws -> [Double] {
+        guard let raw = stroke.value("dash") else { return [] }
+        let error = stroke.fail("\(stroke.name("dash")) must be an array of at most \(DesignStroke.maximumDashes) numbers greater than 0")
+        guard let list = raw as? [NSNumber], list.count <= DesignStroke.maximumDashes else { throw error }
+        for number in list where isBool(number) || !(number.doubleValue > 0 && number.doubleValue <= maximumMagnitude) { throw error }
+        return list.map(\.doubleValue)
     }
 
     static let actions = ["navigate", "back", "open-overlay", "close-overlay", "toggle-visibility"]
@@ -515,13 +539,20 @@ public enum DesignJSON {
         if node.locked { object["locked"] = true }
         if node.opacity != 1 { object["opacity"] = node.opacity }
         if let fill = node.fill { object["fill"] = fill.hex }
-        if let stroke = node.stroke { object["stroke"] = ["color": stroke.color.hex, "width": stroke.width] }
+        if let stroke = node.stroke {
+            var value: [String: Any] = ["color": stroke.color.hex, "width": stroke.width]
+            if !stroke.dash.isEmpty { value["dash"] = stroke.dash }
+            object["stroke"] = value
+        }
         if node.type.hasCornerRadius, node.cornerRadius != 0 { object["cornerRadius"] = node.cornerRadius }
         if node.type == .frame, !node.clipsContent { object["clipsContent"] = false }
         if node.sizing != .fixed { object["sizing"] = ["horizontal": node.sizing.horizontal.rawValue, "vertical": node.sizing.vertical.rawValue] }
         if let text = node.text {
             var value: [String: Any] = ["content": text.content, "fontSize": text.fontSize, "fontWeight": text.fontWeight,
-                                        "color": text.color.hex, "align": text.align.rawValue, "autoResize": text.autoResize.rawValue]
+                                        "color": text.color.hex, "align": text.align.rawValue]
+            if node.type != .shape { value["autoResize"] = text.autoResize.rawValue }
+            if text.italic { value["italic"] = true }
+            if text.underline { value["underline"] = true }
             if let family = text.fontFamily { value["fontFamily"] = family }
             if let lineHeight = text.lineHeight { value["lineHeight"] = lineHeight }
             if let sequence = text.sequence { value["sequence"] = ["items": sequence.items, "interval": sequence.interval, "loop": sequence.loop] }
@@ -532,6 +563,11 @@ public enum DesignJSON {
                                "fit": image.fit.rawValue]
         }
         if let icon = node.icon { object["icon"] = ["name": icon.name, "color": icon.color.hex] }
+        if let shape = node.shape {
+            var value: [String: Any] = ["kind": shape.kind.rawValue]
+            if shape.rotation != 0 { value["rotation"] = shape.rotation }
+            object["shape"] = value
+        }
         if let layout = node.layout {
             object["layout"] = ["direction": layout.direction.rawValue, "spacing": layout.spacing,
                                 "padding": ["top": layout.padding.top, "right": layout.padding.right,

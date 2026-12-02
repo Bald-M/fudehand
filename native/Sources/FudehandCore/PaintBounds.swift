@@ -5,6 +5,10 @@ extension DesignNode {
     /// shadows, noise, textures, glass, background blurs, shaders) add nothing.
     public var paintBounds: Rect? {
         var minX = 0.0, minY = 0.0, maxX = width, maxY = height
+        if let shape, shape.rotation != 0 {
+            let box = shape.outline(width: width, height: height).fill.boundingBoxOfPath
+            if !box.isNull { (minX, minY, maxX, maxY) = (min(minX, box.minX), min(minY, box.minY), max(maxX, box.maxX), max(maxY, box.maxY)) }
+        }
         if !(type == .frame && clipsContent) {
             for child in children where child.visible {
                 guard let painted = child.paintBounds else { return nil }

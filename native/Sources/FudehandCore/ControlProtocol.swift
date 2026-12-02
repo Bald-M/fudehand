@@ -48,6 +48,7 @@ public enum ControlCommand: Equatable, Sendable {
     case listFonts
     /// The built-in shaders a shader effect can draw, with their parameters (`ShaderCatalog`).
     case listShaders
+    case listShapes(query: String)
     case importFont(String)
     case searchIcons(query: String, library: IconLibrary?, limit: Int)
     /// Layers whose text content or name contains the query (`DesignFind`), at most `limit` of them.
@@ -110,17 +111,21 @@ public enum ControlCommand: Equatable, Sendable {
 /// The inspector's tabs: the properties panel, the prototype settings, and the chat panel.
 public enum InspectorTab: String, CaseIterable, Sendable { case design, prototype, chat }
 
-/// A change to the editor view, outside the design document: the canvas tool, the inspector, and which layers the layers panel collapses.
+/// The left sidebar's tabs: the layers panel and the shape library.
+public enum SidebarTab: String, CaseIterable, Sendable { case layers, shapes }
+
+/// A change to the editor view, outside the design document: the canvas tool, the inspector, the sidebar's tab, and which layers the layers panel collapses.
 /// A nil field is left as it is.
 public struct ViewChange: Equatable, Sendable {
     public var tool: CanvasTool?
     public var inspector: Bool?
     public var inspectorTab: InspectorTab?
+    public var sidebarTab: SidebarTab?
     public var expand: [String]
     public var collapse: [String]
 
-    public init(tool: CanvasTool? = nil, inspector: Bool? = nil, inspectorTab: InspectorTab? = nil, expand: [String] = [], collapse: [String] = []) {
-        self.tool = tool; self.inspector = inspector; self.inspectorTab = inspectorTab; self.expand = expand; self.collapse = collapse
+    public init(tool: CanvasTool? = nil, inspector: Bool? = nil, inspectorTab: InspectorTab? = nil, sidebarTab: SidebarTab? = nil, expand: [String] = [], collapse: [String] = []) {
+        self.tool = tool; self.inspector = inspector; self.inspectorTab = inspectorTab; self.sidebarTab = sidebarTab; self.expand = expand; self.collapse = collapse
     }
 }
 
@@ -422,6 +427,7 @@ public enum ControlProtocol {
         case "list_version_snapshots": return .listVersionSnapshots(frame: try optionalString("frame"))
         case "list_fonts": return .listFonts
         case "list_shaders": return .listShaders
+        case "list_shapes": return .listShapes(query: try optionalString("query") ?? "")
         case "import_font": return .importFont(try string("path"))
         case "search_icons":
             var library: IconLibrary?
@@ -505,12 +511,13 @@ public enum ControlProtocol {
                 }
                 return value
             }
-            var change = ViewChange(tool: try choice("tool", CanvasTool.self), inspectorTab: try choice("inspectorTab", InspectorTab.self))
+            var change = ViewChange(tool: try choice("tool", CanvasTool.self), inspectorTab: try choice("inspectorTab", InspectorTab.self),
+                                    sidebarTab: try choice("sidebarTab", SidebarTab.self))
             if args["inspector"] != nil, !(args["inspector"] is NSNull) { change.inspector = try flag("inspector") }
             for key in ["expand", "collapse"] where !(args[key] == nil || args[key] is NSNull) {
                 if key == "expand" { change.expand = try strings(key) } else { change.collapse = try strings(key) }
             }
-            guard change != ViewChange() else { throw Message(text: "Nothing to change: pass tool, inspector, inspectorTab, expand, or collapse") }
+            guard change != ViewChange() else { throw Message(text: "Nothing to change: pass tool, inspector, inspectorTab, sidebarTab, expand, or collapse") }
             if let both = change.expand.first(where: change.collapse.contains) {
                 throw Message(text: "A layer cannot be both expanded and collapsed: \(both)")
             }

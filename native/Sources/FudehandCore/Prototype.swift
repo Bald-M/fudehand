@@ -47,7 +47,7 @@ public enum Prototype {
         guard Rect(x: 0, y: 0, width: frame.width, height: frame.height).contains(point) else { return [] }
         func path(_ node: DesignNode, _ origin: Point) -> [Hit]? {
             let rect = Rect(x: origin.x, y: origin.y, width: node.width, height: node.height)
-            let inside = point.x >= rect.minX && point.y >= rect.minY && point.x <= rect.maxX && point.y <= rect.maxY
+            let inside = node.covers(Point(x: point.x - origin.x, y: point.y - origin.y))
             if node.type == .frame, node.clipsContent, !inside { return nil }
             for child in node.children.reversed() where child.visible {
                 if let below = path(child, Point(x: origin.x + child.x, y: origin.y + child.y)) { return [Hit(node: node, rect: rect)] + below }

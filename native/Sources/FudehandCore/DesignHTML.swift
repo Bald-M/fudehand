@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// The files of a layer exported as HTML: `index.html` and its assets, by path relative to the export directory.
@@ -97,6 +98,9 @@ public enum DesignHTML {
                              "mask: url(\(path)) center / contain no-repeat", "-webkit-mask: url(\(path)) center / contain no-repeat"]
                 rules.insert(".\(name)::before { \(glyph.map { $0 + ";" }.joined(separator: " ")) }", at: ruleIndex + 1)
                 tag = #"\#(indent)<span \#(open) role="img" aria-label="\#(escape(node.name))"></span>"#
+            case .shape:
+                let children = try node.children.filter(\.visible).map { try element($0, context: .absolute, depth: depth + 1) }
+                tag = "\(indent)<div \(open)>\n\(shapeMarkup(node, indent: indent + "  "))\(children.map { $0 + "\n" }.joined())\(indent)</div>"
             case .frame, .group, .rectangle, .ellipse:
                 if let layout = node.layout, node.type == .frame { css += flex(layout) }
                 let childContext: Context = node.type == .frame ? node.layout.map(Context.flow) ?? .absolute : .absolute
@@ -136,14 +140,14 @@ public enum DesignHTML {
                     if horizontal { keepHeight = false } else { keepWidth = false }
                 }
             }
-            if let text = node.text {
+            if node.type == .text, let text = node.text {
                 if text.autoResize == .widthAndHeight { keepWidth = false }
                 if text.autoResize != .none { keepHeight = false }
             } else if node.type == .frame, node.layout != nil {
                 if node.sizing.horizontal == .hug { keepWidth = false }
                 if node.sizing.vertical == .hug { keepHeight = false }
             }
-            if case .root = context { keepWidth = keepWidth || node.text == nil; keepHeight = keepHeight || node.text == nil }
+            if case .root = context { keepWidth = keepWidth || node.type != .text; keepHeight = keepHeight || node.type != .text }
             if keepWidth { css.append("width: \(Self.px(node.width))") }
             if keepHeight { css.append("height: \(Self.px(node.height))") }
             return css
@@ -151,6 +155,7 @@ public enum DesignHTML {
 
         func appearance(_ node: DesignNode) -> [String] {
             var css: [String] = []
+            if node.shape != nil { return node.opacity < 1 ? ["opacity: \(Self.number(node.opacity))"] : [] }
             if let fill = node.fill { css.append("background: \(Self.color(fill))") }
             if node.type == .ellipse { css.append("border-radius: 50%") }
             else if node.type.hasCornerRadius, node.cornerRadius > 0 { css.append("border-radius: \(Self.px(node.cornerRadius))") }
@@ -191,14 +196,58 @@ public enum DesignHTML {
             // Quotes, backslashes, angle brackets, and control characters could end the CSS string or the style element.
             let safe = text.fontFamily.map { String($0.unicodeScalars.filter { !"\"\\<>".unicodeScalars.contains($0) && $0.properties.generalCategory != .control }) }
             let family = safe.map { "\"\($0)\", \(system)" } ?? system
+            let decoration = (text.italic ? ["font-style: italic"] : []) + (text.underline ? ["text-decoration: underline"] : [])
             return ["font-family: \(family)", "font-size: \(Self.px(text.fontSize))", "font-weight: \(text.fontWeight)",
                     "line-height: \(lineHeight(text))", "color: \(Self.color(text.color))",
-                    "text-align: \(text.align.rawValue)", "white-space: \(text.autoResize == .widthAndHeight ? "pre" : "pre-wrap")"]
+                    "text-align: \(text.align.rawValue)", "white-space: \(text.autoResize == .widthAndHeight ? "pre" : "pre-wrap")"] + decoration
         }
 
         func lineHeight(_ text: DesignText) -> String {
             guard let multiple = text.lineHeight else { return "normal" }
             return naturalLineHeight(text).map { Self.px($0 * multiple) } ?? Self.number(multiple)
+        }
+
+        /// A shape's outline as inline SVG over the layer's box, and its text centered in the shape's text area.
+        func shapeMarkup(_ node: DesignNode, indent: String) -> String {
+            guard let shape = node.shape else { return "" }
+            let stroke = node.stroke.flatMap { $0.width > 0 ? $0 : nil }
+            let outline = shape.outline(width: node.width, height: node.height, inset: (stroke?.width ?? 0) / 2)
+            let fill = node.fill.map(Self.color) ?? "none"
+            var paths = #"<path d="\#(Self.svgPath(outline.fill))" fill="\#(fill)"/>"#
+            if let stroke {
+                let dash = stroke.dash.isEmpty ? "" : #" stroke-dasharray="\#(stroke.dash.map(Self.number).joined(separator: " "))""#
+                paths += #"<path d="\#(Self.svgPath(outline.stroke))" fill="none" stroke="\#(Self.color(stroke.color))" stroke-width="\#(Self.number(stroke.width))" stroke-linejoin="round"\#(dash)/>"#
+            }
+            var markup = #"\#(indent)<svg width="\#(Self.number(node.width))" height="\#(Self.number(node.height))" style="position: absolute; left: 0; top: 0; overflow: visible;" aria-hidden="true">\#(paths)</svg>"# + "\n"
+            guard let text = node.text, !text.content.isEmpty else { return markup }
+            let area = outline.textArea
+            let (width, height) = outline.textSideways ? (area.height, area.width) : (area.width, area.height)
+            let angle = shape.rotation * .pi / 180, dx = area.midX - node.width / 2, dy = area.midY - node.height / 2
+            let x = node.width / 2 + dx * cos(angle) - dy * sin(angle), y = node.height / 2 + dx * sin(angle) + dy * cos(angle)
+            var css = ["position: absolute", "left: \(Self.px(x - width / 2))", "top: \(Self.px(y - height / 2))",
+                       "width: \(Self.px(width))", "height: \(Self.px(height))", "display: flex", "align-items: center"]
+            if outline.textAngle != 0 { css.append("transform: rotate(\(Self.number(outline.textAngle))deg)") }
+            let style = css.joined(separator: "; ")
+            let inner = (["width: 100%"] + textStyle(text)).joined(separator: "; ")
+            markup += #"\#(indent)<div style="\#(style)"><div style="\#(inner.replacingOccurrences(of: "\"", with: "'"))">\#(escape(text.content))</div></div>"# + "\n"
+            return markup
+        }
+
+        static func svgPath(_ path: CGPath) -> String {
+            var parts: [String] = []
+            path.applyWithBlock { pointer in
+                let element = pointer.pointee
+                func point(_ index: Int) -> String { "\(number(element.points[index].x)) \(number(element.points[index].y))" }
+                switch element.type {
+                case .moveToPoint: parts.append("M\(point(0))")
+                case .addLineToPoint: parts.append("L\(point(0))")
+                case .addQuadCurveToPoint: parts.append("Q\(point(0)) \(point(1))")
+                case .addCurveToPoint: parts.append("C\(point(0)) \(point(1)) \(point(2))")
+                case .closeSubpath: parts.append("Z")
+                @unknown default: break
+                }
+            }
+            return parts.joined()
         }
 
         mutating func iconPath(_ name: String) throws -> String {

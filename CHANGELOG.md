@@ -10,6 +10,10 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ## [Unreleased]
 
+### Added
+
+- Shapes: the left sidebar gains a *Shapes* tab with 48 flowchart symbols, containers, and basic shapes, searched in English or Chinese and dragged (or clicked) onto the canvas. A shape layer keeps its outline right at any size and has a fill, a solid or dashed stroke, a rotation, and centered text; layers put into a container move with it. Text gains *Italic* and *Underline*. Agents use `type: "shape"` and the new `design_list_shapes`, and `canvas_set_view` gains `sidebarTab` (project file format version 12, #265).
+
 ### Changed
 
 - Large project files open faster and hold the main thread for less of the time: the file is read and checked off the main thread, the text a layout needs is measured in parallel and kept for documents with tens of thousands of texts, and an SVG image placed many times is parsed once and drawn once per size, also after a zoom. A design of more than 6,000 layers is built onto the canvas a part at a time, nearest the view first, so the editor shows at once and the rest fill in without freezing the App. On a 16,000-layer phone design, opening from the launch window drops from about 1.4 s before these changes to about 0.7 s, and the longest freeze from about 2.2 s to about 0.5 s, the time it takes to open the editor window for any document; `pnpm bench:native` now measures opening (#248).

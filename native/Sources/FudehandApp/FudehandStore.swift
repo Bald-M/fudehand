@@ -47,6 +47,7 @@ final class FudehandStore: ObservableObject {
     private(set) var viewportRequest = ViewportRequest(viewport: Viewport(), animated: false, token: 0)
     @Published var inspectorTab: InspectorTab = .design
     @Published var showingInspector = true
+    @Published var sidebarTab: SidebarTab = .layers
     /// The layers the layers panel shows collapsed; every other layer with child layers is expanded.
     @Published private(set) var collapsedLayers: Set<String> = []
     @Published var alert: String?
@@ -256,25 +257,60 @@ final class FudehandStore: ObservableObject {
         case .frame: node.fill = .white
         case .rectangle, .ellipse: node.fill = try? DesignColor(hex: "#D9D9D9")
         case .text: node.text = DesignText(content: L("Text"), fontSize: 16, autoResize: clicked ? .widthAndHeight : .height)
-        case .image, .icon, .group: break
+        case .image, .icon, .group, .shape: break
         }
         return node
     }
 
-    /// Creates a layer at a canvas rectangle: when the start point falls inside a top-level frame that takes new layers (not an
-    /// instance or a component set), it is put into the topmost such frame.
+    /// Creates a layer at a canvas rectangle: when the start point falls inside a container shape, it is put into the innermost
+    /// one; otherwise, inside a top-level frame that takes new layers (not an instance or a component set), into the topmost such
+    /// frame.
     func create(_ type: NodeType, in rect: Rect, clicked: Bool) {
         let point = Point(x: rect.x, y: rect.y)
-        let parent = type == .frame ? nil : editor.document.nodes.last {
+        let container = type == .frame ? nil : insertionParent(at: point) { $0.type == .shape }
+        let parent = type == .frame ? nil : container ?? editor.document.nodes.last {
             $0.type == .frame && $0.instance == nil && $0.componentSet == nil && $0.visible && !$0.locked && $0.frame.contains(point)
-        }
-        let origin = parent.map { Point(x: $0.x, y: $0.y) } ?? Point(x: 0, y: 0)
+        }?.id
+        let origin = parent.flatMap(index.worldRect).map { Point(x: $0.x, y: $0.y) } ?? Point(x: 0, y: 0)
         let id = DesignDocument.newID(existing: editor.document.allIDs())
         let node = Self.newNode(type, id: id, rect: Rect(x: rect.x - origin.x, y: rect.y - origin.y, width: rect.width, height: rect.height),
                                 clicked: clicked)
-        edit("Create \(type.rawValue.capitalized)") { try $0.insert(node, parent: parent?.id, index: nil) }
+        edit("Create \(type.rawValue.capitalized)") { try $0.insert(node, parent: parent, index: nil) }
         if editor.document.node(id) != nil { setSelection([id]) }
         tool = .move
+    }
+
+    /// The innermost layer at a canvas point that takes new layers (a frame or a container shape) and is `allowed`.
+    private func insertionParent(at point: Point, where allowed: (DesignNode) -> Bool = { _ in true }) -> String? {
+        DesignHitTest.path(at: point, in: editor.document).last { id in
+            editor.document.acceptsInsertedLayers(id) && editor.document.node(id).map(allowed) == true
+        }
+    }
+
+    /// Inserts a shape from the shape library, at its default size: centered on a canvas point, inside the innermost frame or
+    /// container there, or placed as Insert Image places an image when no point is given. Selects it.
+    func insertShape(_ kind: ShapeKind, at point: Point? = nil) {
+        let size = kind.defaultSize
+        let place: (parent: String?, x: Double, y: Double)
+        if let point {
+            let parent = insertionParent(at: point)
+            let origin = parent.flatMap(index.worldRect)
+            place = (parent, point.x - size.width / 2 - (origin?.x ?? 0), point.y - size.height / 2 - (origin?.y ?? 0))
+        } else {
+            place = insertionPlacement(width: size.width, height: size.height)
+        }
+        let id = DesignDocument.newID(existing: editor.document.allIDs())
+        var node = DesignNode(id: id, type: .shape, name: kind.title, x: place.x, y: place.y, width: size.width, height: size.height)
+        node.shape = DesignShape(kind: kind)
+        node.fill = .white
+        node.stroke = DesignStroke(color: .black, width: 1)
+        node.text = DesignText(content: "", fontSize: 14, align: .center, autoResize: .none)
+        do {
+            try perform("Insert Shape") { try $0.insert(node, parent: place.parent, index: nil) }
+            setSelection([id])
+        } catch {
+            alert = error.localizedDescription
+        }
     }
 
     /// Inserts an image file: into the selected frame, otherwise at the center of the viewport.
@@ -835,7 +871,7 @@ extension FudehandStore: CanvasHost {
                 node.height = rect.height
                 if widthChanged { node.sizing.horizontal = .fixed }
                 if heightChanged { node.sizing.vertical = .fixed }
-                if node.text != nil {
+                if node.type == .text {
                     if heightChanged { node.text?.autoResize = .none }
                     else if widthChanged, node.text?.autoResize == .widthAndHeight { node.text?.autoResize = .height }
                 }
@@ -843,6 +879,8 @@ extension FudehandStore: CanvasHost {
         }
         changed()
     }
+
+    func canvasDropShape(_ kind: ShapeKind, at point: Point) { insertShape(kind, at: point) }
 
     func canvasEndGesture() {
         editor.endGesture()

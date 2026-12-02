@@ -275,11 +275,11 @@ public struct LayerClipboard: Equatable {
 }
 
 extension DesignDocument {
-    /// Whether `id` is a frame that inserted or pasted layers can go into: a frame that is not an instance and not inside one
+    /// Whether `id` is a frame or a container shape that inserted or pasted layers can go into: one that is not an instance and not inside one
     /// (a main component is fine), since an instance's structure only changes through its main component, and not a component
     /// set, which takes only variants.
     public func acceptsInsertedLayers(_ id: String) -> Bool {
         let chain = ancestry(of: id).compactMap(node)
-        return chain.last?.type == .frame && chain.last?.componentSet == nil && !chain.contains { $0.instance != nil }
+        return (chain.last?.type == .frame || chain.last?.shape?.kind.isContainer == true) && chain.last?.componentSet == nil && !chain.contains { $0.instance != nil }
     }
 }

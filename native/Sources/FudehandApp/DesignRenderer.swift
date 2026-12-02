@@ -23,6 +23,10 @@ final class DesignRenderer {
         var backdrops: [CALayer] = []
         /// Copies of a text or icon layer that effects draw from, kept at the same raster scale.
         var copies: [CALayer] = []
+        /// The layer's own layers kept under its children: effects inside it, and a shape's lines and text above them.
+        var underlay: [CALayer] { innerShadows + ((content as? ShapeLayer).map { [$0.lines, $0.label] } ?? []) }
+        /// The layers holding text or images rasterized for the zoom.
+        var rasters: [CALayer] { [content] + copies + ((content as? ShapeLayer).map { [$0.label] } ?? []) }
         /// The node last applied to the layer (without children), used to skip unchanged nodes.
         var applied: DesignNode?
         /// The sync that last saw the node; records an older sync left behind belong to deleted nodes.
@@ -61,7 +65,7 @@ final class DesignRenderer {
             guard contentsScale != oldValue else { return }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            for layer in records.values.flatMap({ [$0.content] + $0.copies }) where layer is TextLayer || layer is ShaderLayer || layer.contents != nil {
+            for layer in records.values.flatMap(\.rasters) where layer is TextLayer || layer is ShaderLayer || layer.contents != nil {
                 layer.contentsScale = Self.rasterScale(contentsScale, for: layer.bounds.size)
                 if layer is TextLayer || layer is ShaderLayer { layer.setNeedsDisplay() }
                 (layer as? ImageLayer)?.rasterize(force: true)
@@ -93,7 +97,7 @@ final class DesignRenderer {
     func fontsChanged() {
         // Forgetting only the text keeps the layer (a nil `applied` would read as a type change and replace it).
         for record in records.values {
-            if record.content is TextLayer { record.applied?.text = nil }
+            if record.content is TextLayer || record.content is ShapeLayer { record.applied?.text = nil }
             // Text layers anywhere in the tree must be reached again.
             record.syncedChildren = nil
         }
@@ -175,7 +179,7 @@ final class DesignRenderer {
             if skipping, unchanged, current.syncedBare == bare, let synced = current.syncedChildren, synced == node.children {
                 seen += current.subtreeCount
             } else {
-                current.subtreeCount = syncChildren(of: current.content, node.children, below: current.innerShadows, skipping: skipping, bare: bare)
+                current.subtreeCount = syncChildren(of: current.content, node.children, below: current.underlay, skipping: skipping, bare: bare)
                 current.syncedChildren = node.children
                 current.syncedBare = bare
                 seen += current.subtreeCount
@@ -268,6 +272,7 @@ final class DesignRenderer {
         case .text: layer = TextLayer()
         case .image: layer = ImageLayer()
         case .icon: layer = IconLayer()
+        case .shape: layer = ShapeLayer()
         default: layer = CALayer()
         }
         // Centered, so a played animation rotates and scales a layer about its center (see `LayerAnimationPlayer`).
@@ -296,6 +301,10 @@ final class DesignRenderer {
         layer.isHidden = !node.visible
         layer.opacity = Float(node.opacity)
         let stroke = node.stroke.flatMap { $0.width > 0 ? $0 : nil }
+        if let shape = layer as? ShapeLayer {
+            shape.update(node, scale: scale)
+            return
+        }
         if let shape = layer as? CAShapeLayer {
             // The stroke is drawn on the inside, matching rectangles.
             let inset = (stroke?.width ?? 0) / 2

@@ -12,6 +12,7 @@ extension NodeType {
         case .image: return "photo"
         case .icon: return "star.square"
         case .group: return "rectangle.3.group"
+        case .shape: return "square.on.circle"
         }
     }
 }

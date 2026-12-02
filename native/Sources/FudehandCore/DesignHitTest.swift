@@ -9,7 +9,7 @@ public enum DesignHitTest {
             // Indexing reads the fields in place, where `for node in` would copy every layer it passes.
             for i in nodes.indices.reversed() where nodes[i].visible && !nodes[i].locked {
                 let rect = Rect(x: origin.x + nodes[i].x, y: origin.y + nodes[i].y, width: nodes[i].width, height: nodes[i].height)
-                let inside = point.x >= rect.minX && point.x <= rect.maxX && point.y >= rect.minY && point.y <= rect.maxY
+                let inside = nodes[i].shape == nil ? rect.contains(point) : nodes[i].covers(Point(x: point.x - rect.x, y: point.y - rect.y))
                 let clips = nodes[i].type == .frame && nodes[i].clipsContent
                 if !clips || inside, let deeper = search(nodes[i].children, origin: Point(x: rect.x, y: rect.y)) {
                     return [nodes[i].id] + deeper
@@ -22,7 +22,7 @@ public enum DesignHitTest {
         return search(document.nodes, origin: Point(x: 0, y: 0)) ?? []
     }
 
-    /// Decides which level of the hit path to select given the current selection: inside a top-level frame its children are selected directly; siblings of a selected layer can be hit directly;
+    /// Decides which level of the hit path to select given the current selection: inside a top-level frame or container shape its children are selected directly; siblings of a selected layer can be hit directly;
     /// `deep` (⌘-click) selects the deepest level.
     public static func selectable(path: [String], selection: Set<String>, document: DesignDocument, deep: Bool) -> String? {
         selectable(path: path, selection: selection, index: DesignIndex(document), deep: deep)
@@ -32,7 +32,7 @@ public enum DesignHitTest {
         guard !path.isEmpty else { return nil }
         if deep { return path.last }
         var depth = 0
-        if path.count > 1, index.node(path[0])?.type == .frame { depth = 1 }
+        if path.count > 1, let top = index.node(path[0]), top.type == .frame || top.shape?.kind.isContainer == true { depth = 1 }
         for id in selection {
             let ancestry = index.ancestry(of: id)
             let level = ancestry.count - 1

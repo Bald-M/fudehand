@@ -270,3 +270,17 @@ private func rect(_ id: String, _ extra: [String: Any] = [:]) -> [String: Any] {
     #expect(rule(result, "t").contains("position: relative"))
     #expect(result.html.contains(">Hello</div>"))
 }
+
+@Test func shapeLayersExportTheirOutlineTextAndChildren() throws {
+    let result = try export(frame("root", children: [
+        ["id": "d", "type": "shape", "name": "pay", "width": 100, "height": 60, "fill": "#FFFFFF", "shape": ["kind": "decision", "rotation": 90],
+         "stroke": ["color": "#112233", "width": 2, "dash": [6, 4]], "text": ["content": "a < b", "italic": true, "underline": true],
+         "children": [rect("inside")]],
+    ]))
+    #expect(result.html.contains(##"stroke="#112233" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 4""##))
+    #expect(result.html.contains(##"fill="#FFFFFF""##) && result.html.contains("<path d=\"M"))
+    #expect(result.html.contains("a &lt; b") && result.html.contains("rotate(90deg)"))
+    #expect(result.html.contains("font-style: italic") && result.html.contains("text-decoration: underline"))
+    #expect(result.html.contains("data-layer-id=\"inside\""))
+    #expect(!rule(result, "pay").contains("outline") && !rule(result, "pay").contains("background"))
+}

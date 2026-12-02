@@ -11,7 +11,7 @@ _Avoid_: work (作品), project directory (项目目录) (these refer to the rem
 
 **Project file (工程文件 / 專案檔)**: The file a design document is saved as, with the extension `.fudehand`; its content is public JSON with a format name (`fudehand.design`) and a format version.
 
-**Layer (图层 / 圖層)**: A node in the design document, of type frame, rectangle, ellipse, text, image, icon, or group. Coordinates are relative to the parent layer. An image layer holds PNG, JPEG, or SVG data; SVG is kept as source and drawn sharp at any zoom.
+**Layer (图层 / 圖層)**: A node in the design document, of type frame, rectangle, ellipse, text, image, icon, group, or shape. Coordinates are relative to the parent layer. An image layer holds PNG, JPEG, or SVG data; SVG is kept as source and drawn sharp at any zoom.
 
 **Icon layer (图标图层 / 圖示圖層)**: A layer that shows one single-color icon from an icon library. It stores only the icon name and color; its size is the layer's width and height, and it is drawn sharp at any zoom. An icon the library does not have draws as a placeholder.
 
@@ -21,6 +21,15 @@ _Avoid_: work (作品), project directory (项目目录) (these refer to the rem
 
 **Icon name (图标名字 / 圖示名稱)**: How an icon layer names its icon: `<library>/<name>`, such as `sf/house.fill` or `material-rounded/home.fill`.
 _Avoid_: element (元素), component (组件) (a component is a main component and its instances, below)
+
+**Shape layer (形状图层 / 形狀圖層)**: A layer that draws one shape of the shape library, its outline computed from the layer's width and height. It can carry text, centered in the shape, be turned by a rotation, and hold child layers that move with it ([ADR 0016](docs/adr/0016-shape-layers.md)).
+_Avoid_: vector, path (a shape's outline cannot be edited)
+
+**Shape library (图形库 / 圖形庫)**: The built-in flowchart symbols, containers, and basic shapes, shown in the *Shapes* (形状 / 形狀) tab of the left sidebar, where they are searched and dragged onto the canvas.
+_Avoid_: stencil, component library
+
+**Container (容器 / 容器)**: A shape of the library's Containers category, such as a swimlane: layers drawn, dropped, inserted, or pasted over it go into it.
+_Avoid_: frame (a container has no auto layout, clipping, or scrolling)
 
 **Frame (画框 / 畫框)**: A layer that can contain child layers, with fill, corner radius, clip content, auto layout, and layout guides. A top-level frame usually represents a screen, and the canvas shows a name label above it.
 _Avoid_: device simulator (设备模拟器), web frame (网页框)
