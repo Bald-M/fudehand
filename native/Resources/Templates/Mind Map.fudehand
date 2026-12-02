@@ -1,0 +1,1749 @@
+{
+  "format" : "fudehand.design",
+  "nodes" : [
+    {
+      "children" : [
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "goals",
+              "x" : 0,
+              "y" : 0
+            },
+            "route" : [
+              {
+                "x" : 144,
+                "y" : 144
+              },
+              {
+                "x" : 42.17662350913713,
+                "y" : 144
+              },
+              {
+                "x" : 101.82337649086287,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 0
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "topic",
+              "x" : 144,
+              "y" : 144
+            }
+          },
+          "height" : 144,
+          "id" : "goals-branch",
+          "name" : "Goals branch",
+          "stroke" : {
+            "color" : "#1F6B57",
+            "width" : 4
+          },
+          "type" : "connector",
+          "width" : 144,
+          "x" : 504,
+          "y" : 160
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "goals-1",
+              "x" : 0,
+              "y" : 0
+            },
+            "route" : [
+              {
+                "x" : 80,
+                "y" : 28
+              },
+              {
+                "x" : 37.620759799165796,
+                "y" : 28
+              },
+              {
+                "x" : 42.379240200834204,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 0
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "goals",
+              "x" : 80,
+              "y" : 28
+            }
+          },
+          "height" : 28,
+          "id" : "goals-1-branch",
+          "name" : "Plan the next quarter branch",
+          "stroke" : {
+            "color" : "#1F6B57",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 80,
+          "x" : 280,
+          "y" : 132
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "goals-2",
+              "x" : 0,
+              "y" : 28
+            },
+            "route" : [
+              {
+                "x" : 80,
+                "y" : 0
+              },
+              {
+                "x" : 37.620759799165796,
+                "y" : 0
+              },
+              {
+                "x" : 42.379240200834204,
+                "y" : 28
+              },
+              {
+                "x" : 0,
+                "y" : 28
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "goals",
+              "x" : 80,
+              "y" : 0
+            }
+          },
+          "height" : 28,
+          "id" : "goals-2-branch",
+          "name" : "Welcome new teammates branch",
+          "stroke" : {
+            "color" : "#1F6B57",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 80,
+          "x" : 280,
+          "y" : 160
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "budget",
+              "x" : 0,
+              "y" : 5.6843418860808015e-14
+            },
+            "route" : [
+              {
+                "x" : 144,
+                "y" : 5.6843418860808015e-14
+              },
+              {
+                "x" : 72,
+                "y" : 5.6843418860808015e-14
+              },
+              {
+                "x" : 72,
+                "y" : 5.6843418860808015e-14
+              },
+              {
+                "x" : 0,
+                "y" : 5.6843418860808015e-14
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "topic",
+              "x" : 144,
+              "y" : 5.6843418860808015e-14
+            }
+          },
+          "height" : 1.1368683772161603e-13,
+          "id" : "budget-branch",
+          "name" : "Budget branch",
+          "stroke" : {
+            "color" : "#9A5B13",
+            "width" : 4
+          },
+          "type" : "connector",
+          "width" : 144,
+          "x" : 504,
+          "y" : 303.99999999999994
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "budget-1",
+              "x" : 0,
+              "y" : 0
+            },
+            "route" : [
+              {
+                "x" : 80,
+                "y" : 28
+              },
+              {
+                "x" : 37.620759799165796,
+                "y" : 28
+              },
+              {
+                "x" : 42.379240200834204,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 0
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "budget",
+              "x" : 80,
+              "y" : 28
+            }
+          },
+          "height" : 28,
+          "id" : "budget-1-branch",
+          "name" : "Cost per person branch",
+          "stroke" : {
+            "color" : "#9A5B13",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 80,
+          "x" : 280,
+          "y" : 276
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "budget-2",
+              "x" : 0,
+              "y" : 28
+            },
+            "route" : [
+              {
+                "x" : 80,
+                "y" : 0
+              },
+              {
+                "x" : 37.620759799165796,
+                "y" : 0
+              },
+              {
+                "x" : 42.379240200834204,
+                "y" : 28
+              },
+              {
+                "x" : 0,
+                "y" : 28
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "budget",
+              "x" : 80,
+              "y" : 0
+            }
+          },
+          "height" : 28,
+          "id" : "budget-2-branch",
+          "name" : "Approval and deposit branch",
+          "stroke" : {
+            "color" : "#9A5B13",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 80,
+          "x" : 280,
+          "y" : 304
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "meals",
+              "x" : 0,
+              "y" : 144
+            },
+            "route" : [
+              {
+                "x" : 144,
+                "y" : 0
+              },
+              {
+                "x" : 42.17662350913713,
+                "y" : 0
+              },
+              {
+                "x" : 101.82337649086287,
+                "y" : 144
+              },
+              {
+                "x" : 0,
+                "y" : 144
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "topic",
+              "x" : 144,
+              "y" : 0
+            }
+          },
+          "height" : 144,
+          "id" : "meals-branch",
+          "name" : "Meals branch",
+          "stroke" : {
+            "color" : "#A83A5B",
+            "width" : 4
+          },
+          "type" : "connector",
+          "width" : 144,
+          "x" : 504,
+          "y" : 304
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "meals-1",
+              "x" : 0,
+              "y" : 0
+            },
+            "route" : [
+              {
+                "x" : 80,
+                "y" : 28
+              },
+              {
+                "x" : 37.620759799165796,
+                "y" : 28
+              },
+              {
+                "x" : 42.379240200834204,
+                "y" : 0
+              },
+              {
+                "x" : 0,
+                "y" : 0
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "meals",
+              "x" : 80,
+              "y" : 28
+            }
+          },
+          "height" : 28,
+          "id" : "meals-1-branch",
+          "name" : "Dietary needs branch",
+          "stroke" : {
+            "color" : "#A83A5B",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 80,
+          "x" : 280,
+          "y" : 420
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "meals-2",
+              "x" : 0,
+              "y" : 28
+            },
+            "route" : [
+              {
+                "x" : 80,
+                "y" : 0
+              },
+              {
+                "x" : 37.620759799165796,
+                "y" : 0
+              },
+              {
+                "x" : 42.379240200834204,
+                "y" : 28
+              },
+              {
+                "x" : 0,
+                "y" : 28
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "meals",
+              "x" : 80,
+              "y" : 0
+            }
+          },
+          "height" : 28,
+          "id" : "meals-2-branch",
+          "name" : "Group dinner branch",
+          "stroke" : {
+            "color" : "#A83A5B",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 80,
+          "x" : 280,
+          "y" : 448
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "venue",
+              "x" : 144,
+              "y" : 0
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 144
+              },
+              {
+                "x" : 101.82337649086287,
+                "y" : 144
+              },
+              {
+                "x" : 42.17662350913713,
+                "y" : 0
+              },
+              {
+                "x" : 144,
+                "y" : 0
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "topic",
+              "x" : 0,
+              "y" : 144
+            }
+          },
+          "height" : 144,
+          "id" : "venue-branch",
+          "name" : "Venue branch",
+          "stroke" : {
+            "color" : "#2B62A8",
+            "width" : 4
+          },
+          "type" : "connector",
+          "width" : 144,
+          "x" : 888,
+          "y" : 160
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "venue-1",
+              "x" : 80,
+              "y" : 0
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 28
+              },
+              {
+                "x" : 42.379240200834147,
+                "y" : 28
+              },
+              {
+                "x" : 37.620759799165853,
+                "y" : 0
+              },
+              {
+                "x" : 80,
+                "y" : 0
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "venue",
+              "x" : 0,
+              "y" : 28
+            }
+          },
+          "height" : 28,
+          "id" : "venue-1-branch",
+          "name" : "Lakeside lodge branch",
+          "stroke" : {
+            "color" : "#2B62A8",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 80,
+          "x" : 1176,
+          "y" : 132
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "venue-2",
+              "x" : 80,
+              "y" : 28
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 42.379240200834147,
+                "y" : 0
+              },
+              {
+                "x" : 37.620759799165853,
+                "y" : 28
+              },
+              {
+                "x" : 80,
+                "y" : 28
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "venue",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 28,
+          "id" : "venue-2-branch",
+          "name" : "Rooms and Wi-Fi branch",
+          "stroke" : {
+            "color" : "#2B62A8",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 80,
+          "x" : 1176,
+          "y" : 160
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "agenda",
+              "x" : 144,
+              "y" : 5.6843418860808015e-14
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 5.6843418860808015e-14
+              },
+              {
+                "x" : 72,
+                "y" : 5.6843418860808015e-14
+              },
+              {
+                "x" : 72,
+                "y" : 5.6843418860808015e-14
+              },
+              {
+                "x" : 144,
+                "y" : 5.6843418860808015e-14
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "topic",
+              "x" : 0,
+              "y" : 5.6843418860808015e-14
+            }
+          },
+          "height" : 1.1368683772161603e-13,
+          "id" : "agenda-branch",
+          "name" : "Agenda branch",
+          "stroke" : {
+            "color" : "#6A4A9C",
+            "width" : 4
+          },
+          "type" : "connector",
+          "width" : 144,
+          "x" : 888,
+          "y" : 303.99999999999994
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "agenda-1",
+              "x" : 80,
+              "y" : 0
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 28
+              },
+              {
+                "x" : 42.379240200834147,
+                "y" : 28
+              },
+              {
+                "x" : 37.620759799165853,
+                "y" : 0
+              },
+              {
+                "x" : 80,
+                "y" : 0
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "agenda",
+              "x" : 0,
+              "y" : 28
+            }
+          },
+          "height" : 28,
+          "id" : "agenda-1-branch",
+          "name" : "Planning workshop branch",
+          "stroke" : {
+            "color" : "#6A4A9C",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 80,
+          "x" : 1176,
+          "y" : 276
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "agenda-2",
+              "x" : 80,
+              "y" : 28
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 42.379240200834147,
+                "y" : 0
+              },
+              {
+                "x" : 37.620759799165853,
+                "y" : 28
+              },
+              {
+                "x" : 80,
+                "y" : 28
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "agenda",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 28,
+          "id" : "agenda-2-branch",
+          "name" : "Free afternoon branch",
+          "stroke" : {
+            "color" : "#6A4A9C",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 80,
+          "x" : 1176,
+          "y" : 304
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "travel",
+              "x" : 144,
+              "y" : 144
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 101.82337649086287,
+                "y" : 0
+              },
+              {
+                "x" : 42.17662350913713,
+                "y" : 144
+              },
+              {
+                "x" : 144,
+                "y" : 144
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "topic",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 144,
+          "id" : "travel-branch",
+          "name" : "Travel branch",
+          "stroke" : {
+            "color" : "#1F6F80",
+            "width" : 4
+          },
+          "type" : "connector",
+          "width" : 144,
+          "x" : 888,
+          "y" : 304
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "travel-1",
+              "x" : 80,
+              "y" : 0
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 28
+              },
+              {
+                "x" : 42.379240200834147,
+                "y" : 28
+              },
+              {
+                "x" : 37.620759799165853,
+                "y" : 0
+              },
+              {
+                "x" : 80,
+                "y" : 0
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "travel",
+              "x" : 0,
+              "y" : 28
+            }
+          },
+          "height" : 28,
+          "id" : "travel-1-branch",
+          "name" : "Train tickets branch",
+          "stroke" : {
+            "color" : "#1F6F80",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 80,
+          "x" : 1176,
+          "y" : 420
+        },
+        {
+          "connector" : {
+            "end" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "travel-2",
+              "x" : 80,
+              "y" : 28
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 42.379240200834147,
+                "y" : 0
+              },
+              {
+                "x" : 37.620759799165853,
+                "y" : 28
+              },
+              {
+                "x" : 80,
+                "y" : 28
+              }
+            ],
+            "routing" : "curved",
+            "start" : {
+              "marker" : "none",
+              "markerSize" : 10,
+              "node" : "travel",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 28,
+          "id" : "travel-2-branch",
+          "name" : "Shuttle from the station branch",
+          "stroke" : {
+            "color" : "#1F6F80",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 80,
+          "x" : 1176,
+          "y" : 448
+        },
+        {
+          "fill" : "#1D1C21",
+          "height" : 64,
+          "id" : "topic",
+          "name" : "Central topic",
+          "shape" : {
+            "kind" : "terminator"
+          },
+          "text" : {
+            "align" : "center",
+            "color" : "#FFFFFF",
+            "content" : "Autumn team offsite",
+            "fontFamily" : "Avenir Next",
+            "fontSize" : 20,
+            "fontWeight" : 600
+          },
+          "type" : "shape",
+          "width" : 240,
+          "x" : 648,
+          "y" : 272
+        },
+        {
+          "children" : [
+            {
+              "height" : 22,
+              "id" : "goals-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Goals",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 16,
+                "fontWeight" : 600
+              },
+              "type" : "text",
+              "width" : 43,
+              "x" : 50.5,
+              "y" : 13
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 48,
+          "id" : "goals",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Goals",
+          "stroke" : {
+            "color" : "#1F6B57",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 144,
+          "x" : 360,
+          "y" : 136
+        },
+        {
+          "children" : [
+            {
+              "height" : 20,
+              "id" : "goals-1-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Plan the next quarter",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "text",
+              "width" : 133,
+              "x" : 41.5,
+              "y" : 10
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 40,
+          "id" : "goals-1",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Plan the next quarter",
+          "stroke" : {
+            "color" : "#1F6B57",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 216,
+          "x" : 64,
+          "y" : 112
+        },
+        {
+          "children" : [
+            {
+              "height" : 20,
+              "id" : "goals-2-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Welcome new teammates",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "text",
+              "width" : 165,
+              "x" : 25.5,
+              "y" : 10
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 40,
+          "id" : "goals-2",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Welcome new teammates",
+          "stroke" : {
+            "color" : "#1F6B57",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 216,
+          "x" : 64,
+          "y" : 168
+        },
+        {
+          "children" : [
+            {
+              "height" : 22,
+              "id" : "budget-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Budget",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 16,
+                "fontWeight" : 600
+              },
+              "type" : "text",
+              "width" : 55,
+              "x" : 44.5,
+              "y" : 13
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 48,
+          "id" : "budget",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Budget",
+          "stroke" : {
+            "color" : "#9A5B13",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 144,
+          "x" : 360,
+          "y" : 280
+        },
+        {
+          "children" : [
+            {
+              "height" : 20,
+              "id" : "budget-1-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Cost per person",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "text",
+              "width" : 103,
+              "x" : 56.5,
+              "y" : 10
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 40,
+          "id" : "budget-1",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Cost per person",
+          "stroke" : {
+            "color" : "#9A5B13",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 216,
+          "x" : 64,
+          "y" : 256
+        },
+        {
+          "children" : [
+            {
+              "height" : 20,
+              "id" : "budget-2-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Approval and deposit",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "text",
+              "width" : 139,
+              "x" : 38.5,
+              "y" : 10
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 40,
+          "id" : "budget-2",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Approval and deposit",
+          "stroke" : {
+            "color" : "#9A5B13",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 216,
+          "x" : 64,
+          "y" : 312
+        },
+        {
+          "children" : [
+            {
+              "height" : 22,
+              "id" : "meals-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Meals",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 16,
+                "fontWeight" : 600
+              },
+              "type" : "text",
+              "width" : 44,
+              "x" : 50,
+              "y" : 13
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 48,
+          "id" : "meals",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Meals",
+          "stroke" : {
+            "color" : "#A83A5B",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 144,
+          "x" : 360,
+          "y" : 424
+        },
+        {
+          "children" : [
+            {
+              "height" : 20,
+              "id" : "meals-1-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Dietary needs",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "text",
+              "width" : 89,
+              "x" : 63.5,
+              "y" : 10
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 40,
+          "id" : "meals-1",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Dietary needs",
+          "stroke" : {
+            "color" : "#A83A5B",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 216,
+          "x" : 64,
+          "y" : 400
+        },
+        {
+          "children" : [
+            {
+              "height" : 20,
+              "id" : "meals-2-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Group dinner",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "text",
+              "width" : 87,
+              "x" : 64.5,
+              "y" : 10
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 40,
+          "id" : "meals-2",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Group dinner",
+          "stroke" : {
+            "color" : "#A83A5B",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 216,
+          "x" : 64,
+          "y" : 456
+        },
+        {
+          "children" : [
+            {
+              "height" : 22,
+              "id" : "venue-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Venue",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 16,
+                "fontWeight" : 600
+              },
+              "type" : "text",
+              "width" : 47,
+              "x" : 48.5,
+              "y" : 13
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 48,
+          "id" : "venue",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Venue",
+          "stroke" : {
+            "color" : "#2B62A8",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 144,
+          "x" : 1032,
+          "y" : 136
+        },
+        {
+          "children" : [
+            {
+              "height" : 20,
+              "id" : "venue-1-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Lakeside lodge",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "text",
+              "width" : 98,
+              "x" : 59,
+              "y" : 10
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 40,
+          "id" : "venue-1",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Lakeside lodge",
+          "stroke" : {
+            "color" : "#2B62A8",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 216,
+          "x" : 1256,
+          "y" : 112
+        },
+        {
+          "children" : [
+            {
+              "height" : 20,
+              "id" : "venue-2-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Rooms and Wi-Fi",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "text",
+              "width" : 108,
+              "x" : 54,
+              "y" : 10
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 40,
+          "id" : "venue-2",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Rooms and Wi-Fi",
+          "stroke" : {
+            "color" : "#2B62A8",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 216,
+          "x" : 1256,
+          "y" : 168
+        },
+        {
+          "children" : [
+            {
+              "height" : 22,
+              "id" : "agenda-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Agenda",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 16,
+                "fontWeight" : 600
+              },
+              "type" : "text",
+              "width" : 59,
+              "x" : 42.5,
+              "y" : 13
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 48,
+          "id" : "agenda",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Agenda",
+          "stroke" : {
+            "color" : "#6A4A9C",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 144,
+          "x" : 1032,
+          "y" : 280
+        },
+        {
+          "children" : [
+            {
+              "height" : 20,
+              "id" : "agenda-1-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Planning workshop",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "text",
+              "width" : 123,
+              "x" : 46.5,
+              "y" : 10
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 40,
+          "id" : "agenda-1",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Planning workshop",
+          "stroke" : {
+            "color" : "#6A4A9C",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 216,
+          "x" : 1256,
+          "y" : 256
+        },
+        {
+          "children" : [
+            {
+              "height" : 20,
+              "id" : "agenda-2-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Free afternoon",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "text",
+              "width" : 94,
+              "x" : 61,
+              "y" : 10
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 40,
+          "id" : "agenda-2",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Free afternoon",
+          "stroke" : {
+            "color" : "#6A4A9C",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 216,
+          "x" : 1256,
+          "y" : 312
+        },
+        {
+          "children" : [
+            {
+              "height" : 22,
+              "id" : "travel-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Travel",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 16,
+                "fontWeight" : 600
+              },
+              "type" : "text",
+              "width" : 44,
+              "x" : 50,
+              "y" : 13
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 48,
+          "id" : "travel",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Travel",
+          "stroke" : {
+            "color" : "#1F6F80",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 144,
+          "x" : 1032,
+          "y" : 424
+        },
+        {
+          "children" : [
+            {
+              "height" : 20,
+              "id" : "travel-1-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Train tickets",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "text",
+              "width" : 75,
+              "x" : 70.5,
+              "y" : 10
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 40,
+          "id" : "travel-1",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Train tickets",
+          "stroke" : {
+            "color" : "#1F6F80",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 216,
+          "x" : 1256,
+          "y" : 400
+        },
+        {
+          "children" : [
+            {
+              "height" : 20,
+              "id" : "travel-2-text",
+              "name" : "Label",
+              "text" : {
+                "align" : "left",
+                "autoResize" : "width-and-height",
+                "color" : "#1D1C21",
+                "content" : "Shuttle from the station",
+                "fontFamily" : "Avenir Next",
+                "fontSize" : 14,
+                "fontWeight" : 400
+              },
+              "type" : "text",
+              "width" : 148,
+              "x" : 34,
+              "y" : 10
+            }
+          ],
+          "cornerRadius" : 8,
+          "fill" : "#FFFFFF",
+          "height" : 40,
+          "id" : "travel-2",
+          "layout" : {
+            "align" : "center",
+            "crossAlign" : "center",
+            "direction" : "horizontal",
+            "padding" : {
+              "bottom" : 8,
+              "left" : 16,
+              "right" : 16,
+              "top" : 8
+            },
+            "spacing" : 8
+          },
+          "name" : "Shuttle from the station",
+          "stroke" : {
+            "color" : "#1F6F80",
+            "width" : 1
+          },
+          "type" : "frame",
+          "width" : 216,
+          "x" : 1256,
+          "y" : 456
+        }
+      ],
+      "fill" : "#F6F5F2",
+      "height" : 608,
+      "id" : "mind-map",
+      "name" : "Mind Map",
+      "type" : "frame",
+      "width" : 1536,
+      "x" : 0,
+      "y" : 0
+    }
+  ],
+  "version" : 16
+}

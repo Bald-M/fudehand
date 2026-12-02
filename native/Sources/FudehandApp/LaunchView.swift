@@ -8,7 +8,9 @@ struct LaunchView: View {
     @State private var selection: String?
     /// The recent entries and whether each file exists; checked again when the entries change, the window appears, or any window becomes the key window.
     @State private var entries: [RecentDocuments.Entry] = []
-    private var templates: [FudehandStore.Template] { store.templates }
+    @State private var templateQuery = ""
+    @FocusState private var isSearching: Bool
+    private var templates: [FudehandStore.Template] { store.templates(matching: templateQuery) }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -27,7 +29,11 @@ struct LaunchView: View {
         .ignoresSafeArea()
         .frame(width: 780, height: 500)
         .storeAlert(store)
-        .onAppear(perform: refresh)
+        .onAppear {
+            refresh()
+            // A window gives its first text field the keyboard when it opens; searching starts with a click or Tab.
+            DispatchQueue.main.async { isSearching = false }
+        }
         .onReceive(store.$recents) { _ in DispatchQueue.main.async(execute: refresh) }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in refresh() }
     }
@@ -99,9 +105,18 @@ struct LaunchView: View {
 
     private var templateSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(L("Templates")).font(.headline)
+            HStack {
+                Text(L("Templates")).font(.headline)
+                Spacer()
+                if !store.templates.isEmpty {
+                    TextField(L("Search Templates"), text: $templateQuery)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 180)
+                        .focused($isSearching)
+                }
+            }
             if templates.isEmpty {
-                placeholder(L("No templates"), systemImage: "square.grid.2x2")
+                placeholder(store.templates.isEmpty ? L("No templates") : L("No matching templates"), systemImage: "square.grid.2x2")
                     .frame(height: 96)
             } else {
                 ScrollView(.horizontal) {
@@ -110,14 +125,14 @@ struct LaunchView: View {
                             Button { store.newDocument(fromTemplate: template) } label: {
                                 VStack(spacing: 8) {
                                     Image(systemName: "doc.richtext").font(.system(size: 28)).foregroundStyle(.secondary)
-                                    Text(template.title).lineLimit(1)
+                                    Text(template.title).lineLimit(2).multilineTextAlignment(.center)
                                 }
                                 .frame(width: 120, height: 88)
                                 .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .help(L("Create an untitled design document from “%@”", template.title))
+                            .help(template.description ?? L("Create an untitled design document from “%@”", template.title))
                         }
                     }
                 }

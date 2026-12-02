@@ -1,7 +1,7 @@
 # Design foundations
 
 The base design rules shared by the starter templates bundled with the App (`native/Resources/Templates/`). Each template shows
-them in its "Design system" frame. People and Agents can follow them in any design; they are a convention, not part of the
+them in its "Design system" frame, except the diagram templates, which have none and may place text freely. People and Agents can follow them in any design; they are a convention, not part of the
 `.fudehand` format, and changing a value in one design does not update others. `BundledTemplateTests` checks that every template
 uses only the values on this page, so update both together.
 
@@ -19,6 +19,22 @@ uses only the values on this page, so update both together.
 
 Use Pine in one place per area; everything else stays neutral. Ink on Canvas, Muted on Surface, and Surface on Pine all meet
 WCAG AA for body text.
+
+### Branch colors
+
+Diagram templates only (mind maps and other branching diagrams), to tell branches apart: one color per branch, on its connectors
+and card outlines. Text stays Ink, or Surface on a filled shape.
+
+| Name | Hex |
+| --- | --- |
+| Pine | `#1F6B57` |
+| Blue | `#2B62A8` |
+| Amber | `#9A5B13` |
+| Rose | `#A83A5B` |
+| Violet | `#6A4A9C` |
+| Teal | `#1F6F80` |
+
+Connector lines in diagram templates are 2 pt, or 4 pt for a mind map's main branches; every other stroke is 1 pt.
 
 ## Type
 
@@ -60,3 +76,5 @@ phone, and 32–64 on desktop.
 | Mobile App | 393 × 852 (iPhone 15/16) |
 | Web Page | 1440 wide, height grows with content |
 | Dashboard | 1440 × 900 |
+
+A diagram template is one frame, sized to its diagram with 64 around it (more above and below a mind map).

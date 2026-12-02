@@ -1,0 +1,473 @@
+{
+  "format" : "fudehand.design",
+  "nodes" : [
+    {
+      "children" : [
+        {
+          "fill" : "#FFFFFF",
+          "height" : 140,
+          "id" : "users",
+          "name" : "users",
+          "stroke" : {
+            "color" : "#E4E1DB",
+            "width" : 1
+          },
+          "table" : {
+            "collapsed" : false,
+            "color" : "#1D1C21",
+            "fields" : [
+              {
+                "id" : "id",
+                "key" : "pk",
+                "name" : "id",
+                "type" : "bigint"
+              },
+              {
+                "id" : "email",
+                "key" : "none",
+                "name" : "email",
+                "type" : "varchar(255)"
+              },
+              {
+                "id" : "name",
+                "key" : "none",
+                "name" : "name",
+                "type" : "varchar(120)"
+              },
+              {
+                "id" : "created_at",
+                "key" : "none",
+                "name" : "created_at",
+                "type" : "datetime"
+              }
+            ],
+            "headerFill" : "#E1EEE9",
+            "rowHeight" : 28,
+            "showKeys" : true,
+            "showTypes" : true,
+            "stripeFill" : "#F6F5F2"
+          },
+          "type" : "entity-table",
+          "width" : 304,
+          "x" : 64,
+          "y" : 64
+        },
+        {
+          "fill" : "#FFFFFF",
+          "height" : 168,
+          "id" : "orders",
+          "name" : "orders",
+          "stroke" : {
+            "color" : "#E4E1DB",
+            "width" : 1
+          },
+          "table" : {
+            "collapsed" : false,
+            "color" : "#1D1C21",
+            "fields" : [
+              {
+                "id" : "id",
+                "key" : "pk",
+                "name" : "id",
+                "type" : "bigint"
+              },
+              {
+                "id" : "user_id",
+                "key" : "fk",
+                "name" : "user_id",
+                "type" : "bigint"
+              },
+              {
+                "id" : "status",
+                "key" : "none",
+                "name" : "status",
+                "type" : "varchar(20)"
+              },
+              {
+                "id" : "total",
+                "key" : "none",
+                "name" : "total",
+                "type" : "decimal(10,2)"
+              },
+              {
+                "id" : "placed_at",
+                "key" : "none",
+                "name" : "placed_at",
+                "type" : "datetime"
+              }
+            ],
+            "headerFill" : "#E1EEE9",
+            "rowHeight" : 28,
+            "showKeys" : true,
+            "showTypes" : true,
+            "stripeFill" : "#F6F5F2"
+          },
+          "type" : "entity-table",
+          "width" : 304,
+          "x" : 464,
+          "y" : 64
+        },
+        {
+          "fill" : "#FFFFFF",
+          "height" : 168,
+          "id" : "order_items",
+          "name" : "order_items",
+          "stroke" : {
+            "color" : "#E4E1DB",
+            "width" : 1
+          },
+          "table" : {
+            "collapsed" : false,
+            "color" : "#1D1C21",
+            "fields" : [
+              {
+                "id" : "id",
+                "key" : "pk",
+                "name" : "id",
+                "type" : "bigint"
+              },
+              {
+                "id" : "order_id",
+                "key" : "fk",
+                "name" : "order_id",
+                "type" : "bigint"
+              },
+              {
+                "id" : "product_id",
+                "key" : "fk",
+                "name" : "product_id",
+                "type" : "bigint"
+              },
+              {
+                "id" : "quantity",
+                "key" : "none",
+                "name" : "quantity",
+                "type" : "int"
+              },
+              {
+                "id" : "unit_price",
+                "key" : "none",
+                "name" : "unit_price",
+                "type" : "decimal(10,2)"
+              }
+            ],
+            "headerFill" : "#E1EEE9",
+            "rowHeight" : 28,
+            "showKeys" : true,
+            "showTypes" : true,
+            "stripeFill" : "#F6F5F2"
+          },
+          "type" : "entity-table",
+          "width" : 304,
+          "x" : 864,
+          "y" : 64
+        },
+        {
+          "fill" : "#FFFFFF",
+          "height" : 84,
+          "id" : "categories",
+          "name" : "categories",
+          "stroke" : {
+            "color" : "#E4E1DB",
+            "width" : 1
+          },
+          "table" : {
+            "collapsed" : false,
+            "color" : "#1D1C21",
+            "fields" : [
+              {
+                "id" : "id",
+                "key" : "pk",
+                "name" : "id",
+                "type" : "bigint"
+              },
+              {
+                "id" : "name",
+                "key" : "none",
+                "name" : "name",
+                "type" : "varchar(120)"
+              }
+            ],
+            "headerFill" : "#E1EEE9",
+            "rowHeight" : 28,
+            "showKeys" : true,
+            "showTypes" : true,
+            "stripeFill" : "#F6F5F2"
+          },
+          "type" : "entity-table",
+          "width" : 304,
+          "x" : 64,
+          "y" : 312
+        },
+        {
+          "fill" : "#FFFFFF",
+          "height" : 168,
+          "id" : "products",
+          "name" : "products",
+          "stroke" : {
+            "color" : "#E4E1DB",
+            "width" : 1
+          },
+          "table" : {
+            "collapsed" : false,
+            "color" : "#1D1C21",
+            "fields" : [
+              {
+                "id" : "id",
+                "key" : "pk",
+                "name" : "id",
+                "type" : "bigint"
+              },
+              {
+                "id" : "category_id",
+                "key" : "fk",
+                "name" : "category_id",
+                "type" : "bigint"
+              },
+              {
+                "id" : "name",
+                "key" : "none",
+                "name" : "name",
+                "type" : "varchar(255)"
+              },
+              {
+                "id" : "price",
+                "key" : "none",
+                "name" : "price",
+                "type" : "decimal(10,2)"
+              },
+              {
+                "id" : "stock",
+                "key" : "none",
+                "name" : "stock",
+                "type" : "int"
+              }
+            ],
+            "headerFill" : "#E1EEE9",
+            "rowHeight" : 28,
+            "showKeys" : true,
+            "showTypes" : true,
+            "stripeFill" : "#F6F5F2"
+          },
+          "type" : "entity-table",
+          "width" : 304,
+          "x" : 464,
+          "y" : 312
+        },
+        {
+          "connector" : {
+            "cornerRadius" : 8,
+            "end" : {
+              "field" : "user_id",
+              "marker" : "er-zero-or-many",
+              "markerSize" : 14,
+              "node" : "orders",
+              "x" : 96,
+              "y" : 28
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 48,
+                "y" : 0
+              },
+              {
+                "x" : 48,
+                "y" : 28
+              },
+              {
+                "x" : 96,
+                "y" : 28
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "field" : "id",
+              "marker" : "er-only-one",
+              "markerSize" : 14,
+              "node" : "users",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 28,
+          "id" : "r1",
+          "name" : "User places orders",
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 96,
+          "x" : 368,
+          "y" : 106
+        },
+        {
+          "connector" : {
+            "cornerRadius" : 8,
+            "end" : {
+              "field" : "order_id",
+              "marker" : "er-one-or-many",
+              "markerSize" : 14,
+              "node" : "order_items",
+              "x" : 96,
+              "y" : 28
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 48,
+                "y" : 0
+              },
+              {
+                "x" : 48,
+                "y" : 28
+              },
+              {
+                "x" : 96,
+                "y" : 28
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "field" : "id",
+              "marker" : "er-only-one",
+              "markerSize" : 14,
+              "node" : "orders",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 28,
+          "id" : "r2",
+          "name" : "Order has items",
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 96,
+          "x" : 768,
+          "y" : 106
+        },
+        {
+          "connector" : {
+            "cornerRadius" : 8,
+            "end" : {
+              "field" : "product_id",
+              "marker" : "er-zero-or-many",
+              "markerSize" : 14,
+              "node" : "order_items",
+              "x" : 96,
+              "y" : 0
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 192
+              },
+              {
+                "x" : 48,
+                "y" : 192
+              },
+              {
+                "x" : 48,
+                "y" : 0
+              },
+              {
+                "x" : 96,
+                "y" : 0
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "field" : "id",
+              "marker" : "er-only-one",
+              "markerSize" : 14,
+              "node" : "products",
+              "x" : 0,
+              "y" : 192
+            }
+          },
+          "height" : 192,
+          "id" : "r3",
+          "name" : "Product is in items",
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 96,
+          "x" : 768,
+          "y" : 162
+        },
+        {
+          "connector" : {
+            "cornerRadius" : 8,
+            "end" : {
+              "field" : "category_id",
+              "marker" : "er-zero-or-many",
+              "markerSize" : 14,
+              "node" : "products",
+              "x" : 96,
+              "y" : 28
+            },
+            "route" : [
+              {
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "x" : 48,
+                "y" : 0
+              },
+              {
+                "x" : 48,
+                "y" : 28
+              },
+              {
+                "x" : 96,
+                "y" : 28
+              }
+            ],
+            "routing" : "orthogonal",
+            "start" : {
+              "field" : "id",
+              "marker" : "er-only-one",
+              "markerSize" : 14,
+              "node" : "categories",
+              "x" : 0,
+              "y" : 0
+            }
+          },
+          "height" : 28,
+          "id" : "r4",
+          "name" : "Category groups products",
+          "stroke" : {
+            "color" : "#6B6874",
+            "width" : 2
+          },
+          "type" : "connector",
+          "width" : 96,
+          "x" : 368,
+          "y" : 354
+        }
+      ],
+      "fill" : "#F6F5F2",
+      "height" : 544,
+      "id" : "er",
+      "name" : "E-commerce ER Model",
+      "type" : "frame",
+      "width" : 1232,
+      "x" : 0,
+      "y" : 0
+    }
+  ],
+  "version" : 16
+}

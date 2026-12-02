@@ -216,8 +216,10 @@ extension FudehandStore {
             let removed = recents.items.map(\.path)
             clearRecents()
             return ["removed": removed, "recents": recentsState()]
-        case .listTemplates:
-            return ["templates": templates.map { ["name": $0.name, "title": $0.title] }]
+        case .listTemplates(let query):
+            return ["templates": templates(matching: query ?? "").map {
+                ["name": $0.name, "title": $0.title, "description": $0.description ?? NSNull()] as [String: Any]
+            }]
         case .newDocumentFromTemplate(let name, let discard):
             guard let template = templates.first(where: { $0.name == name }) else {
                 throw ControlCommandError("Template not found: \(name); available: "
