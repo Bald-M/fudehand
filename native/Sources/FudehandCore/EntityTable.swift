@@ -62,7 +62,7 @@ public struct EntityTable: Equatable, Sendable {
     public static let defaultRowHeight = 28.0
     public static let rowHeights = 12.0...200.0
     public static let maximumFields = 200
-    public static let defaultWidth = 240.0
+    public static let defaultWidth = 280.0
 
     public init(fields: [EntityField] = [], rowHeight: Double = defaultRowHeight, collapsed: Bool = false, showKeys: Bool = true,
                 showTypes: Bool = true, color: DesignColor = .black, headerFill: DesignColor? = nil, stripeFill: DesignColor? = nil) {
