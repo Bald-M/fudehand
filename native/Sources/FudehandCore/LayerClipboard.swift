@@ -74,7 +74,7 @@ public struct LayerClipboard: Equatable {
     /// The copied layers' bounding box on the canvas.
     public var bounds: Rect { Rect.union(nodes.map(\.frame))! }
 
-    /// The frame Paste puts the layers into: the one selected layer when it is a frame that takes new layers (not an instance or
+    /// The frame or container shape Paste puts the layers into: the one selected layer when it is one that takes new layers (not an instance or
     /// inside one), or a component set when every copied layer is a main component (they become new variants), unless it is in
     /// `excluding` (the copied layers and the copies already pasted from this clipboard, so pasting a copied frame again puts it
     /// beside, not inside).
@@ -286,11 +286,12 @@ public struct LayerClipboard: Equatable {
 }
 
 extension DesignDocument {
-    /// Whether `id` is a frame that inserted or pasted layers can go into: a frame that is not an instance and not inside one
+    /// Whether `id` is a frame or a container shape that inserted or pasted layers can go into: one that is not an instance and not
+    /// inside one
     /// (a main component is fine), since an instance's structure only changes through its main component, and not a component
     /// set, which takes only variants.
     public func acceptsInsertedLayers(_ id: String) -> Bool {
         let chain = ancestry(of: id).compactMap(node)
-        return chain.last?.type == .frame && chain.last?.componentSet == nil && !chain.contains { $0.instance != nil }
+        return (chain.last?.type == .frame || chain.last?.shape?.kind.isContainer == true) && chain.last?.componentSet == nil && !chain.contains { $0.instance != nil }
     }
 }

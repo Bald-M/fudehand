@@ -44,6 +44,8 @@ protocol CanvasHost: AnyObject {
     func canvasAnnotate(_ node: String, at point: Point)
     /// A press elsewhere on the canvas collapses the expanded annotation.
     func canvasCollapseAnnotation()
+    /// A shape from the shape library was dropped at a point in canvas coordinates.
+    func canvasDropShape(_ kind: ShapeKind, at point: Point)
     /// Edit › Copy or Cut with the canvas focused.
     func canvasCopy(_ ids: Set<String>, cut: Bool)
     /// Edit › Paste with the canvas focused.
@@ -153,6 +155,7 @@ final class FudehandCanvasView: NSView {
         OffscreenImage.warmUp()
         addSubview(zoomHost)
         addSubview(overlay)
+        registerForDraggedTypes([ShapeLibraryPanel.pasteboardType])
         updateColors()
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
                                        owner: self))
@@ -903,6 +906,26 @@ final class FudehandCanvasView: NSView {
         }
         commitPendingZoom()
         action()
+    }
+
+    // MARK: Dropping shapes
+
+    /// The shape dragged over the canvas from the shape library; nil over the floating toolbar.
+    private func draggedShape(_ sender: NSDraggingInfo) -> ShapeKind? {
+        guard !floatingFrame.contains(convert(sender.draggingLocation, from: nil)) else { return nil }
+        return sender.draggingPasteboard.data(forType: ShapeLibraryPanel.pasteboardType).flatMap { ShapeKind(rawValue: String(decoding: $0, as: UTF8.self)) }
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { draggedShape(sender) == nil ? [] : .copy }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard let kind = draggedShape(sender) else { return false }
+        noteInput()
+        commitPendingZoom()
+        window?.makeFirstResponder(self)
+        host?.canvasDropShape(kind, at: worldPoint(convert(sender.draggingLocation, from: nil)))
+        return true
     }
 
     /// Esc while drawing or changing a connector abandons it.

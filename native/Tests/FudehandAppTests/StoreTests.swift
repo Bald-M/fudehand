@@ -1126,7 +1126,9 @@ private func temporaryDirectory() -> URL {
     let initial = try #require(try await control(store, .getState)["view"] as? [String: Any])
     #expect(initial["tool"] as? String == "move")
     #expect(initial["inspector"] as? Bool == true)
-    #expect(initial["inspectorTab"] as? String == "design")
+    #expect(initial["inspectorTab"] as? String == "design" && initial["sidebarTab"] as? String == "layers")
+    _ = try await control(store, .setView(ViewChange(sidebarTab: .shapes)))
+    #expect(store.sidebarTab == .shapes)
     #expect(initial["collapsed"] as? [String] == [])
 
     let result = try await control(store, .setView(ViewChange(tool: .rectangle, inspector: false, inspectorTab: .chat, collapse: ["f", "g"])))

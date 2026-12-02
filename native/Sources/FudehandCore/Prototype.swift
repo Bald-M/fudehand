@@ -57,7 +57,7 @@ public enum Prototype {
             if node.type == .connector {
                 return DesignHitTest.hits(node, at: Point(x: point.x - rect.x, y: point.y - rect.y), 4) ? [Hit(node: node, rect: rect)] : nil
             }
-            let inside = point.x >= rect.minX && point.y >= rect.minY && point.x <= rect.maxX && point.y <= rect.maxY
+            let inside = node.covers(Point(x: point.x - origin.x, y: point.y - origin.y))
             if node.type == .frame, node.clipsContent, !inside { return nil }
             for child in node.children.reversed() where child.visible {
                 if let below = path(child, Point(x: origin.x + child.x, y: origin.y + child.y)) { return [Hit(node: node, rect: rect)] + below }

@@ -126,7 +126,7 @@ The MCP server uses the repository that contains the script. Append `--root <dir
 | Read | `design_get_state`, `design_get_document`, `design_get_node` | The state is an overview: file, selection, undo availability, and top-level layers. |
 | Edit | `design_create_node`, `design_update_node`, `design_delete_nodes`, `design_move_node`, `design_select`, `design_undo`, `design_redo` | Each call is one undo step and updates the canvas immediately. |
 | File | `design_new_document`, `design_open_document`, `design_save_document` | New and open are refused while there are unsaved changes, unless you pass `discard: true`. |
-| Viewport | `canvas_focus_node`, `canvas_fit_all`, `canvas_zoom`, `canvas_set_view` | `canvas_focus_node` fits one layer or several; `canvas_set_view` picks the canvas tool, shows or hides the inspector, and expands or collapses layers in the layers panel. |
+| Viewport | `canvas_focus_node`, `canvas_fit_all`, `canvas_zoom`, `canvas_set_view` | `canvas_focus_node` fits one layer or several; `canvas_set_view` picks the canvas tool, shows or hides the inspector, switches the left sidebar's tab, and expands or collapses layers in the layers panel. |
 | Annotations | `design_list_annotations`, `design_add_annotation`, `design_update_annotation`, `design_delete_annotation` | Notes pinned to a point inside a layer, with replies; not layers, and not in snapshots. |
 | Check | `design_snapshot` | Returns a PNG of the actual rendering. |
 | Export | `design_export_html` | Writes a layer as a reference web page with its images and icons; see below. |
@@ -138,6 +138,7 @@ A few details worth knowing:
 - A field error explains what is wrong and leaves the document unchanged.
 - For an image, pass `image.path` (a local PNG, JPEG, or SVG) and the tool reads the file for you. An SVG is kept as vector source, so icons stay sharp at any zoom. One request is limited to 32 MB, which leaves room for about 24 MB of image files.
 - For an icon, call `design_search_icons` to find a name such as `lucide/house` or `sf/house.fill`, then create a layer with `type: "icon"` and `icon: { name, color }`. Icons come from four built-in libraries — SF Symbols, Material Symbols (outlined, rounded, sharp), WeUI, and Lucide — and stay sharp at any zoom.
+- For a flowchart symbol, container, or basic shape, call `design_list_shapes`, then create a layer with `type: "shape"` and `shape: { kind, rotation }`. It takes a fill, a stroke (`stroke.dash` for dashes), and centered `text`.
 - In file and image paths, `~` expands to your home directory.
 
 The tools reach the App through its control channel, a Unix socket at `~/Library/Application Support/fudehand/control.sock` (override it with `FUDEHAND_CONTROL_SOCKET`). It is open only to the current user and does not listen on any network address.

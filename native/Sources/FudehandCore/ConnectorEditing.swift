@@ -81,9 +81,10 @@ public enum ConnectorEditing {
         }
         return sides.map { side, part in
             let middle = ConnectorRouter.middle(of: side, of: part), reach = connectionPointOffset / scale
-            // A layer's own sides are at exactly 0, 0.5, or 1: dividing could leave the range a fixed place may have.
-            let across = part == rect ? side.direction.y / 2 + 0.5 : min(max((middle.y - rect.y) / rect.height, 0), 1)
-            return (Point(x: side.direction.x / 2 + 0.5, y: across),
+            let edge = part == rect ? node.outlinePoint(side) : middle - Point(x: rect.x, y: rect.y)
+            // A rotated shape can reach past its rectangle, where no fixed place is.
+            let anchor = Point(x: min(max(edge.x / node.width, 0), 1), y: min(max(edge.y / node.height, 0), 1))
+            return (anchor,
                     Point(x: middle.x + side.direction.x * reach, y: middle.y + side.direction.y * reach))
         }
     }

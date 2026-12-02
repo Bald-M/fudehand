@@ -219,7 +219,9 @@ public enum ComponentVariants {
         }
         // Sorted, a whole object ("text") is copied before its fields ("text.content").
         for path in kept.sorted() { ComponentProperty.named(path)!.copy(from: old, to: &new) }
-        new.overrides = kept
+        // Only shape layers take dashes; the rest of a dashed stroke carries over to any layer.
+        if new.type != .shape { new.stroke?.dash = [] }
+        new.overrides = new.type == .shape ? kept : kept.filter { $0 != "stroke.dash" }
         var unpaired = Dictionary(grouping: old.children, by: \.name)
         for index in new.children.indices {
             let name = new.children[index].name
