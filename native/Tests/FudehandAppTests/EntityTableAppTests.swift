@@ -106,11 +106,11 @@ private func document() -> DesignDocument {
         node.table?.headerFill = DesignColor(r: 1, g: 0, b: 0)
         node.table?.stripeFill = DesignColor(r: 0, g: 0, b: 1)
         let image = try DesignRenderer.image(of: node, in: CGRect(x: 0, y: 0, width: 240, height: 112), scale: 1)
-        let bitmap = NSBitmapImageRep(cgImage: image)
-        func color(_ x: Int, _ y: Int) -> [Int] {
-            let c = bitmap.colorAt(x: x, y: y)!.usingColorSpace(.sRGB)!
-            return [c.redComponent, c.greenComponent, c.blueComponent].map { Int(($0 * 255).rounded()) }
-        }
+        var bytes = [UInt8](repeating: 0, count: 240 * 112 * 4)
+        let context = try #require(CGContext(data: &bytes, width: 240, height: 112, bitsPerComponent: 8, bytesPerRow: 240 * 4,
+                                             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 240, height: 112))
+        func color(_ x: Int, _ y: Int) -> [UInt8] { Array(bytes[(y * 240 + x) * 4 ..< (y * 240 + x) * 4 + 3]) }
         #expect(color(2, 4) == [255, 0, 0])
         #expect(color(2, 32) == [255, 255, 255])
         #expect(color(2, 60) == [0, 0, 255])

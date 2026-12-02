@@ -42,8 +42,8 @@ final class EntityTableLayer: CALayer {
             context.scaleBy(x: 1, y: -1)
         }
         func fill(_ color: DesignColor?, _ rect: CGRect) {
-            guard let color = DesignRenderer.cgColor(color) else { return }
-            context.setFillColor(color)
+            guard let color else { return }
+            context.setFillColor(CGColor(srgbRed: color.r, green: color.g, blue: color.b, alpha: color.a))
             context.fill(rect)
         }
         fill(table.headerFill, CGRect(x: 0, y: 0, width: width, height: table.rowHeight))

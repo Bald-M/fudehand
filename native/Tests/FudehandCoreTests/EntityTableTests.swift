@@ -125,13 +125,15 @@ private func sample(_ preset: EntityPreset = .columns) -> DesignNode {
     table.setText("email", "f2", .name)
     #expect(table.fields[1] == EntityField(id: "f2", key: .foreign, name: "email", type: "varchar(255)"))
     #expect(table.fields[0].key == .primary)
-    let id = try #require(table.insertField(at: 1))
+    let inserted = table.insertField(at: 1)
+    let id = try #require(inserted)
     #expect(table.fields.map(\.id) == ["f1", id, "f2", "f3"])
     table.setFieldCount(2)
     #expect(table.fields.map(\.id) == ["f1", id])
     table.setFieldCount(500)
     #expect(table.fields.count == 200 && Set(table.fields.map(\.id)).count == 200)
-    #expect(table.insertField(at: 0) == nil)
+    let refused = table.insertField(at: 0)
+    #expect(refused == nil)
 }
 
 @Test func entityTablePatchesAndUndoes() throws {
