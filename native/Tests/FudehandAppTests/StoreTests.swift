@@ -1037,10 +1037,14 @@ private func colorList(_ result: [String: Any]) -> [String] {
     let original = try Data(contentsOf: templateURL)
     let store = FudehandStore(defaults: UserDefaults(suiteName: "fudehand-tests-\(UUID().uuidString)")!, templateDirectory: directory)
 
-    let listed = try #require(try await control(store, .listTemplates)["templates"] as? [[String: Any]])
+    let listed = try #require(try await control(store, .listTemplates(query: nil))["templates"] as? [[String: Any]])
     #expect(listed.map { $0["name"] as? String } == ["Desktop", "Mobile"])
     // The title is what the launch window shows; a template without a string-table entry shows its file name.
     #expect(listed.map { $0["title"] as? String } == ["Desktop", "Mobile"])
+    #expect(listed.allSatisfy { $0["description"] is NSNull })
+    let found = try #require(try await control(store, .listTemplates(query: "mob"))["templates"] as? [[String: Any]])
+    #expect(found.map { $0["name"] as? String } == ["Mobile"])
+    #expect((try await control(store, .listTemplates(query: "思维导图"))["templates"] as? [Any])?.isEmpty == true)
     #expect(await failure(store, .newDocumentFromTemplate("Tablet", discard: false)) == "Template not found: Tablet; available: Desktop, Mobile")
 
     _ = try await control(store, .createNode(parent: nil, index: nil, node: JSONObject(["id": "r", "type": "rectangle"])))
@@ -1054,6 +1058,22 @@ private func colorList(_ result: [String: Any]) -> [String] {
     _ = try await control(store, .updateNode("f", changes: JSONObject(["width": 400])))
     #expect(await failure(store, .saveDocument(nil)) == "The document has never been saved; provide path")
     #expect(try Data(contentsOf: templateURL) == original)
+}
+
+@Test(arguments: [("Mind Map", "思维导图"), ("Concept Map", "concept map"), ("Basic Flowchart", "流程图"), ("Sequence Flow", "时序"),
+                  ("E-commerce ER Model", "ERD")])
+@MainActor func agentFindsAndOpensABundledDiagramTemplate(name: String, query: String) async throws {
+    let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Resources/Templates")
+    let store = FudehandStore(defaults: UserDefaults(suiteName: "fudehand-tests-\(UUID().uuidString)")!, templateDirectory: directory)
+    let listed = try #require(try await control(store, .listTemplates(query: query))["templates"] as? [[String: Any]])
+    let entry = try #require(listed.first { $0["name"] as? String == name })
+    #expect((entry["description"] as? String)?.isEmpty == false)
+    let created = try await control(store, .newDocumentFromTemplate(name, discard: false))
+    #expect(created["file"] is NSNull && created["dirty"] as? Bool == false)
+    // The file is what the App writes: opening it changes nothing.
+    #expect(try store.editor.document.encoded() == Data(contentsOf: directory.appendingPathComponent("\(name).fudehand")))
+    #expect(store.editor.document.nodes.contains { $0.type == .frame && $0.children.contains { $0.type == .connector } })
 }
 
 private func temporaryDirectory() -> URL {

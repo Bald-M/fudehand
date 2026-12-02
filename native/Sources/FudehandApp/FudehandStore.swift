@@ -747,6 +747,12 @@ final class FudehandStore: ObservableObject {
         /// The file name (US English) is the string-table key, so bundled templates show in the UI language;
         /// a template without an entry shows its file name.
         var title: String { L(name) }
+        var description: String? { TemplateCatalog.description(of: name) }
+    }
+
+    /// The templates the launch window's search and the Agent's `list_templates` show; a blank query shows all.
+    func templates(matching query: String) -> [Template] {
+        templates.filter { TemplateCatalog.matches($0.name, query: query) }
     }
 
     static func templates(in directory: URL?) -> [Template] {

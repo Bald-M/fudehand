@@ -320,6 +320,7 @@ describe('design tools', () => {
     await callTool('app_remove_recent', { path: '/Users/a/Old.fudehand' }, ctx)
     await callTool('app_clear_recents', {}, ctx)
     await callTool('app_list_templates', {}, ctx)
+    await callTool('app_list_templates', { query: 'mind map' }, ctx)
     await callTool('app_new_document_from_template', { name: 'Mobile', discard: true }, ctx)
     expect(fake.received.map(({ command, args }) => ({ command, args }))).toEqual([
       { command: 'show_launch_window', args: {} },
@@ -330,11 +331,14 @@ describe('design tools', () => {
       { command: 'remove_recent', args: { path: '/Users/a/Old.fudehand' } },
       { command: 'clear_recents', args: {} },
       { command: 'list_templates', args: {} },
+      { command: 'list_templates', args: { query: 'mind map' } },
       { command: 'new_document_from_template', args: { name: 'Mobile', discard: true } },
     ])
     const byName = (name: string) => (tools as { name: string, inputSchema: { required: string[] } }[]).find(tool => tool.name === name)!
     expect(byName('app_open_recent').inputSchema.required).toEqual(['path'])
     expect(byName('app_remove_recent').inputSchema.required).toEqual(['path'])
+    expect((byName('app_list_templates').inputSchema as any).properties).toHaveProperty('query')
+    expect(byName('app_list_templates').inputSchema.required).toEqual([])
     expect(byName('app_new_document_from_template').inputSchema.required).toEqual(['name'])
   })
 
