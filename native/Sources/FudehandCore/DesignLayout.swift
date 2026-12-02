@@ -87,6 +87,8 @@ public enum DesignLayout {
             node.y += union.y
             node.width = union.width
             node.height = union.height
+        case .entityTable:
+            if let table = node.table { node.height = table.height }
         case .frame:
             guard let layout = node.layout else { return }
             let visible = node.children.filter(\.visible)
@@ -114,12 +116,14 @@ public enum DesignLayout {
             let innerPrimary = horizontal ? node.width - padding.left - padding.right : node.height - padding.top - padding.bottom
             let innerCross = horizontal ? node.height - padding.top - padding.bottom : node.width - padding.left - padding.right
             let indices = node.children.indices.filter { node.children[$0].visible }
-            // A group's size always equals the union of its child layers, so it ignores fill and stretch (#60).
+            // A group's size always equals the union of its child layers, so it ignores fill and stretch (#60). So does the height
+            // of an entity table, which follows its rows.
+            func sized(_ child: DesignNode, vertically: Bool) -> Bool { child.type != .group && !(vertically && child.type == .entityTable) }
             func fillsPrimary(_ child: DesignNode) -> Bool {
-                child.type != .group && (horizontal ? child.sizing.horizontal : child.sizing.vertical) == .fill
+                sized(child, vertically: !horizontal) && (horizontal ? child.sizing.horizontal : child.sizing.vertical) == .fill
             }
             func fillsCross(_ child: DesignNode) -> Bool {
-                child.type != .group && (layout.crossAlign == .stretch || (horizontal ? child.sizing.vertical : child.sizing.horizontal) == .fill)
+                sized(child, vertically: horizontal) && (layout.crossAlign == .stretch || (horizontal ? child.sizing.vertical : child.sizing.horizontal) == .fill)
             }
             let gaps = layout.spacing * Double(max(indices.count - 1, 0))
             let fixedTotal = indices.filter { !fillsPrimary(node.children[$0]) }

@@ -12,7 +12,8 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ### Added
 
-- Shapes: the left sidebar gains a *Shapes* tab with 48 flowchart symbols, containers, and basic shapes, searched in English or Chinese and dragged (or clicked) onto the canvas. A shape layer keeps its outline right at any size and has a fill, a solid or dashed stroke, a rotation, and centered text; layers put into a container move with it. Text gains *Italic* and *Underline*. Agents use `type: "shape"` and the new `design_list_shapes`, and `canvas_set_view` gains `sidebarTab` (project file format version 12, #265).
+- Shapes: the left sidebar gains a *Shapes* tab with 48 flowchart symbols, containers, and basic shapes, searched in English or Chinese and dragged (or clicked) onto the canvas. A shape layer keeps its outline right at any size and has a fill, a solid or dashed stroke, a rotation, and centered text; layers put into a container move with it. Text gains *Italic* and *Underline*. Agents use `type: "shape"` and the new `design_list_shapes`, and `canvas_set_view` gains `sidebarTab` (project file format version 13, #265).
+- Entity tables for ER diagrams: the bottom toolbar's *Insert Entity Table* offers four presets of a new layer with a title bar and field rows (key, name, data type). Double-click a cell to edit it, move with Tab and Return, insert and delete rows, collapse the table, and set its columns, row height, and colors in the properties panel; Agents use `design_create_node` and `design_update_node` with `table`. The format version becomes 12 (#266).
 
 ### Changed
 

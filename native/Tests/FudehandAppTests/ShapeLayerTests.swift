@@ -81,6 +81,28 @@ private let red = [255, 0, 0], white = [255, 255, 255]
         #expect(layer.sublayers == [layer.lines, layer.label, renderer.layer(for: "c")!])
     }
 
+    @Test func aRotatedShapesOwnSnapshotShowsAllOfIt() throws {
+        let png = try DesignRenderer.snapshotPNG(shape(.process, width: 100, height: 20, rotation: 90), scale: 1)
+        let image = try #require(NSBitmapImageRep(data: png))
+        #expect(image.pixelsWide == 100 && image.pixelsHigh == 100)
+        #expect(pixel(image, 50, 5) == red && pixel(image, 50, 95) == red)
+    }
+
+    @Test func movingAShapeDoesNotDrawItAgain() throws {
+        let renderer = DesignRenderer()
+        var node = shape(.multiDocument)
+        node.text = DesignText(content: "A", autoResize: .none)
+        renderer.sync([node])
+        let layer = try #require(renderer.layer(for: "s") as? ShapeLayer)
+        let text = layer.label.attributed
+        node.x += 10
+        renderer.sync([node])
+        #expect(layer.label.attributed === text && layer.position.x == 110)
+        node.width += 10
+        renderer.sync([node])
+        #expect(layer.label.attributed !== text)
+    }
+
     @Test func shadowsFollowTheRotatedOutline() throws {
         var node = shape(.process, width: 100, height: 20, rotation: 90)
         node.effects = [DesignEffect(type: .dropShadow, color: .black, x: 30, y: 0, radius: 0)]

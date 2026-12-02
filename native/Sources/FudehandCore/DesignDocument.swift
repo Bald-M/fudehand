@@ -293,7 +293,7 @@ public struct LayerStates: Equatable, Sendable {
 }
 
 public enum NodeType: String, Sendable, CaseIterable {
-    case frame, rectangle, ellipse, text, image, icon, group, shape
+    case frame, rectangle, ellipse, text, image, icon, entityTable = "entity-table", group, shape
 
     /// The default name of a new layer.
     public var title: String {
@@ -304,6 +304,7 @@ public enum NodeType: String, Sendable, CaseIterable {
         case .text: return L("Text")
         case .image: return L("Image")
         case .icon: return L("Icon")
+        case .entityTable: return L("Entity Table")
         case .group: return L("Group")
         case .shape: return L("Shape")
         }
@@ -336,6 +337,12 @@ public struct DesignNode: Equatable, Sendable, Identifiable {
     public var icon: DesignIcon?
     /// Shape layers only. Their `text` is optional and centered in the shape.
     public var shape: DesignShape?
+    /// Entity tables only.
+    public var table: EntityTable? {
+        @inlinable get { tableBox?.table }
+        set { tableBox = newValue.map(EntityTableBox.init) }
+    }
+    @usableFromInline var tableBox: EntityTableBox?
     public var layout: AutoLayout?
     public var interaction: DesignInteraction?
     /// Frames only.
@@ -428,9 +435,9 @@ public struct DesignDocument: Equatable, Sendable {
     static let legacyFormat = "ui-atlas.design"
     /// 2 added layer interactions, 3 layer animations and text sequences, 4 scrolling, layer states, overlays, and visibility
     /// toggles, 5 icon layers, 6 version snapshots, 7 annotations, 8 frame layout guides, 9 effects, 10 components, 11 component sets and variants,
-    /// 12 shape layers, stroke dashes, and italic and underlined text; older files open unchanged and are
+    /// 12 entity tables, 13 shape layers, stroke dashes, and italic and underlined text; older files open unchanged and are
     /// written as the current version.
-    public static let formatVersion = 12
+    public static let formatVersion = 13
     public static let fileExtension = "fudehand"
 
     public var nodes: [DesignNode]

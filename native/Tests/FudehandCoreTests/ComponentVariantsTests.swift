@@ -488,6 +488,24 @@ import Testing
         #expect(document.node(label)?.text?.fontSize == 30 && document.node(label)?.text?.content == "Go")
     }
 
+    @Test func switchDropsDashesOnALayerThatTakesNone() throws {
+        var document = switchFixture()
+        var shape = layer("v1s", .shape, "Badge")
+        shape.shape = DesignShape(kind: .decision)
+        shape.stroke = DesignStroke(color: .black, width: 1)
+        document.nodes[0].children[0].children.append(shape)
+        document.nodes[0].children[1].children[2].stroke = DesignStroke(color: .black, width: 1)
+        instantiate("v1", as: "i", in: &document)
+        let badge = try #require(document.node("i")).children[4].id
+        try edit(&document) { try $0.update(badge) { $0.stroke = DesignStroke(color: Self.red, width: 1, dash: [4, 4]) } }
+        #expect(document.node(badge)?.overrides == ["stroke.color", "stroke.dash"])
+        try switchVariant(["i"], ["State": "Hover"], in: &document)
+        let node = try #require(document.node(badge))
+        #expect(node.type == .rectangle && node.stroke == DesignStroke(color: Self.red, width: 1) && node.overrides == ["stroke.color"])
+        // The file still opens.
+        #expect(try DesignDocument.decode(document.encoded()) == document)
+    }
+
     @Test func switchDropsOverridesNewLayerLacks() throws {
         var document = switchFixture()
         instantiate("v1", as: "i", in: &document)

@@ -24,7 +24,7 @@ final class DesignRenderer {
         /// Copies of a text or icon layer that effects draw from, kept at the same raster scale.
         var copies: [CALayer] = []
         /// The layer's own layers kept under its children: effects inside it, and a shape's lines and text above them.
-        var underlay: [CALayer] { innerShadows + ((content as? ShapeLayer).map { [$0.lines, $0.label] } ?? []) }
+        var underlay: [CALayer] { (content as? ShapeLayer).map { innerShadows + [$0.lines, $0.label] } ?? innerShadows }
         /// The layers holding text or images rasterized for the zoom.
         var rasters: [CALayer] { [content] + copies + ((content as? ShapeLayer).map { [$0.label] } ?? []) }
         /// The node last applied to the layer (without children), used to skip unchanged nodes.
@@ -65,9 +65,9 @@ final class DesignRenderer {
             guard contentsScale != oldValue else { return }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            for layer in records.values.flatMap(\.rasters) where layer is TextLayer || layer is ShaderLayer || layer.contents != nil {
+            for layer in records.values.flatMap(\.rasters) where layer is TextLayer || layer is ShaderLayer || layer is EntityTableLayer || layer.contents != nil {
                 layer.contentsScale = Self.rasterScale(contentsScale, for: layer.bounds.size)
-                if layer is TextLayer || layer is ShaderLayer { layer.setNeedsDisplay() }
+                if layer is TextLayer || layer is ShaderLayer || layer is EntityTableLayer { layer.setNeedsDisplay() }
                 (layer as? ImageLayer)?.rasterize(force: true)
                 (layer as? IconLayer)?.rasterize(force: true)
             }
@@ -273,6 +273,7 @@ final class DesignRenderer {
         case .image: layer = ImageLayer()
         case .icon: layer = IconLayer()
         case .shape: layer = ShapeLayer()
+        case .entityTable: layer = EntityTableLayer()
         default: layer = CALayer()
         }
         // Centered, so a played animation rotates and scales a layer about its center (see `LayerAnimationPlayer`).
@@ -297,12 +298,12 @@ final class DesignRenderer {
     static func apply(_ node: DesignNode, to layer: CALayer, previous: DesignNode?, scale: CGFloat) {
         layer.position = CGPoint(x: node.x + node.width / 2, y: node.y + node.height / 2)
         layer.bounds = CGRect(x: 0, y: 0, width: node.width, height: node.height)
-        if node.type == .text || node.type == .image || node.type == .icon { layer.contentsScale = rasterScale(scale, for: layer.bounds.size) }
+        if node.type == .text || node.type == .image || node.type == .icon || node.type == .entityTable { layer.contentsScale = rasterScale(scale, for: layer.bounds.size) }
         layer.isHidden = !node.visible
         layer.opacity = Float(node.opacity)
         let stroke = node.stroke.flatMap { $0.width > 0 ? $0 : nil }
         if let shape = layer as? ShapeLayer {
-            shape.update(node, scale: scale)
+            shape.update(node, previous: previous, scale: scale)
             return
         }
         if let shape = layer as? CAShapeLayer {
@@ -323,6 +324,7 @@ final class DesignRenderer {
         if let textLayer = layer as? TextLayer, let text = node.text, text != previous?.text || node.width != previous?.width {
             textLayer.attributed = TextMetrics.attributed(text)
         }
+        (layer as? EntityTableLayer)?.update(node)
         if let icon = node.icon, let iconLayer = layer as? IconLayer { iconLayer.update(icon) }
         if let image = node.image {
             if let imageLayer = layer as? ImageLayer {
@@ -354,9 +356,10 @@ final class DesignRenderer {
         return svgImage(data)?.size
     }
 
-    /// Renders a node (with its children) offscreen and returns a PNG; the node itself sits at the top-left corner of the image.
+    /// Renders a node (with its children) offscreen and returns a PNG; the node itself sits at the top-left corner of the image,
+    /// except that a rotated shape is shown in full.
     static func snapshotPNG(_ node: DesignNode, scale: Double) throws -> Data {
-        let image = try image(of: node, in: CGRect(x: 0, y: 0, width: node.width, height: node.height), scale: scale)
+        let image = try image(of: node, in: EffectLayers.area(node), scale: scale)
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else {
             throw ControlCommandError("Could not encode the snapshot")

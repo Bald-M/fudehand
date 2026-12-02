@@ -155,7 +155,7 @@ enum EffectLayers {
     }
 
     /// The node's rectangle, grown to hold a rotated shape.
-    private static func area(_ node: DesignNode) -> CGRect {
+    static func area(_ node: DesignNode) -> CGRect {
         let bounds = CGRect(x: 0, y: 0, width: node.width, height: node.height)
         guard let rotation = node.shape?.rotation, rotation != 0, let shape = shape(node, spread: 0) else { return bounds }
         // Symmetric about the center, so a layer with these bounds keeps the node's position.

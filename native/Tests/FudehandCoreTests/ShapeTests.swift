@@ -156,7 +156,7 @@ private func close(_ a: CGRect, _ b: CGRect) -> Bool {
         let document = DesignDocument(nodes: [node])
         let data = try document.encoded()
         #expect(try DesignDocument.decode(data) == document)
-        #expect(String(decoding: data, as: UTF8.self).contains("\"version\" : 12"))
+        #expect(String(decoding: data, as: UTF8.self).contains("\"version\" : 13"))
     }
 
     @Test func openTextLayersAndStrokesAsBefore() throws {
@@ -222,6 +222,14 @@ private func close(_ a: CGRect, _ b: CGRect) -> Bool {
         frame.children = [node]
         #expect(Prototype.hits(in: frame, at: Point(x: 100, y: 60)).last?.node.id == "s")
         #expect(Prototype.hits(in: frame, at: Point(x: 55, y: 100)).last?.node.id == "f")
+    }
+
+    @Test func paintBoundsCoverTextThatOverflowsTheShape() {
+        var node = shape(.process, width: 120, height: 60)
+        node.text = DesignText(content: "Pay", fontSize: 14, align: .center, autoResize: .none)
+        #expect(node.paintBounds == Rect(x: 0, y: 0, width: 120, height: 60))
+        node.text?.content = String(repeating: "long text ", count: 40)
+        #expect(node.paintBounds!.minY < -100 && node.paintBounds!.maxY > 160)
     }
 
     @Test func paintBoundsCoverARotatedShape() {

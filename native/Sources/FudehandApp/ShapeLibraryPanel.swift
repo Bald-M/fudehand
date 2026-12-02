@@ -71,6 +71,8 @@ private struct ShapeCell: View {
         .background(.primary.opacity(hovering ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(ShapeDragArea(kind: kind, click: action))
         .onHover { hovering = $0 }
+        .focusable(interactions: .activate)
+        .onKeyPress(keys: [.space, .return]) { _ in action(); return .handled }
         .help(kind.title)
         .accessibilityElement(children: .ignore).accessibilityLabel(kind.title)
         .accessibilityAddTraits(.isButton).accessibilityAction { action() }

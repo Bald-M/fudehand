@@ -101,6 +101,34 @@ public enum DesignHTML {
             case .shape:
                 let children = try node.children.filter(\.visible).map { try element($0, context: .absolute, depth: depth + 1) }
                 tag = "\(indent)<div \(open)>\n\(shapeMarkup(node, indent: indent + "  "))\(children.map { $0 + "\n" }.joined())\(indent)</div>"
+            case .entityTable:
+                let table = node.table ?? EntityTable()
+                let rule = node.stroke.flatMap { $0.width > 0 ? "\(Self.px($0.width)) solid \(Self.color($0.color))" : nil }
+                css += ["display: grid", "grid-auto-rows: \(Self.px(table.rowHeight))", "overflow: hidden", "color: \(Self.color(table.color))",
+                        "font: \(Self.px(table.fontSize)) -apple-system, BlinkMacSystemFont, sans-serif",
+                        "grid-template-columns: \(table.columns(width: node.width).map { Self.px($0.width) }.joined(separator: " "))"]
+                let columns = table.columns(width: node.width)
+                // The cells carry no classes, which could be those of other layers; they are told apart by their place in the grid.
+                func add(_ selector: String, _ style: [String]) {
+                    rules.append(".\(name) > \(selector) { \(style.map { $0 + ";" }.joined(separator: " ")) }")
+                }
+                func cells(_ column: Int, striped: Bool) -> String {
+                    let count = columns.count
+                    return striped ? ":nth-child(\(count * 2)n + \(2 + count + column))" : ":nth-child(\(count)n + \(2 + column))"
+                }
+                add("*", ["padding: 0 8px", "line-height: \(Self.px(table.rowHeight))", "white-space: nowrap", "overflow: hidden",
+                          "text-overflow: ellipsis"] + (rule.map { ["border-bottom: \($0)"] } ?? []))
+                add(":first-child", ["grid-column: 1 / -1", "font-weight: 600", "text-align: center"]
+                    + (table.headerFill.map { ["background: \(Self.color($0))"] } ?? []))
+                for (index, column) in columns.enumerated() {
+                    var style: [String] = []
+                    if column.column == .key { style += ["text-align: center", "padding: 0 2px"] }
+                    if index + 1 < columns.count, let rule { style.append("border-right: \(rule)") }
+                    if !style.isEmpty { add(cells(index, striped: false), style) }
+                    if let stripe = table.stripeFill { add(cells(index, striped: true), ["background: \(Self.color(stripe))"]) }
+                }
+                let texts = [node.name] + table.visibleFields.flatMap { field in columns.map { table.text(field.id, $0.column) ?? "" } }
+                tag = "\(indent)<div \(open)>\n\(texts.map { "\(indent)  <div>\(escape($0))</div>" }.joined(separator: "\n"))\n\(indent)</div>"
             case .frame, .group, .rectangle, .ellipse:
                 if let layout = node.layout, node.type == .frame { css += flex(layout) }
                 let childContext: Context = node.type == .frame ? node.layout.map(Context.flow) ?? .absolute : .absolute
@@ -126,8 +154,10 @@ public enum DesignHTML {
             if case .flow = context, node.type == .group { css.append("flex-shrink: 0") }
             if case .flow(let layout) = context, node.type != .group {
                 let horizontal = layout.direction == .horizontal
-                let primary = horizontal ? node.sizing.horizontal : node.sizing.vertical
-                let cross = horizontal ? node.sizing.vertical : node.sizing.horizontal
+                // An entity table's height follows its rows, so it never fills or stretches vertically.
+                let vertical = node.type == .entityTable ? .fixed : node.sizing.vertical
+                let primary = horizontal ? node.sizing.horizontal : vertical
+                let cross = horizontal ? vertical : node.sizing.horizontal
                 if primary == .fill {
                     css += ["flex: 1 1 0", horizontal ? "min-width: 0" : "min-height: 0"]
                     if horizontal { keepWidth = false } else { keepHeight = false }
@@ -148,6 +178,7 @@ public enum DesignHTML {
                 if node.sizing.vertical == .hug { keepHeight = false }
             }
             if case .root = context { keepWidth = keepWidth || node.type != .text; keepHeight = keepHeight || node.type != .text }
+            if node.type == .entityTable { keepHeight = true }
             if keepWidth { css.append("width: \(Self.px(node.width))") }
             if keepHeight { css.append("height: \(Self.px(node.height))") }
             return css
