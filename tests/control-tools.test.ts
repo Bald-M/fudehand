@@ -60,7 +60,7 @@ describe('design tools', () => {
     const byName = (name: string) => (tools as { name: string, description: string }[]).find(tool => tool.name === name)!
     for (const field of ['interaction', 'navigate', 'back', 'destination', 'push-left', 'sheet', 'ease-in-out'])
       expect(byName('design_create_node').description).toContain(field)
-    expect(byName('design_update_node').description).toContain('interaction, animation, states, effects, timerRotation, text.sequence, and text.timer are replaced whole')
+    expect(byName('design_update_node').description).toContain('interaction, animation, states, effects, timerRotation, text.sequence, text.timer, and image.sequence are replaced whole')
     const fake = await app(echo)
     const interaction = { action: 'navigate', destination: 'detail', transition: { type: 'push-left', duration: 0.3 } }
     await callTool('design_update_node', { id: 'a', changes: { interaction } }, { root: '/repo', socketPath: fake.socketPath })
@@ -75,7 +75,7 @@ describe('design tools', () => {
     for (const field of ['open-overlay', 'close-overlay', 'toggle-visibility', 'targets', 'below-trigger', 'closeOnOutsideClick',
       'background', 'scroll', 'vertical', 'horizontal', 'fixedOnScroll', 'states', 'hover', 'pressed'])
       expect(byName('design_create_node').description).toContain(field)
-    expect(byName('design_update_node').description).toContain('interaction, animation, states, effects, timerRotation, text.sequence, and text.timer are replaced whole')
+    expect(byName('design_update_node').description).toContain('interaction, animation, states, effects, timerRotation, text.sequence, text.timer, and image.sequence are replaced whole')
     const fake = await app(echo)
     const changes = {
       scroll: 'vertical',
@@ -154,9 +154,9 @@ describe('design tools', () => {
 
   it('describes animations and text sequences and forwards them unchanged', async () => {
     const byName = (name: string) => (tools as { name: string, description: string }[]).find(tool => tool.name === name)!
-    for (const field of ['animation', 'fade-in', 'slide-in', 'scale-in', 'spin', 'pulse', 'shimmer', 'delay', 'repeat', '"infinite"', 'text.sequence', 'interval', 'loop'])
+    for (const field of ['animation', 'fade-in', 'slide-in', 'scale-in', 'spin', 'pulse', 'shimmer', 'move', 'direction', 'alternate', 'progress', 'startRatio', 'endRatio', 'delay', 'repeat', '"infinite"', 'text.sequence', 'interval', 'loop'])
       expect(byName('design_create_node').description).toContain(field)
-    expect(byName('design_update_node').description).toContain('interaction, animation, states, effects, timerRotation, text.sequence, and text.timer are replaced whole')
+    expect(byName('design_update_node').description).toContain('interaction, animation, states, effects, timerRotation, text.sequence, text.timer, and image.sequence are replaced whole')
     const fake = await app(echo)
     const changes = { animation: { type: 'pulse', property: 'opacity', repeat: 'infinite' }, text: { sequence: { items: ['3', '2', '1'] } } }
     await callTool('design_update_node', { id: 'a', changes }, { root: '/repo', socketPath: fake.socketPath })
@@ -494,6 +494,30 @@ describe('design tools', () => {
     expect(created.isError).toBeUndefined()
     const sent = (fake.received[0].args.node as { image: { data: string } }).image.data
     expect(Buffer.from(sent, 'base64').equals(image)).toBe(true)
+  })
+
+  it('reads image sequence files into base64 and describes the fields', async () => {
+    const byName = (name: string) => (tools as { name: string, description: string }[]).find(tool => tool.name === name)!
+    for (const field of ['image.sequence', 'GIF', '240 images', '20 MB', '64 megapixels', '<image N: B bytes>']) expect(byName('design_create_node').description).toContain(field)
+    const dir = await mkdtemp(join(tmpdir(), 'uia-sequence-'))
+    cleanup.push(() => rm(dir, { recursive: true, force: true }))
+    await writeFile(join(dir, 'wave.gif'), 'GIF89a')
+    await writeFile(join(dir, '1.png'), 'one')
+    const fake = await app(echo)
+    const ctx = { root: dir, socketPath: fake.socketPath }
+    const base64 = (value: string) => Buffer.from(value).toString('base64')
+    await callTool('design_create_node', { node: { type: 'frame', children: [{ type: 'image', image: { fit: 'fit', sequence: { items: [{ path: 'wave.gif' }, { path: join(dir, '1.png'), duration: 0.5 }], loop: false } } }] } }, ctx)
+    const items = [{ data: '<image 2: 3 bytes>', duration: 0.2 }, { path: '1.png' }]
+    await callTool('design_update_node', { id: 'a', changes: { image: { sequence: { items } } } }, ctx)
+    await callTool('design_update_node', { id: 'a', changes: { image: { sequence: null } } }, ctx)
+    expect(fake.received.map(({ args }) => args)).toEqual([
+      { node: { type: 'frame', children: [{ type: 'image', image: { fit: 'fit', sequence: { items: [{ data: base64('GIF89a') }, { data: base64('one'), duration: 0.5 }], loop: false } } }] } },
+      { id: 'a', changes: { image: { sequence: { items: [{ data: '<image 2: 3 bytes>', duration: 0.2 }, { data: base64('one') }] } } } },
+      { id: 'a', changes: { image: { sequence: null } } },
+    ])
+    const missing = await callTool('design_update_node', { id: 'a', changes: { image: { sequence: { items: [{ path: 'none.png' }] } } } }, ctx)
+    expect(missing.isError).toBe(true)
+    expect(text(missing)).toBe('Could not read image: none.png')
   })
 
   it('forwards version snapshot tools to the App unchanged', async () => {

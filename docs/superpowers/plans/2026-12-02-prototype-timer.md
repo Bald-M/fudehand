@@ -15,7 +15,7 @@
 - Docs, comments, tests, tool copy in English; UI copy through `L(…)` in all four tables.
 - Validation only in `DesignJSON`. Playback never writes to the document.
 - Text sequences: files and behavior unchanged.
-- Format version: 16 → 17 (renumbered if another PR takes 17 first).
+- Format version: 18 → 19 (renumbered if another PR takes 19 first).
 - Run Swift with `FUDEHAND_SWIFT_SCRATCH=/private/tmp/fudehand-native-272` and `FUDEHAND_SWIFT_MODULE_CACHE=/private/tmp/fudehand-native-272-modules`.
 
 ## Review Focus
@@ -64,7 +64,7 @@ Rules: every timer of a frame on show exists, hidden or not; one that starts on 
 
 ## Task 5: Agent tools and docs
 
-**Files:** `scripts/fudehand-tools.mjs`, `tests/control-tools.test.ts`, `docs/agent-tools.md`, `docs/macos.md`, `GLOSSARY.md`, `docs/adr/0020-prototype-timers.md`, `CHANGELOG.md`.
+**Files:** `scripts/fudehand-tools.mjs`, `tests/control-tools.test.ts`, `docs/agent-tools.md`, `docs/macos.md`, `GLOSSARY.md`, `docs/adr/0022-prototype-timers.md`, `CHANGELOG.md`.
 
 - [ ] Failing Vitest test; tool copy; docs; commit.
 

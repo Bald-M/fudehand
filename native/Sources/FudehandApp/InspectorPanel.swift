@@ -402,7 +402,10 @@ private struct NodeInspector: View {
                     Text(L("Stretch")).tag(ImageFit.stretch)
                 }
                 // A version snapshot's picture is what the frame looked like; replacing it would contradict its record.
-                if node.versionSnapshot == nil { Button(L("Replace Image…")) { replaceImage() } }
+                if node.versionSnapshot == nil {
+                    Button(L("Replace Image…")) { replaceImage() }
+                    ImageSequenceEditor(store: store, node: node, image: image)
+                }
             }
         }
         if let icon = node.icon {
@@ -720,26 +723,43 @@ private struct NodeInspector: View {
                     change { var next = LayerAnimation(type: type); next.delay = $0.delay; next.start = $0.start; $0 = next }
                 })) {
                     SwiftUI.Section(L("Entrance")) { ForEach(AnimationType.allCases.filter(\.isEntrance), id: \.self) { Text(Self.animationName($0)).tag($0) } }
-                    SwiftUI.Section(L("Loop|animation")) { ForEach(AnimationType.allCases.filter { !$0.isEntrance }, id: \.self) { Text(Self.animationName($0)).tag($0) } }
+                    SwiftUI.Section(L("Loop|animation")) { ForEach(AnimationType.allCases.filter { !$0.isEntrance && $0 != .progress }, id: \.self) { Text(Self.animationName($0)).tag($0) } }
+                    if AnimationType.progress.supports(node.type) { Divider(); Text(Self.animationName(.progress)).tag(AnimationType.progress) }
                 }
                 Picker(L("Starts|animation"), selection: Binding(get: { animation.start }, set: { start in change { $0.start = start } })) {
                     Text(L("When it appears")).tag(AnimationStart.appear)
                     Text(L("By an interaction")).tag(AnimationStart.interaction)
                 }
-                if animation.type == .slideIn {
+                if animation.type == .slideIn || animation.type == .progress {
                     Picker(L("From|slide in"), selection: Binding(get: { animation.from }, set: { edge in change { $0.from = edge } })) {
                         Text(L("Left|edge")).tag(AnimationEdge.left)
                         Text(L("Right|edge")).tag(AnimationEdge.right)
                         Text(L("Top|edge")).tag(AnimationEdge.top)
                         Text(L("Bottom|edge")).tag(AnimationEdge.bottom)
                     }
+                }
+                if animation.type == .slideIn {
                     NumberField(label: L("Distance"), value: animation.distance, minimum: 0) { v in change { $0.distance = min(v, LayerAnimation.maximumDistance) } }
+                }
+                if animation.type == .move {
+                    Picker(L("Direction"), selection: Binding(get: { animation.direction }, set: { v in change { $0.direction = v } })) {
+                        Text(L("Left|move")).tag(MoveDirection.left)
+                        Text(L("Right|move")).tag(MoveDirection.right)
+                        Text(L("Up|move")).tag(MoveDirection.up)
+                        Text(L("Down|move")).tag(MoveDirection.down)
+                    }
+                    NumberField(label: L("Distance"), value: animation.distance, minimum: 0) { v in change { $0.distance = min(v, LayerAnimation.maximumDistance) } }
+                    Toggle(L("Back and forth"), isOn: Binding(get: { animation.alternate }, set: { v in change { $0.alternate = v } }))
                 }
                 if animation.type == .pulse {
                     Picker(L("Pulses"), selection: Binding(get: { animation.property }, set: { p in change { $0.property = p } })) {
                         Text(L("Scale|pulse")).tag(PulseProperty.scale)
                         Text(L("Opacity")).tag(PulseProperty.opacity)
                     }
+                }
+                if animation.type == .progress {
+                    NumberField(label: L("Start|progress"), value: animation.startRatio, minimum: 0, percent: true) { v in change { $0.startRatio = min(v, 1) } }
+                    NumberField(label: L("End|progress"), value: animation.endRatio, minimum: 0, percent: true) { v in change { $0.endRatio = min(v, 1) } }
                 }
                 NumberField(label: L("Duration (s)"), value: animation.duration, minimum: 0.01) { v in change { $0.duration = min(v, LayerAnimation.maximumDuration) } }
                 NumberField(label: L("Delay (s)"), value: animation.delay, minimum: 0) { v in change { $0.delay = min(v, LayerAnimation.maximumDelay) } }
@@ -765,12 +785,12 @@ private struct NodeInspector: View {
             } else {
                 HStack {
                     Button(L("Add Animation")) { update("Add Animation") { $0.animation = LayerAnimation(type: .fadeIn) } }
-                    if TextSequence.hasSequences(in: node) {
+                    if TextSequence.hasSequences(in: node) || !ImageSequence.runs(in: node, start: 0).isEmpty {
                         Button(L("Preview")) { previewing = true }
                             .popover(isPresented: $previewing, arrowEdge: .bottom) { AnimationPreview(node: node) }
                     }
                 }
-                Text(L("Plays when the layer appears during playback, or when an interaction plays it: an entrance, or a loop such as a spinner."))
+                Text(L("Plays when the layer appears during playback, or when an interaction plays it: an entrance, a loop such as a spinner, or a progress bar."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -784,6 +804,8 @@ private struct NodeInspector: View {
         case .spin: return L("Spin")
         case .pulse: return L("Pulse")
         case .shimmer: return L("Shimmer")
+        case .move: return L("Move|animation")
+        case .progress: return L("Progress")
         }
     }
 
@@ -1206,9 +1228,9 @@ private struct NodeInspector: View {
 
     private func replaceImage() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.png, .jpeg, .svg]
+        panel.allowedContentTypes = [.png, .jpeg, .svg, .gif]
         guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url), DesignRenderer.imageSize(data) != nil else { return }
-        update("Replace Image") { $0.image?.data = data }
+        store.replaceImage(node.id, with: data)
     }
 }
 

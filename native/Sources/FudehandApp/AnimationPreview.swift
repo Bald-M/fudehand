@@ -78,7 +78,11 @@ final class AnimationPreviewView: NSView {
         renderer.contentsScale = (window?.backingScaleFactor ?? 2) * scale
         player.stop()
         renderer.sync([placed])
-        player.redraw = { [weak self] in self.map { $0.renderer.sync([$0.player.playing($0.placed)]) } }
+        player.redraw = { [weak self] in
+            guard let self else { return }
+            renderer.sync([player.playing(placed)])
+            player.refresh()
+        }
         player.start(placed)
         if TextSequence.hasSequences(in: placed) { player.redraw() }
     }

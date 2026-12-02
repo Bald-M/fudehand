@@ -485,13 +485,16 @@
 "Preview" = "预览";
 "Remove Animation" = "移除动画";
 "Add Animation" = "添加动画";
-"Plays when the layer appears during playback, or when an interaction plays it: an entrance, or a loop such as a spinner." = "播放时在图层出现后开始，或由交互启动：入场动画，或加载圈这类循环动画。";
+"Plays when the layer appears during playback, or when an interaction plays it: an entrance, a loop such as a spinner, or a progress bar." = "播放时在图层出现后开始，或由交互启动：入场动画、加载圈这类循环动画，或进度条。";
 "Fade In" = "淡入";
 "Slide In" = "滑入";
 "Scale In" = "缩放进入";
 "Spin" = "旋转";
 "Pulse" = "脉冲";
 "Shimmer" = "流光";
+"Progress" = "进度";
+"Start|progress" = "起始";
+"End|progress" = "结束";
 "Replay" = "重新播放";
 "Animation preview" = "动画预览";
 "Insert Icon" = "插入图标";
@@ -826,3 +829,19 @@
 "Zero or One|cardinality" = "零或一";
 "One or Many|cardinality" = "一或多";
 "Zero or Many|cardinality" = "零或多";
+
+"Image Sequence" = "图片序列";
+"Add Images…" = "添加图片…";
+"Remove Image Sequence" = "移除图片序列";
+"Remove image %d" = "移除第 %d 张图片";
+"Image %d" = "第 %d 张图片";
+"Duration of image %d (ms)" = "第 %d 张图片的时长（毫秒）";
+"ms|milliseconds" = "毫秒";
+"During playback, shows several images in turn, from image files or an animated GIF." = "播放时依次显示多张图片，可来自图片文件或动态 GIF。";
+"An image sequence holds up to %d images, %d MB, and %d megapixels in total." = "一个图片序列最多包含 %d 张图片，合计不超过 %d MB 和 %d 百万像素。";
+"Move|animation" = "移动";
+"Left|move" = "向左";
+"Right|move" = "向右";
+"Up|move" = "向上";
+"Down|move" = "向下";
+"Back and forth" = "往返";

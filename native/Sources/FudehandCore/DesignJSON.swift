@@ -9,8 +9,8 @@ public enum DesignJSON {
                                         "component", "instance", "source", "overrides", "componentSet", "variant", "connector", "timerRotation"]
     /// The component fields: read from files and the clipboard, but never changed by an update.
     public static let componentKeys: Set<String> = ["component", "instance", "source", "overrides", "componentSet", "variant"]
-    /// The nested objects that are merged field by field on update. `interaction`, `animation`, `states`, `effects`, `timerRotation`, `text.sequence`, and
-    /// `text.timer` are not among them, nor is the `layoutGuides` array: an update replaces them whole.
+    /// The nested objects that are merged field by field on update. `interaction`, `animation`, `states`, `effects`, `timerRotation`, `text.sequence`,
+    /// `text.timer`, and `image.sequence` are not among them, nor is the `layoutGuides` array: an update replaces them whole.
     static let nestedKeys: Set<String> = ["stroke", "sizing", "text", "image", "icon", "table", "shape", "layout", "padding", "versionSnapshot",
                                           "connector", "start", "end"]
 
@@ -184,12 +184,19 @@ public enum DesignJSON {
         }
         if type == .image {
             guard let image = try reader.child("image") else { throw reader.fail("image layer is missing image") }
-            try image.checkKeys(["data", "fit"])
-            let encoded = try image.string("data")
-            guard let data = Data(base64Encoded: encoded, options: .ignoreUnknownCharacters), isImage(data) else {
-                throw reader.fail("image.data must be a base64-encoded PNG, JPEG, or SVG")
+            try image.checkKeys(["data", "fit", "sequence"])
+            let sequence = try image.child("sequence").map(imageSequence)
+            var data = sequence?.items.first?.data
+            if data == nil || image.value("data") != nil {
+                guard let still = Data(base64Encoded: try image.string("data"), options: .ignoreUnknownCharacters), isImage(still) else {
+                    throw reader.fail("image.data must be a base64-encoded PNG, JPEG, or SVG")
+                }
+                guard data == nil || data == still else {
+                    throw reader.fail("image.data is the first image of image.sequence; set image.sequence to null to show a still image")
+                }
+                data = still
             }
-            node.image = DesignImage(data: data, fit: try image.choice("fit", default: .fill))
+            node.image = DesignImage(data: data!, fit: try image.choice("fit", default: .fill), sequence: sequence)
         }
         if type == .icon {
             guard let icon = try reader.child("icon") else { throw reader.fail("icon layer is missing icon") }
@@ -274,10 +281,15 @@ public enum DesignJSON {
         }
         if let animation = try reader.child("animation") {
             node.animation = try self.animation(animation)
+            if let animation = node.animation, !animation.type.supports(type) {
+                throw reader.fail("\(type.rawValue) does not support \(animation.type.rawValue) animations")
+            }
         }
         node.timerRotation = try reader.child("timerRotation").map(timerRotation)
         if let snapshot = try reader.child("versionSnapshot") {
             try snapshot.checkKeys(["frame", "createdAt", "note"])
+            // Component sync can bring the two together; a file holding both still opens. `apply` refuses to set them.
+            node.image?.sequence = nil
             let frame = try snapshot.string("frame")
             guard !frame.isEmpty else { throw reader.fail("\(snapshot.name("frame")) must be a non-empty frame id") }
             let text = try snapshot.string("createdAt")
@@ -412,11 +424,17 @@ public enum DesignJSON {
         var keys: Set<String> = ["type", "duration", "delay", "easing", "repeat", "start"]
         if type == .slideIn { keys.formUnion(["from", "distance"]) }
         if type == .pulse { keys.insert("property") }
+        if type == .move { keys.formUnion(["direction", "distance", "alternate"]) }
+        if type == .progress { keys.formUnion(["from", "startRatio", "endRatio"]) }
         try reader.checkKeys(keys)
         var animation = LayerAnimation(type: type)
         animation.from = try reader.choice("from", default: animation.from)
         animation.distance = try reader.number("distance", default: animation.distance, min: 0, max: LayerAnimation.maximumDistance)
+        animation.direction = try reader.choice("direction", default: animation.direction)
+        animation.alternate = try reader.bool("alternate", default: animation.alternate)
         animation.property = try reader.choice("property", default: animation.property)
+        animation.startRatio = try reader.number("startRatio", default: animation.startRatio, min: 0, max: 1)
+        animation.endRatio = try reader.number("endRatio", default: animation.endRatio, min: 0, max: 1)
         animation.duration = try reader.number("duration", default: animation.duration, max: LayerAnimation.maximumDuration)
         guard animation.duration > 0 else { throw reader.fail("\(reader.name("duration")) must be greater than 0") }
         animation.delay = try reader.number("delay", default: 0, min: 0, max: LayerAnimation.maximumDelay)
@@ -552,6 +570,46 @@ public enum DesignJSON {
                                                                              max: TextTimer.maximumSeconds))
     }
 
+    /// An item that is an animated GIF becomes one item per frame, as PNG with the frame's own duration. Limits are checked before
+    /// any frame is decoded.
+    static func imageSequence(_ reader: Reader) throws -> ImageSequence {
+        try reader.checkKeys(["items", "loop"])
+        guard let raw = reader.value("items") else { throw reader.fail("missing \(reader.name("items"))") }
+        let countError = reader.fail("\(reader.name("items")) must hold 1 to \(ImageSequence.maximumItems) images")
+        guard let list = raw as? [Any], let objects = list as? [[String: Any]], (1...ImageSequence.maximumItems).contains(objects.count) else { throw countError }
+        func checkBytes(_ bytes: Int) throws {
+            if bytes > ImageSequence.maximumBytes { throw reader.fail("\(reader.name("items")) hold more than \(ImageSequence.maximumBytes >> 20) MB of images") }
+        }
+        var sources: [(data: Data, duration: Double?)] = []
+        for (index, object) in objects.enumerated() {
+            let item = Reader(object: object, owner: reader.owner, path: "\(reader.name("items"))[\(index)]")
+            try item.checkKeys(["data", "duration"])
+            guard let data = Data(base64Encoded: try item.string("data"), options: .ignoreUnknownCharacters), isImage(data) else {
+                throw item.fail("\(item.name("data")) must be a base64-encoded PNG, JPEG, SVG, or GIF")
+            }
+            let range = ImageSequence.durations
+            sources.append((data, item.value("duration") == nil ? nil : try item.number("duration", min: range.lowerBound, max: range.upperBound)))
+        }
+        guard sources.reduce(0, { $0 + (ImageSequence.gifFrames($1.data) ?? 1) }) <= ImageSequence.maximumItems else { throw countError }
+        try checkBytes(sources.reduce(0) { $0 + $1.data.count })
+        guard sources.reduce(0, { $0 + ImageSequence.pixels($1.data) }) <= ImageSequence.maximumPixels else {
+            throw reader.fail("\(reader.name("items")) hold more than \(ImageSequence.maximumPixels >> 20) megapixels")
+        }
+        var items: [ImageSequence.Item] = []
+        for (index, source) in sources.enumerated() {
+            if ImageSequence.gifFrames(source.data) != nil {
+                guard let frames = ImageSequence.items(ofGIF: source.data) else {
+                    throw reader.fail("\(reader.name("items"))[\(index)].data is a GIF that could not be read")
+                }
+                items += frames.map { ImageSequence.Item(data: $0.data, duration: source.duration ?? $0.duration) }
+            } else {
+                items.append(ImageSequence.Item(data: source.data, duration: source.duration ?? ImageSequence.defaultDuration))
+            }
+        }
+        try checkBytes(items.reduce(0) { $0 + $1.data.count })
+        return ImageSequence(items: items, loop: try reader.bool("loop", default: !sources.contains { ImageSequence.playsOnce($0.data) }))
+    }
+
     static func layoutGuide(_ reader: Reader) throws -> LayoutGuide {
         guard reader.value("type") != nil else { throw reader.fail("missing \(reader.name("type"))") }
         var guide = LayoutGuide(type: try reader.choice("type", default: .grid))
@@ -645,8 +703,16 @@ public enum DesignJSON {
             object["text"] = value
         }
         if let image = node.image {
-            object["image"] = ["data": includeImageData ? image.data.base64EncodedString() : "<\(image.data.count) bytes>",
-                               "fit": image.fit.rawValue]
+            var value: [String: Any] = ["fit": image.fit.rawValue]
+            if let sequence = image.sequence {
+                // The first item is the still image, so it is not written twice.
+                value["sequence"] = ["loop": sequence.loop, "items": sequence.items.enumerated().map { index, item -> [String: Any] in
+                    ["data": includeImageData ? item.data.base64EncodedString() : placeholder(index, item), "duration": item.duration]
+                }]
+            } else {
+                value["data"] = includeImageData ? image.data.base64EncodedString() : placeholder(image.data)
+            }
+            object["image"] = value
         }
         if let icon = node.icon { object["icon"] = ["name": icon.name, "color": icon.color.hex] }
         if let shape = node.shape {
@@ -715,7 +781,15 @@ public enum DesignJSON {
                                         "easing": animation.easing.rawValue, "repeat": animation.repeatCount.map { $0 as Any } ?? "infinite"]
             if animation.type == .slideIn { value["from"] = animation.from.rawValue; value["distance"] = animation.distance }
             if animation.type == .pulse { value["property"] = animation.property.rawValue }
+            if animation.type == .progress {
+                value["from"] = animation.from.rawValue
+                value["startRatio"] = animation.startRatio
+                value["endRatio"] = animation.endRatio
+            }
             if animation.start != .appear { value["start"] = animation.start.rawValue }
+            if animation.type == .move {
+                value["direction"] = animation.direction.rawValue; value["distance"] = animation.distance; value["alternate"] = animation.alternate
+            }
             object["animation"] = value
         }
         if let rotation = node.timerRotation { object["timerRotation"] = ["timer": rotation.timer, "secondsPerTurn": rotation.secondsPerTurn] }
@@ -766,6 +840,12 @@ public enum DesignJSON {
         return object
     }
 
+    /// What the Agent reads instead of a still image's data.
+    private static func placeholder(_ data: Data) -> String { "<\(data.count) bytes>" }
+
+    /// What the Agent reads instead of an image sequence item's data.
+    private static func placeholder(_ index: Int, _ item: ImageSequence.Item) -> String { "<image \(index + 1): \(item.data.count) bytes>" }
+
     // MARK: Patching
 
     /// Applies a partial field patch to a node: nested objects are merged field by field, and null clears a field; the whole node is validated again, and on failure the node is unchanged.
@@ -793,11 +873,36 @@ public enum DesignJSON {
             }
             object["effects"] = effects
         }
+        if let patch = changes["image"] as? [String: Any], let current = node.image, var image = object["image"] as? [String: Any] {
+            if patch["sequence"] is [String: Any], var sequence = image["sequence"] as? [String: Any],
+               var items = sequence["items"] as? [[String: Any]] {
+                // An item sent back as its placeholder keeps its image, wherever in the list it is now; so does the still image.
+                let kept = current.sequence.map { Dictionary(uniqueKeysWithValues: $0.items.enumerated().map { (placeholder($0, $1), $1.data) }) }
+                    ?? [placeholder(current.data): current.data]
+                for index in items.indices {
+                    if let text = items[index]["data"] as? String, let data = kept[text] { items[index]["data"] = data.base64EncodedString() }
+                }
+                sequence["items"] = items
+                image["sequence"] = sequence
+                // A still image gives way to the new sequence's first one.
+                if patch["data"] == nil { image["data"] = nil }
+            } else if image["sequence"] == nil, image["data"] == nil {
+                // Without its sequence the layer shows the first image.
+                image["data"] = current.data.base64EncodedString()
+            }
+            object["image"] = image
+        }
+        if changes["image"] != nil || changes["versionSnapshot"] != nil, object["versionSnapshot"] != nil,
+           (object["image"] as? [String: Any])?["sequence"] != nil {
+            throw DesignError("Layer \(node.id): a version snapshot does not support image.sequence")
+        }
         var next = try self.node(from: object)
         // An entity table's height follows its row height, so a height on its own sets the row height.
         if let height = changes["height"], !(height is NSNull), (changes["table"] as? [String: Any])?["rowHeight"] == nil {
             try setTableHeight(&next)
         }
+        // Unchanged images keep sharing their bytes with the undo history instead of the copies read back here.
+        if next.image == node.image { next.image = node.image }
         next.children = node.children
         node = next
     }

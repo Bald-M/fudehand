@@ -13,7 +13,7 @@ private func message(_ body: () throws -> Void) -> String? {
 private func node(_ json: String) throws -> DesignNode { try DesignJSON.node(from: try JSONSerialization.jsonObject(with: Data(json.utf8))) }
 
 private func decode(frames: String...) throws -> DesignDocument {
-    try decode(#"{"format":"fudehand.design","version":17,"nodes":[\#(frames.joined(separator: ","))]}"#)
+    try decode(#"{"format":"fudehand.design","version":19,"nodes":[\#(frames.joined(separator: ","))]}"#)
 }
 
 private func frame(_ id: String, _ children: String...) -> String {

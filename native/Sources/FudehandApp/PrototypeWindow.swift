@@ -212,7 +212,7 @@ final class PrototypeStageView: NSView {
             }
         }
         renderer.sync(player.scene(in: document, styles: styles, sequencesAt: CACurrentMediaTime(), measure: TextMetrics.measure))
-        animations(renderer).sync(player.runs, hands: player.hands(in: document))
+        animations(renderer).sync(player.runs, images: player.imageRuns(in: document), hands: player.hands(in: document))
     }
 
     private func stagePoint(_ event: NSEvent) -> Point {

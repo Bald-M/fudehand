@@ -93,6 +93,43 @@ import Testing
     #expect(try click() > first)
 }
 
+@Test @MainActor func clickingPlaysAProgressWhoseEndNavigates() async throws {
+    let document = try DesignDocument.decode(Data("""
+    {"format":"fudehand.design","version":18,"nodes":[{"id":"home","type":"frame","width":100,"height":100,"children":[
+      {"id":"bar","type":"rectangle","y":60,"width":80,"height":10,"animation":{"type":"progress","duration":0.3,"start":"interaction"},
+        "interaction":{"trigger":"animation-end","layer":"bar","action":"navigate","destination":"done"}},
+      {"id":"button","type":"rectangle","width":50,"height":50,"interaction":{"action":"play-animation","targets":["bar"]}}]},
+      {"id":"done","type":"frame"}]}
+    """.utf8))
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    let stage = PrototypeStageView()
+    var shown: [String] = []
+    stage.moved = { shown.append($0) }
+    stage.show(document, request: PrototypeRequest(start: "home", token: 1))
+    window.contentView = stage
+    defer { window.contentView = nil }
+    func run() -> CAAnimation? { stage.shown.layer(for: "bar")?.mask?.animation(forKey: LayerAnimationPlayer.key) }
+    // Until it is played it waits at its start, and the animation's end goes nowhere.
+    let waiting = try #require(run())
+    #expect(waiting.beginTime > CACurrentMediaTime() + 1000 && waiting.fillMode == .backwards)
+    func click() throws {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 20, y: 80), modifierFlags: [], timestamp: 0,
+                                                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            if type == .leftMouseDown { stage.mouseDown(with: event) } else { stage.mouseUp(with: event) }
+        }
+    }
+    try click()
+    let first = try #require(run()).beginTime
+    #expect(first <= CACurrentMediaTime())
+    // Clicking again plays it from its start.
+    try click()
+    #expect(try #require(run()).beginTime > first)
+    for _ in 0..<200 where shown.last != "done" { try await Task.sleep(for: .milliseconds(20)) }
+    #expect(shown.last == "done")
+}
+
 /// Timers and clock hands in the prototype window (#272).
 
 @Test @MainActor func handsTurnPauseResetAndEndWithTheirTimer() throws {
@@ -128,7 +165,7 @@ import Testing
 
 @Test @MainActor func clickingRunsAndHoldsATimerAndItsHand() async throws {
     let document = try DesignDocument.decode(Data("""
-    {"format":"fudehand.design","version":17,"nodes":[{"id":"home","type":"frame","width":100,"height":100,"children":[
+    {"format":"fudehand.design","version":19,"nodes":[{"id":"home","type":"frame","width":100,"height":100,"children":[
       {"id":"t","type":"text","x":60,"y":0,"text":{"content":"own","timer":{"direction":"up","format":"mm:ss.SS","start":"interaction"}}},
       {"id":"hand","type":"rectangle","x":60,"y":60,"width":10,"height":10,"timerRotation":{"timer":"t"}},
       {"id":"start","type":"rectangle","width":50,"height":50,"interaction":{"action":"start-timer","targets":["t"]}},
@@ -162,7 +199,7 @@ import Testing
 
 @Test @MainActor func aTimerThatEndedBeforeAClickShowsItsEnd() throws {
     let document = try DesignDocument.decode(Data("""
-    {"format":"fudehand.design","version":17,"nodes":[{"id":"home","type":"frame","width":100,"height":100,"children":[
+    {"format":"fudehand.design","version":19,"nodes":[{"id":"home","type":"frame","width":100,"height":100,"children":[
       {"id":"t","type":"text","text":{"content":"own","timer":{"direction":"down","from":0.05}}}]}]}
     """.utf8))
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .borderless, backing: .buffered, defer: false)

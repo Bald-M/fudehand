@@ -1,6 +1,6 @@
 # Layer Animations Are Playback-Only Fields Played by Core Animation
 
-2026-11-19 (#151). Prototype frames can now move on their own: a layer can have an entrance or loop animation, and a text layer a text sequence that looks like a countdown. Both play only in the prototype window and the properties panel's preview.
+2026-11-19 (#151). A further type, Progress, is in [ADR 0021](0021-progress-animation-is-a-mask.md). Prototype frames can now move on their own: a layer can have an entrance or loop animation, and a text layer a text sequence that looks like a countdown. Both play only in the prototype window and the properties panel's preview.
 
 ## Decisions
 
@@ -21,6 +21,6 @@
 
 ## Consequences
 
-- Animations start when a frame appears, or by an interaction since [ADR 0018](0018-interaction-triggers.md); timers came with [ADR 0020](0020-prototype-timers.md); scroll-triggered animation and Smart Animate remain out of scope.
+- Animations start when a frame appears, or by an interaction since [ADR 0018](0018-interaction-triggers.md); timers came with [ADR 0022](0022-prototype-timers.md); scroll-triggered animation and Smart Animate remain out of scope.
 - Opening an overlay (#150) starts its frame's animations the same way (ADR 0018).
 - Animations are set up when their frame appears: an animation edited during playback, or one that depends on a layer's opacity or size (fades, Pulse, Shimmer), plays as edited the next time the frame appears; a layer that changes type gets a new Core Animation layer and stops animating until then.

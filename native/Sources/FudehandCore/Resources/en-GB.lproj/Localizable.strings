@@ -485,13 +485,16 @@
 "Preview" = "Preview";
 "Remove Animation" = "Remove Animation";
 "Add Animation" = "Add Animation";
-"Plays when the layer appears during playback, or when an interaction plays it: an entrance, or a loop such as a spinner." = "Plays when the layer appears during playback, or when an interaction plays it: an entrance, or a loop such as a spinner.";
+"Plays when the layer appears during playback, or when an interaction plays it: an entrance, a loop such as a spinner, or a progress bar." = "Plays when the layer appears during playback, or when an interaction plays it: an entrance, a loop such as a spinner, or a progress bar.";
 "Fade In" = "Fade In";
 "Slide In" = "Slide In";
 "Scale In" = "Scale In";
 "Spin" = "Spin";
 "Pulse" = "Pulse";
 "Shimmer" = "Shimmer";
+"Progress" = "Progress";
+"Start|progress" = "Start";
+"End|progress" = "End";
 "Replay" = "Replay";
 "Animation preview" = "Animation preview";
 "Insert Icon" = "Insert Icon";
@@ -826,3 +829,19 @@
 "Zero or One|cardinality" = "Zero or One";
 "One or Many|cardinality" = "One or Many";
 "Zero or Many|cardinality" = "Zero or Many";
+
+"Image Sequence" = "Image Sequence";
+"Add Images…" = "Add Images…";
+"Remove Image Sequence" = "Remove Image Sequence";
+"Remove image %d" = "Remove image %d";
+"Image %d" = "Image %d";
+"Duration of image %d (ms)" = "Duration of image %d (ms)";
+"ms|milliseconds" = "ms";
+"During playback, shows several images in turn, from image files or an animated GIF." = "During playback, shows several images in turn, from image files or an animated GIF.";
+"An image sequence holds up to %d images, %d MB, and %d megapixels in total." = "An image sequence holds up to %d images, %d MB, and %d megapixels in total.";
+"Move|animation" = "Move";
+"Left|move" = "Left";
+"Right|move" = "Right";
+"Up|move" = "Up";
+"Down|move" = "Down";
+"Back and forth" = "Back and forth";

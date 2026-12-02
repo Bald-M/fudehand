@@ -243,9 +243,9 @@ public struct PrototypePlayer: Equatable {
     public private(set) var runs: [String: AnimationRun] = [:]
     /// The timers of the frames on show, by layer id, hidden or not.
     public private(set) var timers: [String: TimerRun] = [:]
-    /// When each frame on show has appeared (its transition over), which starts its text sequences.
+    /// When each frame on show has appeared (its transition over), which starts its text and image sequences.
     private var frameStarts: [String: Double] = [:]
-    /// When a toggle last showed each layer; its text sequences start then.
+    /// When a toggle last showed each layer; its text and image sequences start then.
     private var shownAt: [String: Double] = [:]
     private var pending: [Pending] = []
     private var queue: [Queued] = []
@@ -504,6 +504,16 @@ public struct PrototypePlayer: Equatable {
         let visible = timers.isEmpty ? [:] : visibleTimers(in: document)
         let changes = timers.compactMap { visible[$0.key] == nil ? nil : $0.value.nextChange(after: now) }
         return (pending.map(\.due) + sequences + changes).min()
+    }
+
+    /// The image sequences of the layers on show, by layer id.
+    public func imageRuns(in document: DesignDocument) -> [String: ImageSequence.Run] {
+        var result: [String: ImageSequence.Run] = [:]
+        for item in placed(in: document, includingClosing: true) where ImageSequence.containsSequences(item.frame) {
+            guard let start = frameStarts[item.frame.id] else { continue }
+            result.merge(ImageSequence.runs(in: toggled(item.frame), start: start, shown: shownAt)) { $1 }
+        }
+        return result
     }
 
     private mutating func enqueue(_ interaction: DesignInteraction, of layer: String, frame: String, in document: DesignDocument) {

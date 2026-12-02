@@ -11,7 +11,7 @@
 - **Timers exist whether or not their layer is visible**, like delays: a button can show a countdown and start it in either order. Only starting by appearing needs a visible layer.
 - **Hands are Core Animation rotations** (`transform.rotation.z`, as Spin) made from the timer's state, replaced only when it changes, so nothing runs per frame. Only the text needs the main thread: once a second, or 60 times a second with hundredths.
 - **`timerRotation` is held out of line with the component fields**, so layers without one do not grow.
-- **The project file format moves to version 17.** Older files open unchanged; older builds refuse version 17 with their "newer version" message.
+- **The project file format moves to version 19.** Older files open unchanged; older builds refuse version 19 with their "newer version" message.
 
 ## Rejected Alternatives
 

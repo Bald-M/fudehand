@@ -104,17 +104,20 @@ _Avoid_: variant (a main component in a component set, above)
 **Transition (转场 / 轉場)**: How the prototype window moves from one frame to the next: None, Dissolve (淡入淡出), Push Left/Right/Up/Down (向左/右/上/下推入), or Bottom Sheet (底部弹出 / 底部彈出), with a duration and an easing. Back plays it in reverse.
 _Avoid_: animation (reserved for a layer's own animation)
 
-**Animation (动画 / 動畫)**: A layer's motion during prototype playback, started when the layer appears (with its frame or overlay, or shown by a toggle) or only by an interaction: an *Entrance* (入场 / 進場) — Fade In (淡入), Slide In (滑入), Scale In (缩放进入 / 縮放進入) — or a *Loop* (循环 / 循環) — Spin (旋转 / 旋轉), Pulse (脉冲 / 脈衝), Shimmer (流光 / 流光). Appearance only: it never changes the design document, and the canvas and snapshots show the layer still.
+**Animation (动画 / 動畫)**: A layer's motion during prototype playback, started when the layer appears (with its frame or overlay, or shown by a toggle) or only by an interaction: an *Entrance* (入场 / 進場) — Fade In (淡入), Slide In (滑入), Scale In (缩放进入 / 縮放進入) — or a *Loop* (循环 / 循環) — Spin (旋转 / 旋轉), Pulse (脉冲 / 脈衝), Shimmer (流光 / 流光), Move (移动 / 移動) — or Progress (进度 / 進度), which grows the layer from one edge between two ratios and stays at the last. Appearance only: it never changes the design document, and the canvas and snapshots show the layer still.
 _Avoid_: effect, motion, transition (the move between frames)
 
 **Text sequence (文字序列 / 文字序列)**: A text layer's list of texts shown one after another at a fixed interval during playback, looping or stopping on the last one — the look of a countdown. It triggers nothing; the layer's own text is what editing shows.
 _Avoid_: timer, countdown (it does not count real time; a *Timer* does)
 
-**Timer (计时器 / 計時器)**: The time a text layer shows during playback instead of its own text, counting up (正计时 / 正計時) or down (倒计时 / 倒計時) from a start value by the time really elapsed. It starts with its layer or by an interaction, and can be paused, resumed, and reset; a countdown stops at 0 and can trigger an interaction. A layer has a timer or a text sequence, never both ([ADR 0020](docs/adr/0020-prototype-timers.md)).
+**Timer (计时器 / 計時器)**: The time a text layer shows during playback instead of its own text, counting up (正计时 / 正計時) or down (倒计时 / 倒計時) from a start value by the time really elapsed. It starts with its layer or by an interaction, and can be paused, resumed, and reset; a countdown stops at 0 and can trigger an interaction. A layer has a timer or a text sequence, never both ([ADR 0022](docs/adr/0022-prototype-timers.md)).
 _Avoid_: clock, stopwatch (what a design makes with one)
 
 **Timer rotation (随计时器旋转 / 隨計時器旋轉)**: A layer turning about its center with the time a timer shows during playback, like a clock hand (the code calls such a layer a *hand*), with its own seconds per turn.
 _Avoid_: rotation alone (a shape layer's fixed rotation), Spin (an animation with its own clock)
+
+**Image sequence (图片序列 / 圖片序列)**: An image layer's ordered list of images, each with its own duration, shown one after another during playback, looping or stopping on the last one — frame-by-frame animation, from image files or an animated GIF. The first image is what editing and snapshots show.
+_Avoid_: frames (a frame is a layer), GIF (one source of it), video
 
 **Prototype window (原型窗口 / 原型視窗)**: The separate window opened by *Play Prototype (播放原型)* that plays the prototype at the frames' actual size; clicks there trigger interactions instead of selecting layers.
 _Avoid_: preview mode, present mode

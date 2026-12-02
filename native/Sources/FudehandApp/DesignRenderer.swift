@@ -423,6 +423,27 @@ final class ImageLayer: CALayer {
         contents = image
         raster = pixels
     }
+
+    /// What each item of `sequence` draws: a bitmap as it is, an SVG rasterized for the layer's size now. The rasters of a long
+    /// sequence are kept small enough that all of them together stay within `maximumPixels`.
+    @MainActor func images(of sequence: ImageSequence, maximumPixels: Int = ImageSequence.maximumPixels) -> [CGImage] {
+        let budget = Double(maximumPixels / sequence.items.count)
+        return sequence.items.map { item in
+            if let bitmap = DesignRenderer.cgImage(item.data) { return bitmap }
+            let key = SVGCache.Key(item.data)
+            guard let svg = SVGCache.image(key) else { return Self.blank }
+            let cover = max(bounds.width / svg.size.width, bounds.height / svg.size.height) * contentsScale
+            let limit = min(DesignRenderer.maximumRasterSide / max(svg.size.width, svg.size.height),
+                            (budget / (svg.size.width * svg.size.height)).squareRoot())
+            let factor = min(cover, limit)
+            let pixels = CGSize(width: max(1, (svg.size.width * factor).rounded(.up)), height: max(1, (svg.size.height * factor).rounded(.up)))
+            return SVGCache.raster(key, svg, pixels: pixels) ?? Self.blank
+        }
+    }
+
+    /// Stands in for an item that cannot be drawn.
+    private static let blank = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
 }
 
 /// Parsed SVG images and their rasters by data, shared by every image layer that shows the same data: a document that places
