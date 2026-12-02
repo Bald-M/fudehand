@@ -41,6 +41,10 @@ private func document() -> DesignDocument {
         store.selectField("t", "f1")
         store.setSelection([])
         #expect(store.selectedField == nil)
+        store.setSelection(["t"])
+        store.selectField("t", "f1")
+        store.canvasSelect([])
+        #expect(store.selectedField == nil)
     }
 
     @Test func resizeKeepsRowsEven() {
@@ -115,5 +119,15 @@ private func document() -> DesignDocument {
         #expect(color(2, 32) == [255, 255, 255])
         #expect(color(2, 60) == [0, 0, 255])
         #expect(color(2, 108) == [255, 255, 255])
+    }
+
+    @Test func redrawsAtTheNewScaleAfterZooming() throws {
+        let renderer = DesignRenderer()
+        renderer.contentsScale = 1
+        renderer.sync(document().nodes)
+        let layer = try #require(renderer.layer(for: "t"))
+        layer.displayIfNeeded()
+        renderer.contentsScale = 4
+        #expect(layer.needsDisplay() && layer.contentsScale == 4)
     }
 }

@@ -49,7 +49,7 @@ const NODE_GUIDE = [
   'text {content, fontSize, fontWeight integer 100–900, fontFamily (a family from design_list_fonts; any other falls back to the system font), color, align left/center/right, lineHeight multiplier, autoResize none/height/width-and-height} (required for text), ',
   'image {path to a PNG, JPEG, or SVG file (~ expands to the home directory) or data (base64 of one), fit fill/fit/stretch} (required for image; an SVG stays vector and is drawn sharp at any zoom), ',
   'icon {name "<library>/<name>" as returned by design_search_icons, color (default #000000)} (required for icon; a single-color vector icon drawn to fit width and height, default 24×24; an unknown name is an error that lists similar names). Use real icons rather than shapes or words standing in for them. ',
-  'table {fields [{id (generated if omitted), key none/pk/fk (default none), name (required), type (default empty)}] (at most 200 rows), rowHeight pt 12–200 (default 28), collapsed (default false; true shows only the title bar), showKeys and showTypes (default true; the key and data type columns), color (text, default #000000), headerFill and stripeFill (title bar and every second row; omit for none)} (required for entity-table: a database entity whose title is the layer name; dividers follow the layer\'s stroke; its height is always rowHeight × (shown rows + 1), and setting height changes rowHeight). To add, delete, or edit field rows, send the whole table.fields array to design_update_node, keeping the id of every row that stays. Presets in the app: Entity (showKeys and showTypes false), Entity with Keys (showTypes false), Entity with Types (showKeys false), Entity with Keys and Types. ',
+  'table {fields [{id (generated if omitted), key none/pk/fk (default none), name (required), type (default empty)}] (at most 200 rows), rowHeight pt 12–200 (default 28), collapsed (default false; true shows only the title bar), showKeys and showTypes (default true; the key and data type columns), color (text, default #000000), headerFill and stripeFill (title bar and every second row; omit for none)} (required for entity-table: a database entity whose title is the layer name; dividers follow the layer\'s stroke; its height is always rowHeight × (shown rows + 1), and setting height without rowHeight sets rowHeight; a height no row height of 12–200 gives is an error). To add, delete, or edit field rows, send the whole table.fields array to design_update_node, keeping the id of every row that stays. Presets in the app: Entity (showKeys and showTypes false), Entity with Keys (showTypes false), Entity with Types (showKeys false), Entity with Keys and Types. ',
   'layout {direction vertical/horizontal, spacing, padding {top,right,bottom,left}, align start/center/end/space-between, crossAlign start/center/end/stretch} (auto layout for a frame), ',
   'interaction (prototype click interaction, any layer; transition is {type none/dissolve/push-left/push-right/push-up/push-down/sheet, duration seconds 0–10 (default 0.3), easing linear/ease-in/ease-out/ease-in-out (default ease-out)}): ',
   '{action: "navigate", destination: <top-level frame id>, transition}; {action: "back"}, which returns to the previous frame playing its transition in reverse (or closes the topmost overlay when one is open); ',
@@ -202,7 +202,7 @@ export const tools = [
       limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Maximum number of names, default 50' },
     }, ['query']),
   controlTool('design_find_nodes', 'find_nodes',
-    'Find layers whose text content or name contains the query, ignoring case and accents, as Edit › Find (⌘F) does. ' +
+    'Find layers whose text content (of a text layer, or the field names and types of an entity table) or name contains the query, ignoring case and accents, as Edit › Find (⌘F) does. ' +
     'Hidden and locked layers are included; each layer is listed once, in layer-tree order. ' +
     'Returns total and matches [{id, name, type, field (text when the text content matched, otherwise name), excerpt (the matched text around the hit)}]. ' +
     'To step to a match as the find bar does, select it with design_select and show it with canvas_focus_node.',
@@ -211,10 +211,10 @@ export const tools = [
       limit: { type: 'integer', minimum: 1, maximum: 500, description: 'Maximum number of matches returned, default 50; total still counts all' },
     }, ['query']),
   controlTool('design_list_colors', 'list_colors',
-    'Read the selection colors: every color used by the fills, strokes, text colors, and icon colors of the given layers and all their child layers, merged by hex value, most used first. Returns ids and colors [{color, count}].',
+    'Read the selection colors: every color used by the fills, strokes, text colors, icon colors, and entity table colors of the given layers and all their child layers, merged by hex value, most used first. Returns ids and colors [{color, count}].',
     { ids: { ...ids.ids, description: 'Layer ids; when omitted, the current selection' } }, []),
   controlTool('design_replace_color', 'replace_color',
-    'Replace a selection color: every fill, stroke, text color, and icon color of the given layers and their child layers that uses from becomes to, as a single undo step. Fails, changing nothing, when no layer there uses from. Returns replaced (how many properties changed) and the new selection colors.',
+    'Replace a selection color: every fill, stroke, text color, icon color, and entity table color of the given layers and their child layers that uses from becomes to, as a single undo step. Fails, changing nothing, when no layer there uses from. Returns replaced (how many properties changed) and the new selection colors.',
     {
       from: { type: 'string', description: 'The color to replace, #RRGGBB or #RRGGBBAA (as returned by design_list_colors)' },
       to: { type: 'string', description: 'The new color, #RRGGBB or #RRGGBBAA' },

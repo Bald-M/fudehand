@@ -55,30 +55,27 @@ final class EntityTableEditor: NSObject, NSTextFieldDelegate {
 
     private func move(to next: EntityTable.Cell?) {
         commit()
-        guard let next, !finished else { return finish() }
+        guard let next, !finished else { return end() }
         cell = next
         load()
         field.currentEditor()?.selectAll(nil)
         if case .field(let id, _) = next { canvas?.host?.canvasSelectField(table, id) } else { canvas?.host?.canvasSelectField(table, nil) }
     }
 
-    /// Removes the field and gives the keyboard back to the canvas.
-    func end() {
+    /// Removes the field; the keyboard goes back to the canvas when the field had it, unless it is already on its way elsewhere.
+    func end(leaving: Bool = false) {
         guard !finished else { return }
         finished = true
-        let hadFocus = field.currentEditor() != nil
+        let hadFocus = !leaving && field.currentEditor() != nil
         field.removeFromSuperview()
         canvas?.cellEditorEnded()
         if hadFocus { canvas?.window?.makeFirstResponder(canvas) }
     }
 
-    func finish() { commitOnEnd = false; end() }
-    private var commitOnEnd = true
-
     func controlTextDidEndEditing(_ notification: Notification) {
-        guard !finished, commitOnEnd else { return }
+        guard !finished else { return }
         commit()
-        end()
+        end(leaving: true)
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -90,7 +87,7 @@ final class EntityTableEditor: NSObject, NSTextFieldDelegate {
         case #selector(NSResponder.insertTab(_:)): move(to: next())
         case #selector(NSResponder.insertBacktab(_:)): move(to: next(backward: true))
         case #selector(NSResponder.insertNewline(_:)): move(to: next(down: true))
-        case #selector(NSResponder.cancelOperation(_:)): finish()
+        case #selector(NSResponder.cancelOperation(_:)): end()
         default: return false
         }
         return true

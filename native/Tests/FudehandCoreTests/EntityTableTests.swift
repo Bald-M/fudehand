@@ -161,5 +161,21 @@ private func sample(_ preset: EntityPreset = .columns) -> DesignNode {
     var node = sample()
     node.table?.stripeFill = try DesignColor(hex: "#EEEEEE")
     let html = try DesignHTML.export(node, iconArtwork: { _ in nil }).html
-    #expect(html.contains(#"<div class="title">User</div>"#) && html.contains(">varchar(255)</div>") && html.contains("#EEEEEE"))
+    #expect(html.contains("<div>User</div>") && html.contains(">varchar(255)</div>") && html.contains("#EEEEEE"))
+    #expect(!html.contains("border-right"))
+    node.stroke = DesignStroke(color: .black, width: 1)
+    node.sizing.vertical = .fill
+    var frame = DesignNode(id: "f", type: .frame, width: 500, height: 400)
+    frame.layout = AutoLayout(direction: .vertical)
+    frame.children = [node]
+    let nested = try DesignHTML.export(frame, iconArtwork: { _ in nil }).html
+    #expect(nested.contains("border-right") && nested.contains("height: 112px") && !nested.contains("flex: 1 1 0"))
+}
+
+@Test func entityTableHeightSetsRowHeight() throws {
+    let fields = [["name": "a"], ["name": "b"], ["name": "c"]]
+    #expect(try tableNode(["height": 200], table: ["fields": fields]).table?.rowHeight == 50)
+    #expect(try tableNode(["height": 200], table: ["fields": fields, "rowHeight": 30]).table?.rowHeight == 30)
+    #expect(failure { _ = try tableNode(["height": 5000], table: ["fields": fields]) }
+            == "Layer t: height must be from 48 to 800 for this table (row height 12–200)")
 }

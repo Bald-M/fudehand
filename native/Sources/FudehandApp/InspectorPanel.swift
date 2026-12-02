@@ -295,7 +295,7 @@ private struct NodeInspector: View {
                             accessory: sizing ? AnyView(SizingChip(label: L("Height"), mode: node.sizing.vertical) { mode in update("Change Sizing") { $0.sizing.vertical = mode } }) : nil) { v in
                     update("Change Size") { $0.setHeight(v); $0.sizing.vertical = .fixed; if $0.text != nil { $0.text?.autoResize = .none } }
                 }
-                overrideReset(["width", "height", "sizing", "sizing.horizontal", "sizing.vertical"])
+                overrideReset(["width", "height", "sizing", "sizing.horizontal", "sizing.vertical", "table.rowHeight"])
             }
         }
         if node.type == .frame {

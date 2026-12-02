@@ -191,6 +191,7 @@ public enum DesignJSON {
         if type == .entityTable {
             guard let table = try reader.child("table") else { throw reader.fail("entity-table layer is missing table") }
             node.table = try entityTable(table)
+            if table.value("rowHeight") == nil, reader.value("height") != nil { try setTableHeight(&node) }
         }
         if let layout = try reader.child("layout") {
             try layout.checkKeys(["direction", "spacing", "padding", "align", "crossAlign"])
@@ -279,6 +280,16 @@ public enum DesignJSON {
             node.children = try list.map(node(from:))
         }
         return node
+    }
+
+    /// Gives an entity table the height it was asked for, through its row height; refused when no allowed row height gives it.
+    private static func setTableHeight(_ node: inout DesignNode) throws {
+        guard let table = node.table else { return }
+        let rows = Double(table.visibleFields.count + 1), range = EntityTable.rowHeights
+        guard (range.lowerBound * rows...range.upperBound * rows).contains(node.height) else {
+            throw DesignError("Layer \(node.id): height must be from \(Int(range.lowerBound * rows)) to \(Int(range.upperBound * rows)) for this table (row height 12–200)")
+        }
+        node.setHeight(node.height)
     }
 
     static let actions = ["navigate", "back", "open-overlay", "close-overlay", "toggle-visibility"]
@@ -658,7 +669,7 @@ public enum DesignJSON {
         var next = try self.node(from: object)
         // An entity table's height follows its row height, so a height on its own sets the row height.
         if let height = changes["height"], !(height is NSNull), (changes["table"] as? [String: Any])?["rowHeight"] == nil {
-            next.setHeight(next.height)
+            try setTableHeight(&next)
         }
         next.children = node.children
         node = next

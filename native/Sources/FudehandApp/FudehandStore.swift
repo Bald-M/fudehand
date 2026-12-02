@@ -234,7 +234,7 @@ final class FudehandStore: ObservableObject {
     func setSelection(_ ids: Set<String>) {
         guard ids != selection else { return }
         layerSelection.ids = ids
-        if let field = selectedField, ids != [field.table] { selectedField = nil }
+        dropSelectedField()
         canvas?.setSelection(ids)
     }
 
@@ -340,6 +340,11 @@ final class FudehandStore: ObservableObject {
         guard next?.table != selectedField?.table || next?.field != selectedField?.field else { return }
         selectedField = next
         canvas?.refreshOverlay()
+    }
+
+    /// A chosen field row stays chosen only while its table is the one selected layer.
+    private func dropSelectedField() {
+        if let field = selectedField, selection != [field.table] { selectField(field.table, nil) }
     }
 
     /// Inserts an empty field row, as one undo step, and chooses it.
@@ -851,7 +856,11 @@ final class PrototypeShown: ObservableObject {
 // MARK: Canvas
 
 extension FudehandStore: CanvasHost {
-    func canvasSelect(_ ids: Set<String>) { if layerSelection.ids != ids { layerSelection.ids = ids } }
+    func canvasSelect(_ ids: Set<String>) {
+        guard layerSelection.ids != ids else { return }
+        layerSelection.ids = ids
+        dropSelectedField()
+    }
 
     func canvasHover(_ id: String?) { if hover.id != id { hover.id = id } }
 
