@@ -253,6 +253,7 @@ private let redSVG = Data(##"<svg xmlns="http://www.w3.org/2000/svg" width="48" 
     let still = try DesignRenderer.snapshotPNG(frame, scale: 1)
     frame.animation = LayerAnimation(type: .fadeIn)
     frame.children[0].animation = LayerAnimation(type: .spin)
+    frame.children[1].animation = LayerAnimation(type: .progress)
     frame.children[0].text?.sequence = TextSequence(items: ["3", "2", "1"])
     // Snapshots never play: the same pixels as without animation, with the text's own content.
     #expect(try DesignRenderer.snapshotPNG(frame, scale: 1) == still)
@@ -287,4 +288,84 @@ private let redSVG = Data(##"<svg xmlns="http://www.w3.org/2000/svg" width="48" 
     #expect(renderer.layer(for: "gc") == nil && renderer.layerCount == 6)
     #expect(renderer.layer(for: "f")?.sublayers?.count == 2 && renderer.layer(for: "t") != nil)
     #expect(renderer.layer(for: "g")?.sublayers?.count == 1)
+}
+
+/// A progress grows a mask from its edge, waits at its starting ratio, and stays at its ending ratio; its layer, fill, corners,
+/// and children are untouched, and stopping leaves the layer as designed.
+@Test @MainActor func progressMasksTheLayerAndStaysWhereItEnds() throws {
+    let renderer = DesignRenderer()
+    var bar = DesignNode(id: "bar", type: .frame, x: 30, y: 50, width: 200, height: 40)
+    bar.cornerRadius = 10
+    bar.children = [DesignNode(id: "child", type: .rectangle, x: 150, y: 0, width: 40, height: 40)]
+    var progress = LayerAnimation(type: .progress)
+    progress.from = .right
+    progress.startRatio = 0.5
+    progress.endRatio = 0.75
+    progress.delay = 2
+    bar.animation = progress
+    bar.effects = [DesignEffect(type: .backgroundBlur), DesignEffect(type: .dropShadow)]
+    renderer.sync([bar])
+    let layer = try #require(renderer.layer(for: "bar"))
+    let frame = layer.frame
+    let player = LayerAnimationPlayer(renderer: renderer)
+    player.start(bar)
+
+    let mask = try #require(layer.mask)
+    #expect(mask.frame == CGRect(x: 50, y: 0, width: 150, height: 40) && mask.cornerRadius == 10)
+    let group = try #require(mask.animation(forKey: LayerAnimationPlayer.key) as? CAAnimationGroup)
+    #expect(group.fillMode == .backwards && group.beginTime > CACurrentMediaTime() + 1)
+    let parts = try #require(group.animations as? [CAKeyframeAnimation])
+    #expect(parts.map(\.keyPath) == ["bounds", "position", "cornerRadius"])
+    #expect((parts[0].values as? [NSValue])?.map(\.rectValue) == [CGRect(x: 100, y: 0, width: 100, height: 40), CGRect(x: 50, y: 0, width: 150, height: 40)])
+    #expect((parts[1].values as? [NSValue])?.map(\.pointValue) == [CGPoint(x: 150, y: 20), CGPoint(x: 125, y: 20)])
+    #expect(layer.frame == frame && renderer.contentLayer(for: "bar")?.cornerRadius == 10)
+
+    // The background blur grows with the layer and stays.
+    let backdrop = try #require(renderer.backdrops(for: "bar").first)
+    let blur = try #require(backdrop.animation(forKey: LayerAnimationPlayer.key) as? CAAnimationGroup)
+    #expect(blur.fillMode == .both && !blur.isRemovedOnCompletion)
+    #expect(((blur.animations?[1] as? CAKeyframeAnimation)?.values as? [NSValue])?.map(\.pointValue) == [CGPoint(x: 50, y: 0), CGPoint(x: 25, y: 0)])
+    // Added to where the blur is, so it follows a layer that scrolls.
+    #expect((blur.animations?[1] as? CAPropertyAnimation)?.isAdditive == true)
+
+    player.stop()
+    #expect(layer.mask == nil && backdrop.animation(forKey: LayerAnimationPlayer.key) == nil)
+
+    // A full layer ends as designed, its shadow included.
+    bar.animation = LayerAnimation(type: .progress)
+    player.start(bar)
+    #expect(layer.mask?.frame.contains(CGRect(x: -100, y: -100, width: 400, height: 240)) == true)
+}
+
+/// A progress keeps its ratio, without starting over, when its layer's size changes during playback, and its mask goes with it
+/// when an effect moves the layer into another Core Animation layer.
+@Test @MainActor func progressFollowsItsLayerDuringPlayback() throws {
+    let renderer = DesignRenderer()
+    var bar = DesignNode(id: "bar", type: .rectangle, x: 0, y: 0, width: 200, height: 40)
+    var progress = LayerAnimation(type: .progress)
+    progress.endRatio = 0.5
+    bar.animation = progress
+    renderer.sync([bar])
+    let player = LayerAnimationPlayer(renderer: renderer)
+    let runs = ["bar": AnimationRun(animation: progress, start: CACurrentMediaTime(), frame: "f")]
+    player.sync(runs)
+    let content = try #require(renderer.layer(for: "bar"))
+    let mask = try #require(content.mask)
+    let begin = mask.animation(forKey: LayerAnimationPlayer.key)?.beginTime
+    player.sync(runs)
+    #expect(content.mask === mask)
+
+    bar.width = 300
+    renderer.sync([bar])
+    player.sync(runs)
+    #expect(content.mask?.frame == CGRect(x: 0, y: 0, width: 150, height: 40))
+    #expect(begin != nil && content.mask?.animation(forKey: LayerAnimationPlayer.key)?.beginTime == begin)
+
+    bar.effects = [DesignEffect(type: .dropShadow)]
+    renderer.sync([bar])
+    player.sync(runs)
+    let wrapper = try #require(renderer.layer(for: "bar"))
+    #expect(wrapper !== content && content.mask == nil && wrapper.mask != nil)
+    player.stop()
+    #expect(wrapper.mask == nil)
 }

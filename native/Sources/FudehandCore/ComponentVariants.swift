@@ -215,6 +215,7 @@ public enum ComponentVariants {
         let sameType = old.type == new.type
         let kept = old.overrides.filter { path in
             guard ComponentProperty.named(path)?.exists(on: new) ?? false else { return false }
+            if path == "animation", let animation = old.animation, !animation.type.supports(new.type) { return false }
             return sameType || typeIndependent.contains(String(path.prefix { $0 != "." }))
         }
         // Sorted, a whole object ("text") is copied before its fields ("text.content").

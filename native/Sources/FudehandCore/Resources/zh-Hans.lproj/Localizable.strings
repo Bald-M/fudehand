@@ -465,13 +465,16 @@
 "Preview" = "预览";
 "Remove Animation" = "移除动画";
 "Add Animation" = "添加动画";
-"Plays when the layer appears during playback, or when an interaction plays it: an entrance, or a loop such as a spinner." = "播放时在图层出现后开始，或由交互启动：入场动画，或加载圈这类循环动画。";
+"Plays when the layer appears during playback, or when an interaction plays it: an entrance, a loop such as a spinner, or a progress bar." = "播放时在图层出现后开始，或由交互启动：入场动画、加载圈这类循环动画，或进度条。";
 "Fade In" = "淡入";
 "Slide In" = "滑入";
 "Scale In" = "缩放进入";
 "Spin" = "旋转";
 "Pulse" = "脉冲";
 "Shimmer" = "流光";
+"Progress" = "进度";
+"Start|progress" = "起始";
+"End|progress" = "结束";
 "Replay" = "重新播放";
 "Animation preview" = "动画预览";
 "Insert Icon" = "插入图标";

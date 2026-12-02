@@ -465,13 +465,16 @@
 "Preview" = "Preview";
 "Remove Animation" = "Remove Animation";
 "Add Animation" = "Add Animation";
-"Plays when the layer appears during playback, or when an interaction plays it: an entrance, or a loop such as a spinner." = "Plays when the layer appears during playback, or when an interaction plays it: an entrance, or a loop such as a spinner.";
+"Plays when the layer appears during playback, or when an interaction plays it: an entrance, a loop such as a spinner, or a progress bar." = "Plays when the layer appears during playback, or when an interaction plays it: an entrance, a loop such as a spinner, or a progress bar.";
 "Fade In" = "Fade In";
 "Slide In" = "Slide In";
 "Scale In" = "Scale In";
 "Spin" = "Spin";
 "Pulse" = "Pulse";
 "Shimmer" = "Shimmer";
+"Progress" = "Progress";
+"Start|progress" = "Start";
+"End|progress" = "End";
 "Replay" = "Replay";
 "Animation preview" = "Animation preview";
 "Insert Icon" = "Insert Icon";

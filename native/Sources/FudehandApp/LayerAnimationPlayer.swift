@@ -7,9 +7,9 @@ import FudehandCore
 @MainActor
 final class LayerAnimationPlayer {
     private let renderer: DesignRenderer
-    /// The animations on the renderer's layers, and the layers that also got a shimmer mask.
+    /// The animations on the renderer's layers, and the layers that also got a mask (shimmer, progress).
     private var applied: [String: AnimationRun] = [:]
-    private var masked: [String: CALayer] = [:]
+    private var masked: [String: (layer: CALayer, mask: CALayer, size: CGSize)] = [:]
     /// The image sequences on the renderer's image layers.
     private var sequenced: [String: ImageSequence.Run] = [:]
     /// The media time the subtree appeared at: the clock of its text sequences.
@@ -44,18 +44,28 @@ final class LayerAnimationPlayer {
     }
 
     /// Makes the renderer's layers, already rendered, play `runs`: those that changed start anew, those gone are taken off, and
-    /// those without a start wait in their starting state. `images` are the image sequences its image layers play.
+    /// those without a start wait in their starting state. A progress whose layer has changed size goes on at the new size.
+    /// `images` are the image sequences its image layers play.
     func sync(_ runs: [String: AnimationRun], images: [String: ImageSequence.Run] = [:]) {
-        guard runs != applied || images != sequenced else { return }
+        let stale = masked.filter { id, value in
+            guard let layer = renderer.layer(for: id) else { return false }
+            return layer !== value.layer || applied[id]?.animation.type == .progress && layer.bounds.size != value.size
+        }.keys
+        guard runs != applied || images != sequenced || !stale.isEmpty else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        remove(applied.filter { runs[$0.key] != $0.value }.map(\.key))
+        remove(applied.filter { runs[$0.key] != $0.value || stale.contains($0.key) }.map(\.key))
         for (id, run) in runs where applied[id] == nil {
             guard let layer = renderer.layer(for: id) else { continue }
             let start = run.start.map { $0 + run.animation.delay } ?? CACurrentMediaTime() + Self.waiting
-            if let mask = Self.add(run.animation, to: layer, at: start) { masked[id] = mask }
+            let radius = renderer.contentLayer(for: id)?.cornerRadius ?? 0
+            if let mask = Self.add(run.animation, to: layer, cornerRadius: radius, at: start) {
+                masked[id] = (layer, mask, layer.bounds.size)
+            }
+            if run.animation.type == .progress {
+                for backdrop in renderer.backdrops(for: id) { Self.addProgress(run.animation, toBackdrop: backdrop, cornerRadius: radius, at: start) }
             // A background blur moves and fades with its layer; a shimmer's mask would replace the blur's shape, so it is left out.
-            if run.animation.type != .shimmer {
+            } else if run.animation.type != .shimmer {
                 for backdrop in renderer.backdrops(for: id) { Self.add(run.animation, to: backdrop, at: start) }
             }
             applied[id] = run
@@ -75,7 +85,7 @@ final class LayerAnimationPlayer {
     private func remove(_ ids: [String]) {
         for id in ids {
             for layer in [renderer.layer(for: id)].compactMap({ $0 }) + renderer.backdrops(for: id) { layer.removeAnimation(forKey: Self.key) }
-            if let mask = masked.removeValue(forKey: id), renderer.layer(for: id)?.mask === mask { renderer.layer(for: id)?.mask = nil }
+            if let (layer, mask, _) = masked.removeValue(forKey: id), layer.mask === mask { layer.mask = nil }
             applied[id] = nil
         }
     }
@@ -86,6 +96,9 @@ final class LayerAnimationPlayer {
             sequenced[id] = nil
         }
     }
+
+    /// Makes the animations fit the subtree rendered again.
+    func refresh() { sync(applied, images: sequenced) }
 
     func stop() {
         timer?.invalidate()
@@ -120,9 +133,10 @@ final class LayerAnimationPlayer {
         CAMediaTimingFunction(name: PrototypeStageView.timing(easing))
     }
 
-    /// Adds the Core Animation for `animation` to `layer`, beginning at media time `start`. Returns the mask it put on the layer, if any.
+    /// Adds the Core Animation for `animation` to `layer`, whose content's corners are `cornerRadius`, beginning at media time
+    /// `start`. Returns the mask it put on the layer, if any.
     @discardableResult
-    static func add(_ animation: LayerAnimation, to layer: CALayer, at start: CFTimeInterval) -> CALayer? {
+    static func add(_ animation: LayerAnimation, to layer: CALayer, cornerRadius: CGFloat = 0, at start: CFTimeInterval) -> CALayer? {
         let opacity = layer.opacity
         func basic(_ keyPath: String, from: Any, to: Any? = nil) -> CABasicAnimation {
             let value = CABasicAnimation(keyPath: keyPath)
@@ -140,7 +154,7 @@ final class LayerAnimationPlayer {
         /// Added to where the layer is placed.
         func moving(_ animation: CAPropertyAnimation) -> CAAnimation { animation.isAdditive = true; return animation }
         let parts: [CAAnimation]
-        var mask: CAGradientLayer?
+        var mask: CALayer?
         switch animation.type {
         case .fadeIn:
             parts = [fade]
@@ -187,7 +201,64 @@ final class LayerAnimationPlayer {
             }
             let rest = NSValue(point: .zero), away = NSValue(point: offset)
             parts = [moving(animation.alternate ? keyframes("position", [rest, away, rest]) : basic("position", from: rest, to: away))]
+        case .progress:
+            // A mask with the layer's corners grows from the starting edge, uncovering the layer and its children in place.
+            let shown = CALayer()
+            shown.actions = DesignRenderer.noActions
+            shown.backgroundColor = CGColor(gray: 0, alpha: 1)
+            let frames = animation.progressFrames(of: Size(width: layer.bounds.width, height: layer.bounds.height), cornerRadius: cornerRadius)
+            parts = progressParts(frames)
+            // Where it stays when it has finished. A full layer shows as designed, with what it paints outside its own box
+            // (shadows, overflowing children), so its mask then reaches far around it.
+            let end = frames[frames.count - 1]
+            let full = animation.endRatio == 1
+            shown.frame = full ? layer.bounds.insetBy(dx: -10_000, dy: -10_000) : rect(end.rect)
+            shown.cornerRadius = full ? 0 : end.cornerRadius
+            layer.mask = shown
+            mask = shown
         }
+        // The shimmer and the progress move their mask; the rest move the layer.
+        (mask ?? layer).add(group(animation, parts, at: start), forKey: key)
+        return mask
+    }
+
+    private static func rect(_ rect: Rect) -> CGRect { CGRect(x: rect.x, y: rect.y, width: rect.width, height: rect.height) }
+
+    /// Animations of a centered layer's bounds, position, and corners through `frames`.
+    private static func progressParts(_ frames: [(time: Double, rect: Rect, cornerRadius: Double)]) -> [CAAnimation] {
+        func keyframes(_ keyPath: String, _ values: [Any]) -> CAKeyframeAnimation {
+            let value = CAKeyframeAnimation(keyPath: keyPath)
+            value.values = values
+            value.keyTimes = frames.map { NSNumber(value: $0.time) }
+            return value
+        }
+        return [
+            // The bounds keep the part's own origin, so what they clip stays in place.
+            keyframes("bounds", frames.map { NSValue(rect: rect($0.rect)) }),
+            keyframes("position", frames.map { NSValue(point: CGPoint(x: rect($0.rect).midX, y: rect($0.rect).midY)) }),
+            keyframes("cornerRadius", frames.map(\.cornerRadius)),
+        ]
+    }
+
+    /// Grows a background blur along with its layer. The blur's own bounds change: a mask would replace the blur's shape.
+    static func addProgress(_ animation: LayerAnimation, toBackdrop backdrop: CALayer, cornerRadius: CGFloat, at start: CFTimeInterval) {
+        let size = backdrop.bounds.size
+        let frames = animation.progressFrames(of: Size(width: size.width, height: size.height), cornerRadius: cornerRadius)
+        let parts = progressParts(frames)
+        // Added to where the blur is: a layer that scrolls takes its blur along.
+        if let move = parts[1] as? CAKeyframeAnimation {
+            move.values = frames.map { NSValue(point: CGPoint(x: rect($0.rect).midX - size.width / 2, y: rect($0.rect).midY - size.height / 2)) }
+            move.isAdditive = true
+        }
+        let group = group(animation, parts, at: start)
+        // The blur has no model value for where the progress ends, so the animation stays.
+        group.fillMode = .both
+        group.isRemovedOnCompletion = false
+        backdrop.add(group, forKey: key)
+    }
+
+    /// `parts` played as `animation` says, beginning at media time `start`.
+    private static func group(_ animation: LayerAnimation, _ parts: [CAAnimation], at start: CFTimeInterval) -> CAAnimationGroup {
         let group = CAAnimationGroup()
         group.animations = parts
         // A pulse and a move that comes back ease each half themselves; everything else eases the whole cycle.
@@ -202,9 +273,7 @@ final class LayerAnimationPlayer {
             group.isRemovedOnCompletion = false
         }
         group.repeatCount = animation.repeatCount.map(Float.init) ?? .infinity
-        // The shimmer moves its mask; the rest move the layer.
-        (mask ?? layer).add(group, forKey: key)
-        return mask
+        return group
     }
 
     /// Adds the Core Animation that shows `sequence` in `layer`, beginning at media time `start`; until then the layer shows its
