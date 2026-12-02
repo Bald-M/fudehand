@@ -229,7 +229,7 @@ Read the [contributing guide](CONTRIBUTING.md) before you open a pull request.
 
 ### Releasing
 
-The release steps are in the [contributing guide](CONTRIBUTING.md#releasing). The version number lives in two places, and one command keeps them in step:
+The release steps are in the [contributing guide](CONTRIBUTING.md#releasing): pushing a `vX.Y.Z` tag builds the disk image into a draft GitHub Release. The version number lives in two places, and one command keeps them in step:
 
 ```bash
 pnpm version:set X.Y.Z   # set the version in package.json and Info.plist; bump the build number (CFBundleVersion) by 1
@@ -251,6 +251,6 @@ pnpm version:check       # check that every location agrees; otherwise list the 
 
 ## License
 
-Fudehand is released under the [Apache-2.0 license](LICENSE). The source is hosted on [GitHub](https://github.com/Bald-M/fudehand). The App is built and run only on your own machine; there is no CI, cloud sync, or production deployment.
+Fudehand is released under the [Apache-2.0 license](LICENSE). The source is hosted on [GitHub](https://github.com/Bald-M/fudehand). The App runs only on your own machine; there is no cloud sync or production deployment. GitHub Actions tests each change and builds the disk image of a release.
 
 The Agent's design guidance in `scripts/design-guidance.mjs` is adapted from the `frontend-design` skill in [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/frontend-design), Copyright Anthropic, PBC, licensed under Apache-2.0. Its design principles and self-review checklist are adapted from [Trystan-SA/claude-design-system-prompt](https://github.com/Trystan-SA/claude-design-system-prompt), Copyright (c) 2026 Trystan Sarrade, licensed under MIT; that repository is a community reconstruction of the Claude Design system prompt, not Anthropic's original text. The file keeps the MIT notice and lists what was changed.

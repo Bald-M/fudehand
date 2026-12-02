@@ -213,7 +213,7 @@ Node 测试会启动子进程和本地 socket，需要本机回环网络。禁�
 
 ### 发布
 
-发布步骤写在[贡献指南](CONTRIBUTING.md#releasing)里。版本号存在两处，用一条命令保持一致：
+发布步骤写在[贡献指南](CONTRIBUTING.md#releasing)里：推送 `vX.Y.Z` tag 会构建磁盘映像并放进 GitHub Release 草稿。版本号存在两处，用一条命令保持一致：
 
 ```bash
 pnpm version:set X.Y.Z   # 改写 package.json 与 Info.plist 的版本号，构建号（CFBundleVersion）加 1
@@ -235,6 +235,6 @@ pnpm version:check       # 检查各处版本号一致，不一致时列出差�
 
 ## 许可
 
-Fudehand 以 [Apache-2.0 许可证](LICENSE)发布，源码托管在 [GitHub](https://github.com/Bald-M/fudehand)。App 只在你自己的机器上构建和运行，没有 CI、云同步或生产部署。
+Fudehand 以 [Apache-2.0 许可证](LICENSE)发布，源码托管在 [GitHub](https://github.com/Bald-M/fudehand)。App 只在你自己的机器上运行，没有云同步或生产部署。GitHub Actions 负责测试每次改动，并构建发布用的磁盘映像。
 
 `scripts/design-guidance.mjs` 中的 Agent 设计指引改写自 [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/frontend-design) 的 `frontend-design` skill（版权归 Anthropic, PBC 所有，Apache-2.0 许可）；其中的设计原则和自评清单改写自 [Trystan-SA/claude-design-system-prompt](https://github.com/Trystan-SA/claude-design-system-prompt)（Copyright (c) 2026 Trystan Sarrade，MIT 许可），该仓库是社区还原的 Claude Design 系统提示词，并非 Anthropic 官方原文。该文件内保留了 MIT 许可声明，并注明了改动内容。

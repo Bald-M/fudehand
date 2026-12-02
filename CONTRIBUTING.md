@@ -89,7 +89,9 @@ Keep the PR as a **draft** until verification, evidence, and external dependenci
 
 ## Verification gate
 
-**No CI is configured; local checks are the gate.** Before merging, these must pass locally:
+GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs on every pull request and every push to `main`, on a macOS 15 runner: `pnpm version:check` and `pnpm check`, `pnpm test:native`, and `pnpm build:native` with `pnpm package:native`. All three jobs must pass before merging.
+
+CI cannot check the App on screen, and a local failure is quicker to fix, so before merging these must also pass locally:
 
 - [ ] `pnpm check`
 - [ ] `pnpm test:native`
@@ -123,7 +125,16 @@ A release goes through its own PR, titled `chore(release): 发布 vX.Y.Z` (e.g. 
 3. Update the current version at the top of [README.md](README.md) and [README.zh-CN.md](README.zh-CN.md).
 4. Pass the full verification gate, including `pnpm build:native`, and smoke-test the built App in light and dark appearance.
 
-After the PR is merged, tag the merge commit `vX.Y.Z`, build the disk image from it with `pnpm package:native`, and create a GitHub Release with the same name, using that version's CHANGELOG section as the notes and attaching `dist/Fudehand-X.Y.Z.dmg`. Do not attach a `pnpm build:native` App: it names this checkout in `workspace.json`. See "Releasing" in the [README](README.md) for what each version location controls.
+After the PR is merged and CI has passed on the merge commit, tag that commit and push the tag:
+
+```bash
+git tag vX.Y.Z <merge-commit>
+git push origin vX.Y.Z
+```
+
+The tag starts [release.yml](.github/workflows/release.yml), which stops if the tag, the version, and the CHANGELOG section do not agree, builds the disk image with `pnpm package:native`, and creates a **draft** GitHub Release of the same name, with that version's CHANGELOG section as the notes and `Fudehand-X.Y.Z.dmg` attached. Install the App from that disk image, smoke-test it, then publish the draft. To build a version again, delete its draft and tag first. The disk image is ad-hoc signed, not notarized.
+
+If you have to build the disk image by hand, use `pnpm package:native` on the tagged commit. Do not attach a `pnpm build:native` App: it names this checkout in `workspace.json`. See "Releasing" in the [README](README.md) for what each version location controls.
 
 ## Security
 
