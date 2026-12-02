@@ -6,6 +6,7 @@ struct CanvasToolbar: View {
     @ObservedObject var store: FudehandStore
     @State private var pickingIcon = false
     @State private var pickingComponent = false
+    @State private var pickingEntity = false
 
     /// Tool, name key, shortcut key, symbol.
     static let tools: [(CanvasTool, String, String, String)] = [
@@ -23,6 +24,10 @@ struct CanvasToolbar: View {
             ToolButton(title: L("Insert Image"), symbol: "photo.badge.plus", selected: false) { store.insertImage() }
             ToolButton(title: L("Insert Icon"), symbol: "star.square.on.square", selected: pickingIcon) { pickingIcon = true }
                 .popover(isPresented: $pickingIcon, arrowEdge: .top) { IconPicker(current: nil) { store.insertIcon($0) } }
+            ToolButton(title: L("Insert Entity Table"), symbol: "tablecells", selected: pickingEntity) { pickingEntity = true }
+                .popover(isPresented: $pickingEntity, arrowEdge: .top) {
+                    EntityPresetList { pickingEntity = false; store.insertEntityTable($0) }
+                }
             ToolButton(title: L("Insert Component"), symbol: "plus.diamond", selected: pickingComponent) { pickingComponent = true }
                 .popover(isPresented: $pickingComponent, arrowEdge: .top) {
                     ComponentPicker(components: store.insertableComponents()) { store.insertComponent($0) }

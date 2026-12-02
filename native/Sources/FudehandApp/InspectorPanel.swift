@@ -293,9 +293,9 @@ private struct NodeInspector: View {
                 }
                 NumberField(label: "H", value: node.height, minimum: 0, disabled: node.type == .group,
                             accessory: sizing ? AnyView(SizingChip(label: L("Height"), mode: node.sizing.vertical) { mode in update("Change Sizing") { $0.sizing.vertical = mode } }) : nil) { v in
-                    update("Change Size") { $0.height = v; $0.sizing.vertical = .fixed; if $0.text != nil { $0.text?.autoResize = .none } }
+                    update("Change Size") { $0.setHeight(v); $0.sizing.vertical = .fixed; if $0.text != nil { $0.text?.autoResize = .none } }
                 }
-                overrideReset(["width", "height", "sizing", "sizing.horizontal", "sizing.vertical"])
+                overrideReset(["width", "height", "sizing", "sizing.horizontal", "sizing.vertical", "table.rowHeight"])
             }
         }
         if node.type == .frame {
@@ -375,6 +375,11 @@ private struct NodeInspector: View {
                     .popover(isPresented: $replacingIcon, arrowEdge: .leading) {
                         IconPicker(current: icon.name) { store.replaceIcon(node.id, with: $0) }
                     }
+            }
+        }
+        if let table = node.table {
+            InspectorSection(L("Entity Table"), accessory: { overrideReset(node.overrides.filter { $0 == "table" || $0.hasPrefix("table.") }) }) {
+                EntityTableSection(store: store, node: node, table: table)
             }
         }
         if let snapshot = node.versionSnapshot { versionSnapshotSection(snapshot) }
