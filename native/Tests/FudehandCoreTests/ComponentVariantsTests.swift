@@ -396,8 +396,8 @@ import Testing
         var v1 = variant("v1", ["State": "Default", "Size": "Small"],
                          [layer("v1t", .text, "Label"), layer("v1m", .text, "Mark"), layer("v1i", .rectangle, "Icon"),
                           layer("v1x", .frame, "Box")])
-        v1.children[0].interaction = .toggleVisibility(targets: ["v1m"])
-        v2.children[0].interaction = .toggleVisibility(targets: ["v2m"])
+        v1.children[0].interactions = [DesignInteraction(.toggleVisibility(targets: ["v1m"]))]
+        v2.children[0].interactions = [DesignInteraction(.toggleVisibility(targets: ["v2m"]))]
         let set = componentSet("s", ["State", "Size"], [
             v1,
             v2,
@@ -542,15 +542,29 @@ import Testing
         let children = try #require(document.node("i")).children.map(\.id)
         let (label, mark, icon) = (children[0], children[1], children[2])
         try edit(&document) {
-            try $0.update(label) { $0.interaction = .toggleVisibility(targets: [icon, mark, "v3"]) }
-            try $0.update(mark) { $0.interaction = .toggleVisibility(targets: [icon]) }
+            try $0.update(label) { $0.interactions = [DesignInteraction(.toggleVisibility(targets: [icon, mark, "v3"]))] }
+            try $0.update(mark) { $0.interactions = [DesignInteraction(.toggleVisibility(targets: [icon]))] }
         }
         #expect(document.node(label)?.overrides.contains("interaction") == true)
         try switchVariant(["i"], ["State": "Hover"], in: &document)
         // Targets inside the instance follow the matched layers; the unmatched icon is gone; targets outside stay.
-        #expect(document.node(label)?.interaction == .toggleVisibility(targets: [mark, "v3"]))
-        #expect(document.node(mark)?.interaction == nil)
+        #expect(document.node(label)?.interactions == [DesignInteraction(.toggleVisibility(targets: [mark, "v3"]))])
+        #expect(document.node(mark)?.interactions.isEmpty == true)
         #expect(try DesignDocument.decode(document.encoded()) == document)
+    }
+
+    @Test func switchMapsCarriedPlayTargetsAndAwaitedLayers() throws {
+        var document = switchFixture()
+        instantiate("v1", as: "i", in: &document)
+        let children = try #require(document.node("i")).children.map(\.id)
+        let (label, mark, icon) = (children[0], children[1], children[2])
+        try edit(&document) {
+            try $0.update(label) { $0.interactions = [DesignInteraction(.playAnimation(targets: [icon, mark]), trigger: .animationEnd(layer: mark)),
+                                                     DesignInteraction(.back, trigger: .animationEnd(layer: icon))] }
+        }
+        try switchVariant(["i"], ["State": "Hover"], in: &document)
+        #expect(document.node(label)?.interactions == [DesignInteraction(.playAnimation(targets: [mark]), trigger: .animationEnd(layer: mark))])
+        try document.validateComponents()
     }
 
     @Test func switchKeepsIdsAndAnnotations() throws {
@@ -579,7 +593,7 @@ import Testing
         #expect(badge.name == "Badge" && badge.source == "v2b" && !before.contains(badge.id) && badge.id != "v2b")
         // The label's toggle target is the instance's own mark, which kept its id; that is no override.
         let label = try #require(document.node(ids[0]))
-        #expect(label.interaction == .toggleVisibility(targets: [ids[1]]) && label.overrides.isEmpty)
+        #expect(label.interactions == [DesignInteraction(.toggleVisibility(targets: [ids[1]]))] && label.overrides.isEmpty)
         // Back to the first variant: the badge goes, a new icon comes.
         try switchVariant(["i"], ["State": "Default"], in: &document)
         #expect(document.node(badge.id) == nil)

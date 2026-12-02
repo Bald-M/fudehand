@@ -214,8 +214,16 @@ public enum DesignJSON {
                                      align: try layout.choice("align", default: .start),
                                      crossAlign: try layout.choice("crossAlign", default: .start))
         }
-        if let interaction = try reader.child("interaction") {
-            node.interaction = try self.interaction(interaction)
+        if let value = reader.value("interaction") {
+            if let object = value as? [String: Any] {
+                node.interactions = [try interaction(Reader(object: object, owner: id, path: "interaction"))]
+            } else if let list = value as? [[String: Any]] {
+                node.interactions = try list.enumerated().map { index, object in
+                    try interaction(Reader(object: object, owner: id, path: "interaction[\(index)]"))
+                }
+            } else {
+                throw reader.fail("interaction must be an object or an array of objects")
+            }
         }
         node.scroll = try reader.choice("scroll", default: .none)
         node.fixedOnScroll = try reader.bool("fixedOnScroll", default: false)
@@ -299,10 +307,35 @@ public enum DesignJSON {
         node.setHeight(node.height)
     }
 
-    static let actions = ["navigate", "back", "open-overlay", "close-overlay", "toggle-visibility"]
+    static let actions = ["navigate", "back", "open-overlay", "close-overlay", "toggle-visibility", "play-animation"]
+    static let triggers = ["click", "after-delay", "animation-end"]
 
     static func interaction(_ reader: Reader) throws -> DesignInteraction {
+        let name = try reader.string("trigger", default: "click")
+        let trigger: InteractionTrigger, keys: Set<String>
+        switch name {
+        case "click": (trigger, keys) = (.click, ["trigger"])
+        case "after-delay":
+            (trigger, keys) = (.delay(try reader.number("delay", min: 0, max: InteractionTrigger.maximumDelay)), ["trigger", "delay"])
+        case "animation-end":
+            let layer = try reader.string("layer")
+            guard !layer.isEmpty else { throw reader.fail("\(reader.name("layer")) must be a non-empty layer id") }
+            (trigger, keys) = (.animationEnd(layer: layer), ["trigger", "layer"])
+        default: throw reader.fail("\(reader.name("trigger")) must be one of \(triggers.joined(separator: ", ")); got \(name)")
+        }
+        return DesignInteraction(try action(reader, triggerKeys: keys), trigger: trigger)
+    }
+
+    private static func action(_ reader: Reader, triggerKeys: Set<String>) throws -> InteractionAction {
         let action = try reader.string("action")
+        func checkKeys(_ keys: Set<String>) throws { try reader.checkKeys(keys.union(triggerKeys)) }
+        func targets() throws -> [String] {
+            guard let list = reader.value("targets") else { throw reader.fail("missing \(reader.name("targets"))") }
+            guard let targets = list as? [String], !targets.isEmpty, !targets.contains("") else {
+                throw reader.fail("\(reader.name("targets")) must be a non-empty array of layer ids")
+            }
+            return targets
+        }
         func destination() throws -> String {
             let destination = try reader.string("destination")
             guard !destination.isEmpty else { throw reader.fail("\(reader.name("destination")) must be a non-empty frame id") }
@@ -310,26 +343,25 @@ public enum DesignJSON {
         }
         switch action {
         case "back":
-            try reader.checkKeys(["action"])
+            try checkKeys(["action"])
             return .back
         case "close-overlay":
-            try reader.checkKeys(["action"])
+            try checkKeys(["action"])
             return .closeOverlay
         case "navigate":
-            try reader.checkKeys(["action", "destination", "transition"])
+            try checkKeys(["action", "destination", "transition"])
             return .navigate(destination: try destination(), transition: try transition(reader))
         case "open-overlay":
-            try reader.checkKeys(["action", "destination", "position", "background", "closeOnOutsideClick", "transition"])
+            try checkKeys(["action", "destination", "position", "background", "closeOnOutsideClick", "transition"])
             let overlay = OverlaySettings(position: try reader.choice("position", default: .center), background: try reader.color("background"),
                                           closeOnOutsideClick: try reader.bool("closeOnOutsideClick", default: true))
             return .openOverlay(destination: try destination(), overlay: overlay, transition: try transition(reader))
         case "toggle-visibility":
-            try reader.checkKeys(["action", "targets"])
-            guard let list = reader.value("targets") else { throw reader.fail("missing \(reader.name("targets"))") }
-            guard let targets = list as? [String], !targets.isEmpty, !targets.contains("") else {
-                throw reader.fail("\(reader.name("targets")) must be a non-empty array of layer ids")
-            }
-            return .toggleVisibility(targets: targets)
+            try checkKeys(["action", "targets"])
+            return .toggleVisibility(targets: try targets())
+        case "play-animation":
+            try checkKeys(["action", "targets"])
+            return .playAnimation(targets: try targets())
         default:
             throw reader.fail("\(reader.name("action")) must be one of \(actions.joined(separator: ", ")); got \(action)")
         }
@@ -346,7 +378,7 @@ public enum DesignJSON {
     static func animation(_ reader: Reader) throws -> LayerAnimation {
         let type: AnimationType = try reader.choice("type", default: .fadeIn)
         guard reader.value("type") != nil else { throw reader.fail("missing \(reader.name("type"))") }
-        var keys: Set<String> = ["type", "duration", "delay", "easing", "repeat"]
+        var keys: Set<String> = ["type", "duration", "delay", "easing", "repeat", "start"]
         if type == .slideIn { keys.formUnion(["from", "distance"]) }
         if type == .pulse { keys.insert("property") }
         try reader.checkKeys(keys)
@@ -358,6 +390,7 @@ public enum DesignJSON {
         guard animation.duration > 0 else { throw reader.fail("\(reader.name("duration")) must be greater than 0") }
         animation.delay = try reader.number("delay", default: 0, min: 0, max: LayerAnimation.maximumDelay)
         animation.easing = try reader.choice("easing", default: animation.easing)
+        animation.start = try reader.choice("start", default: .appear)
         if let count = reader.value("repeat") {
             if count as? String == "infinite" {
                 animation.repeatCount = nil
@@ -566,19 +599,29 @@ public enum DesignJSON {
         func transition(_ value: PrototypeTransition) -> [String: Any] {
             ["type": value.type.rawValue, "duration": value.duration, "easing": value.easing.rawValue]
         }
-        switch node.interaction {
-        case .navigate(let destination, let value):
-            object["interaction"] = ["action": "navigate", "destination": destination, "transition": transition(value)]
-        case .back: object["interaction"] = ["action": "back"]
-        case .openOverlay(let destination, let overlay, let value):
-            var interaction: [String: Any] = ["action": "open-overlay", "destination": destination, "position": overlay.position.rawValue,
-                                              "closeOnOutsideClick": overlay.closeOnOutsideClick, "transition": transition(value)]
-            if let background = overlay.background { interaction["background"] = background.hex }
-            object["interaction"] = interaction
-        case .closeOverlay: object["interaction"] = ["action": "close-overlay"]
-        case .toggleVisibility(let targets): object["interaction"] = ["action": "toggle-visibility", "targets": targets]
-        case nil: break
+        let interactions = node.interactions.map { interaction -> [String: Any] in
+            var value: [String: Any]
+            switch interaction.action {
+            case .navigate(let destination, let how):
+                value = ["action": "navigate", "destination": destination, "transition": transition(how)]
+            case .back: value = ["action": "back"]
+            case .openOverlay(let destination, let overlay, let how):
+                value = ["action": "open-overlay", "destination": destination, "position": overlay.position.rawValue,
+                         "closeOnOutsideClick": overlay.closeOnOutsideClick, "transition": transition(how)]
+                if let background = overlay.background { value["background"] = background.hex }
+            case .closeOverlay: value = ["action": "close-overlay"]
+            case .toggleVisibility(let targets): value = ["action": "toggle-visibility", "targets": targets]
+            case .playAnimation(let targets): value = ["action": "play-animation", "targets": targets]
+            }
+            switch interaction.trigger {
+            case .click: break
+            case .delay(let seconds): value["trigger"] = "after-delay"; value["delay"] = seconds
+            case .animationEnd(let layer): value["trigger"] = "animation-end"; value["layer"] = layer
+            }
+            return value
         }
+        // One is written as an object, as files before version 12 have it.
+        if !interactions.isEmpty { object["interaction"] = interactions.count == 1 ? interactions[0] : interactions }
         if node.scroll != .none { object["scroll"] = node.scroll.rawValue }
         if node.fixedOnScroll { object["fixedOnScroll"] = true }
         if node.component { object["component"] = true }
@@ -604,6 +647,7 @@ public enum DesignJSON {
                                         "easing": animation.easing.rawValue, "repeat": animation.repeatCount.map { $0 as Any } ?? "infinite"]
             if animation.type == .slideIn { value["from"] = animation.from.rawValue; value["distance"] = animation.distance }
             if animation.type == .pulse { value["property"] = animation.property.rawValue }
+            if animation.start != .appear { value["start"] = animation.start.rawValue }
             object["animation"] = value
         }
         if let snapshot = node.versionSnapshot {

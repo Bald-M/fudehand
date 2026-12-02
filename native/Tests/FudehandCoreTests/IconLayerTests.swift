@@ -50,7 +50,7 @@ private func failure(_ body: () throws -> Void) -> String? {
                              "animation": ["type": "pulse"], "interaction": ["action": "back"]])
     #expect(node.opacity == 0.5)
     #expect(node.animation != nil)
-    #expect(node.interaction == .back)
+    #expect(node.interactions == [DesignInteraction(.back)])
 }
 
 @Test func unknownIconNameStillDecodes() throws {

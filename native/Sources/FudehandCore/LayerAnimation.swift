@@ -13,6 +13,10 @@ public enum AnimationEdge: String, Sendable, CaseIterable { case left, right, to
 /// What a pulse changes back and forth.
 public enum PulseProperty: String, Sendable, CaseIterable { case scale, opacity }
 
+/// What starts an animation: its layer appearing, or an interaction playing it; until then the layer waits in the animation's
+/// starting state.
+public enum AnimationStart: String, Sendable, CaseIterable { case appear, interaction }
+
 /// A layer's animation in prototype playback. It only changes how the layer is shown while playing or previewing, never the
 /// design document; the editing canvas and snapshots show the layer still.
 public struct LayerAnimation: Equatable, Sendable {
@@ -30,6 +34,7 @@ public struct LayerAnimation: Equatable, Sendable {
     public var easing: TransitionEasing
     /// How many times it plays; nil is forever.
     public var repeatCount: Int?
+    public var start = AnimationStart.appear
 
     /// An animation of `type` with that type's defaults.
     public init(type: AnimationType) {
@@ -42,6 +47,9 @@ public struct LayerAnimation: Equatable, Sendable {
         easing = type.isEntrance ? .easeOut : type == .pulse ? .easeInOut : .linear
         repeatCount = type.isEntrance ? 1 : nil
     }
+
+    /// Seconds from its start to its end; nil when it repeats forever.
+    public var endTime: Double? { repeatCount.map { delay + duration * Double($0) } }
 
     public static let maximumDuration = 60.0
     public static let maximumDelay = 60.0
@@ -95,22 +103,31 @@ public struct TextSequence: Hashable, Sendable {
         node.visible && (node.text?.sequence != nil || node.children.contains { hasSequences(in: $0) })
     }
 
-    /// The earliest time after `elapsed` at which a sequence in `node` changes; nil when none ever does again.
-    public static func nextChange(in node: DesignNode, after elapsed: Double) -> Double? {
-        guard node.visible else { return nil }
-        let own = node.text?.sequence?.nextChange(after: elapsed)
-        return node.children.compactMap { nextChange(in: $0, after: elapsed) }.reduce(own) { min($0 ?? $1, $1) }
+    /// Whether `node` holds a sequence, shown or not.
+    static func containsSequences(_ node: DesignNode) -> Bool {
+        node.text?.sequence != nil || node.children.contains(where: containsSequences)
     }
 
-    /// `node` as playback shows it `elapsed` seconds after its frame appeared: every sequence shows its current item with the
-    /// layer's own text style, and the layout runs again so auto-sized text and auto layout parents fit the new contents.
-    public static func playing(_ node: DesignNode, at elapsed: Double, measure: TextMeasure) -> DesignNode {
-        func substitute(_ node: inout DesignNode) {
-            if let sequence = node.text?.sequence { node.text?.content = sequence.items[sequence.index(at: elapsed)] }
-            for index in node.children.indices { substitute(&node.children[index]) }
+    /// The earliest time after `now` at which a sequence in `node` changes; nil when none ever does again. Sequences start at
+    /// `start`, or later when their layer or one holding it was shown only then (`shown`, by layer id).
+    public static func nextChange(in node: DesignNode, after now: Double, start: Double = 0, shown: [String: Double] = [:]) -> Double? {
+        guard node.visible else { return nil }
+        let start = max(start, shown[node.id] ?? start)
+        let own = node.text?.sequence?.nextChange(after: now - start).map { start + $0 }
+        return node.children.compactMap { nextChange(in: $0, after: now, start: start, shown: shown) }.reduce(own) { min($0 ?? $1, $1) }
+    }
+
+    /// `node` as playback shows it at `now`, its sequences started as for `nextChange`: every sequence shows its current item with
+    /// the layer's own text style, and the layout runs again so auto-sized text and auto layout parents fit the new contents.
+    public static func playing(_ node: DesignNode, at now: Double, start: Double = 0, shown: [String: Double] = [:],
+                               measure: TextMeasure) -> DesignNode {
+        func substitute(_ node: inout DesignNode, start: Double) {
+            let start = max(start, shown[node.id] ?? start)
+            if let sequence = node.text?.sequence { node.text?.content = sequence.items[sequence.index(at: now - start)] }
+            for index in node.children.indices { substitute(&node.children[index], start: start) }
         }
         var nodes = [node]
-        substitute(&nodes[0])
+        substitute(&nodes[0], start: start)
         DesignLayout.apply(to: &nodes, measure: measure)
         return nodes[0]
     }

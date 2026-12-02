@@ -139,6 +139,8 @@ public struct PrototypeTransition: Equatable, Sendable {
         self.type = type; self.duration = duration; self.easing = easing
     }
     public static let maximumDuration = 10.0
+    /// Whether moving with it takes any time.
+    public var animates: Bool { type != .none && duration > 0 }
 }
 
 /// Where an overlay is placed over the frame on show: centered, along the bottom edge, or just below the layer that opened it.
@@ -155,15 +157,57 @@ public struct OverlaySettings: Equatable, Sendable {
     }
 }
 
-/// A layer's click interaction in a prototype: go to a top-level frame, or back to the frame shown before it; open a top-level
-/// frame as an overlay over the frame on show, or close the topmost overlay; or show the hidden and hide the shown among some layers.
+/// What an interaction does in a prototype: go to a top-level frame, or back to the frame shown before it; open a top-level
+/// frame as an overlay over the frame on show, or close the topmost overlay; show the hidden and hide the shown among some layers;
+/// or play some layers' animations from the start.
 /// Going back replays, in reverse, the transition that arrived at the current frame.
-public enum DesignInteraction: Equatable, Sendable {
+public enum InteractionAction: Equatable, Sendable {
     case navigate(destination: String, transition: PrototypeTransition)
     case back
     case openOverlay(destination: String, overlay: OverlaySettings, transition: PrototypeTransition)
     case closeOverlay
     case toggleVisibility(targets: [String])
+    case playAnimation(targets: [String])
+}
+
+/// What sets an interaction off: a click on its layer, a time in seconds after its frame has appeared, or the end of a layer's
+/// animation (one that repeats forever never ends).
+public enum InteractionTrigger: Equatable, Sendable {
+    case click
+    case delay(Double)
+    case animationEnd(layer: String)
+
+    public static let maximumDelay = 3600.0
+}
+
+/// One of a layer's interactions in a prototype: a trigger and the action it performs. Those set off together are performed in
+/// the order of the layer's list.
+public struct DesignInteraction: Equatable, Sendable {
+    public var trigger: InteractionTrigger
+    public var action: InteractionAction
+    public init(_ action: InteractionAction, trigger: InteractionTrigger = .click) { self.action = action; self.trigger = trigger }
+
+    /// The interaction with the layers it names (its targets, or the layer whose animation ends) replaced by `map`, which drops
+    /// the ones it returns nil for; nil when that leaves it nothing to act on or to wait for.
+    func retargeted(_ map: (String) -> String?) -> DesignInteraction? {
+        var next = self
+        if case .animationEnd(let layer) = trigger {
+            guard let layer = map(layer) else { return nil }
+            next.trigger = .animationEnd(layer: layer)
+        }
+        switch action {
+        case .toggleVisibility(let targets):
+            let targets = targets.compactMap(map)
+            if targets.isEmpty { return nil }
+            next.action = .toggleVisibility(targets: targets)
+        case .playAnimation(let targets):
+            let targets = targets.compactMap(map)
+            if targets.isEmpty { return nil }
+            next.action = .playAnimation(targets: targets)
+        case .navigate, .back, .openOverlay, .closeOverlay: break
+        }
+        return next
+    }
 }
 
 /// The direction a frame's content scrolls in prototype playback when it overflows the frame.
@@ -336,7 +380,8 @@ public struct DesignNode: Equatable, Sendable, Identifiable {
     }
     @usableFromInline var tableBox: EntityTableBox?
     public var layout: AutoLayout?
-    public var interaction: DesignInteraction?
+    /// In the order they are performed.
+    public var interactions: [DesignInteraction] = []
     /// Frames only.
     public var scroll = ScrollDirection.none
     /// Stays in place, above the scrolled content, when its parent frame scrolls.
@@ -434,9 +479,9 @@ public struct DesignDocument: Equatable, Sendable {
     static let legacyFormat = "ui-atlas.design"
     /// 2 added layer interactions, 3 layer animations and text sequences, 4 scrolling, layer states, overlays, and visibility
     /// toggles, 5 icon layers, 6 version snapshots, 7 annotations, 8 frame layout guides, 9 effects, 10 components, 11 component sets and variants,
-    /// 12 entity tables, 13 connectors; older files open unchanged and are
-    /// written as the current version.
-    public static let formatVersion = 13
+    /// 12 entity tables, 13 connectors, 14 several interactions per layer, their triggers, and animations an interaction starts; older
+    /// files open unchanged and are written as the current version.
+    public static let formatVersion = 14
     public static let fileExtension = "fudehand"
 
     public var nodes: [DesignNode]

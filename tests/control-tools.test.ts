@@ -92,6 +92,24 @@ describe('design tools', () => {
     await fake.close()
   })
 
+  it('describes triggers and started animations and forwards them to the App unchanged', async () => {
+    const byName = (name: string) => (tools as { name: string, description: string }[]).find(tool => tool.name === name)!
+    for (const field of ['trigger', 'after-delay', 'animation-end', 'play-animation', 'start appear/interaction'])
+      expect(byName('design_create_node').description).toContain(field)
+    const fake = await app(echo)
+    const changes = {
+      animation: { type: 'fade-in', start: 'interaction' },
+      interaction: [
+        { action: 'play-animation', targets: ['bar'] },
+        { trigger: 'after-delay', delay: 2, action: 'back' },
+        { trigger: 'animation-end', layer: 'bar', action: 'navigate', destination: 'done' },
+      ],
+    }
+    await callTool('design_update_node', { id: 'a', changes }, { root: '/repo', socketPath: fake.socketPath })
+    expect(fake.received.map(({ command, args }) => ({ command, args }))).toEqual([{ command: 'update_node', args: { id: 'a', changes } }])
+    await fake.close()
+  })
+
   it('describes effects and forwards them unchanged', async () => {
     const byName = (name: string) => (tools as { name: string, description: string }[]).find(tool => tool.name === name)!
     for (const field of ['effects', 'drop-shadow', 'inner-shadow', 'layer-blur', 'background-blur', 'radius', 'spread', '#00000040', 'noise', 'density', 'seed', '#00000033', 'texture', 'soft-light', 'glass', 'saturation', 'tint', 'highlight', 'transform-3d', 'rotateY', 'translateZ', 'perspective', 'originX', 'shader', 'design_list_shaders'])

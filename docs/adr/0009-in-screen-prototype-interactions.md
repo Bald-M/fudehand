@@ -23,4 +23,4 @@
 
 - Toggle targets are layer ids, so duplicating a screen does not retarget its toggles to the copies.
 - Layers fixed on scroll are reordered above the scrolled content only in playback; on the canvas they keep their stacking order.
-- Drag and swipe gestures and nested scroll linkage remain out of scope. Layer animations ([ADR 0008](0008-layer-animations.md)) play on the frame on show; an overlay shows its layers as designed, without their animations or text sequences.
+- Drag and swipe gestures and nested scroll linkage remain out of scope. Layer animations ([ADR 0008](0008-layer-animations.md)) and text sequences play on the frame on show and, since [ADR 0018](0018-interaction-triggers.md), in overlays.
