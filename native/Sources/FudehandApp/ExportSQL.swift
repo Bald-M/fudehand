@@ -80,11 +80,11 @@ struct ExportSQLSheet: View {
             .onChange(of: dialect) { copied = false }
             ScrollView([.horizontal, .vertical]) {
                 Text(result.sql).font(.system(.body, design: .monospaced)).textSelection(.enabled).fixedSize()
-                    .padding(10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(10).frame(minWidth: 600, minHeight: 320, alignment: .topLeading)
             }
-            .defaultScrollAnchor(.topLeading)
             .frame(height: 320)
             .background(Color(nsColor: .textBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .separatorColor)) }
             .accessibilityElement(children: .contain).accessibilityLabel(L("SQL preview"))
             if !result.warnings.isEmpty {
