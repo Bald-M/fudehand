@@ -234,6 +234,14 @@ extension FudehandStore {
             let result: DesignHTMLExport
             do { result = try exportHTML(id, to: url) } catch let error as HTMLExportError { throw ControlCommandError(error.english) }
             return ["id": id, "directory": url.path, "files": result.files.keys.sorted(), "assets": result.assets, "html": result.html]
+        case .exportSQL(let dialect, let ids):
+            for id in ids ?? [] { _ = try requireNode(id) }
+            let schema = sqlSchema(ids.map(Set.init))
+            guard !schema.tables.isEmpty else {
+                throw ControlCommandError(ids == nil ? "The document has no entity tables" : "None of these layers is or contains an entity table")
+            }
+            let result = DesignSQL.generate(schema, dialect: dialect)
+            return ["database": dialect.rawValue, "tables": schema.tables.filter { !$0.columns.isEmpty }.map(\.id), "sql": result.sql, "warnings": result.warnings.map(\.english)]
         case .listConversations, .getConversation, .openConversation, .newConversation, .closeConversation, .deleteConversation,
              .clearConversation, .sendMessage, .setMode, .runPlan, .stopReply, .regenerateReply, .editLastMessage, .answerQuestion, .compactConversation:
             return try handleChatControl(command, caller: caller)

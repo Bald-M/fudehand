@@ -74,6 +74,8 @@ public enum ControlCommand: Equatable, Sendable {
     case listTemplates(query: String?)
     case newDocumentFromTemplate(String, discard: Bool)
     case exportHTML(String, directory: String)
+    /// `ids` nil means the selection, or the whole document when the selection holds no entity table.
+    case exportSQL(SQLDialect, ids: [String]?)
     // Chat panel conversations. A nil conversation means the selected one.
     case listConversations
     case getConversation(UUID?)
@@ -470,6 +472,12 @@ public enum ControlProtocol {
             return .listTemplates(query: args["query"] as? String == "" ? "" : try optionalString("query"))
         case "new_document_from_template": return .newDocumentFromTemplate(try string("name"), discard: try flag("discard"))
         case "export_html": return .exportHTML(try string("id"), directory: try string("directory"))
+        case "export_sql":
+            let name = try string("database")
+            guard let dialect = SQLDialect(rawValue: name) else {
+                throw Message(text: "database must be one of \(SQLDialect.allCases.map(\.rawValue).joined(separator: ", ")); got \(name)")
+            }
+            return .exportSQL(dialect, ids: try layers())
         case "list_conversations": return .listConversations
         case "get_conversation": return .getConversation(try optionalConversation())
         case "open_conversation": return .openConversation(try conversation())

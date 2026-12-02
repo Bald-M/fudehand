@@ -129,7 +129,7 @@ The MCP server uses the repository that contains the script. Append `--root <dir
 | Viewport | `canvas_focus_node`, `canvas_fit_all`, `canvas_zoom`, `canvas_set_view` | `canvas_focus_node` fits one layer or several; `canvas_set_view` picks the canvas tool, shows or hides the inspector, switches the left sidebar's tab, and expands or collapses layers in the layers panel. |
 | Annotations | `design_list_annotations`, `design_add_annotation`, `design_update_annotation`, `design_delete_annotation` | Notes pinned to a point inside a layer, with replies; not layers, and not in snapshots. |
 | Check | `design_snapshot` | Returns a PNG of the actual rendering. |
-| Export | `design_export_html` | Writes a layer as a reference web page with its images and icons; see below. |
+| Export | `design_export_html`, `design_export_sql` | Writes a layer as a reference web page with its images and icons (see below); returns CREATE TABLE statements for entity tables. |
 
 A few details worth knowing:
 
