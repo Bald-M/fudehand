@@ -68,8 +68,8 @@ Every feature and the tool that covers it. When a pull request changes this, upd
 | Feature | Tool |
 |---|---|
 | Read the document overview, the layer tree, one layer | `design_get_state`, `design_get_document`, `design_get_node` |
-| Create layers (frame, rectangle, ellipse, text, image, icon, group), insert an image | `design_create_node` |
-| Edit layer properties: position, size, fill, stroke, effects (shadows, blurs, noise, texture, glass, shaders, 3D transform, and perspective), corner radius, opacity, text, auto layout, image, icon name and color, clip content, interactions (trigger and action), scrolling, fixed position when scrolling, hover and pressed states, animation (and what starts it), text sequence, frame layout guides (grid, columns, rows) | `design_update_node` |
+| Create layers (frame, rectangle, ellipse, text, image, icon, entity table, group), insert an image or an entity table preset | `design_create_node` |
+| Edit layer properties: position, size, fill, stroke, effects (shadows, blurs, noise, texture, glass, shaders, 3D transform, and perspective), corner radius, opacity, text, auto layout, image, icon name and color, entity table (field rows, keys, types, row height, collapsed, shown columns, colors), clip content, interactions (trigger and action), scrolling, fixed position when scrolling, hover and pressed states, animation (and what starts it), text sequence, frame layout guides (grid, columns, rows) | `design_update_node` |
 | Rename, show/hide, lock a layer | `design_update_node` |
 | Reorder or reparent layers (bring forward, send to back, drag in the layers panel) | `design_move_node` |
 | Delete layers | `design_delete_nodes` |

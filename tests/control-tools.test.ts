@@ -145,6 +145,18 @@ describe('design tools', () => {
     await fake.close()
   })
 
+  it('describes entity tables and forwards their fields unchanged', async () => {
+    const byName = (name: string) => (tools as { name: string, description: string }[]).find(tool => tool.name === name)!
+    for (const field of ['entity-table', 'fields', 'rowHeight', 'collapsed', 'showKeys', 'headerFill', 'stripeFill'])
+      expect(byName('design_create_node').description).toContain(field)
+    expect(byName('design_update_node').description).toContain('table.fields')
+    const fake = await app(echo)
+    const changes = { table: { fields: [{ id: 'f1', key: 'pk', name: 'id', type: 'int' }] } }
+    await callTool('design_update_node', { id: 'a', changes }, { root: '/repo', socketPath: fake.socketPath })
+    expect(fake.received.map(({ command, args }) => ({ command, args }))).toEqual([{ command: 'update_node', args: { id: 'a', changes } }])
+    await fake.close()
+  })
+
   it('describes icon layers and searches icons through the App', async () => {
     const byName = (name: string) => (tools as { name: string, description: string, inputSchema: any }[]).find(tool => tool.name === name)!
     for (const field of ['icon', 'design_search_icons', '24×24'])

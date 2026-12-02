@@ -21,6 +21,6 @@
 
 ## Consequences
 
-- Animations start when a frame appears, or by an interaction since [ADR 0016](0016-interaction-triggers.md); scroll-triggered animation and Smart Animate remain out of scope.
-- Opening an overlay (#150) starts its frame's animations the same way (ADR 0016).
+- Animations start when a frame appears, or by an interaction since [ADR 0017](0017-interaction-triggers.md); scroll-triggered animation and Smart Animate remain out of scope.
+- Opening an overlay (#150) starts its frame's animations the same way (ADR 0017).
 - Animations are set up when their frame appears: an animation edited during playback, or one that depends on a layer's opacity or size (fades, Pulse, Shimmer), plays as edited the next time the frame appears; a layer that changes type gets a new Core Animation layer and stops animating until then.

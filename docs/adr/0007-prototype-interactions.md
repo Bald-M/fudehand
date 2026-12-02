@@ -9,7 +9,7 @@
 - **The project file format moves to version 2.** Version 1 files open unchanged and are written as version 2 on the next save; a Fudehand that only knows version 1 refuses version 2 files with its existing "newer version" message instead of dropping the interactions it does not understand.
 - **Playback runs in a separate window**, not as a mode of the editing canvas. The canvas's input state machine stays about editing, and the prototype window reuses `DesignRenderer` with two renderers taking turns during a transition. The playback rules — start frame, which layer answers a click, history for Back — are in `FudehandCore` (`Prototype`, `PrototypePlayer`) and tested there.
 - **The prototype window follows the document** instead of keeping a snapshot taken when playback started, so a designer (or the Agent) can fix a screen and see it at once. It renders the panels' copy of the document, which updates when an edit is committed, not on every frame of a drag.
-- **Clicks during a transition are ignored**: a transition always plays to its end, and no click is queued ([ADR 0016](0016-interaction-triggers.md) queues the actions of delays and animation ends).
+- **Clicks during a transition are ignored**: a transition always plays to its end, and no click is queued ([ADR 0017](0017-interaction-triggers.md) queues the actions of delays and animation ends).
 
 ## Rejected Alternatives
 
@@ -20,5 +20,5 @@
 
 ## Consequences
 
-- Only clicks trigger interactions (until [ADR 0016](0016-interaction-triggers.md) adds delays and animation ends), and only whole-frame navigation is supported; hover and press states, scrolling, overlays (#150), and layer animation (#151) are added on top of this model.
+- Only clicks trigger interactions (until [ADR 0017](0017-interaction-triggers.md) adds delays and animation ends), and only whole-frame navigation is supported; hover and press states, scrolling, overlays (#150), and layer animation (#151) are added on top of this model.
 - The canvas does not draw connections between frames.

@@ -12,7 +12,8 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ### Added
 
-- Prototype interactions can be triggered by a click, after a delay, or when a layer's animation ends, a layer can have several, and the new *Play Animation* action plays layers' animations from the start. An animation can wait for an interaction to start it (*Inspector → Prototype → Animation → Starts*). The project file format moves to version 12 (#269).
+- Prototype interactions can be triggered by a click, after a delay, or when a layer's animation ends, a layer can have several, and the new *Play Animation* action plays layers' animations from the start. An animation can wait for an interaction to start it (*Inspector → Prototype → Animation → Starts*). The project file format moves to version 13 (#269).
+- Entity tables for ER diagrams: the bottom toolbar's *Insert Entity Table* offers four presets of a new layer with a title bar and field rows (key, name, data type). Double-click a cell to edit it, move with Tab and Return, insert and delete rows, collapse the table, and set its columns, row height, and colors in the properties panel; Agents use `design_create_node` and `design_update_node` with `table`. The format version becomes 12 (#266).
 
 ### Changed
 

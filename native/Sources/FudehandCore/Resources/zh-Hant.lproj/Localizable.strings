@@ -638,3 +638,25 @@
 "Property Name" = "屬性名稱";
 "Property %d" = "屬性 %d";
 "Mixed" = "混合";
+
+"Entity Table" = "實體表";
+"Insert Entity Table" = "插入實體表";
+"Entity" = "一般實體";
+"Entity with Keys" = "帶鍵實體";
+"Entity with Types" = "帶類型實體";
+"Entity with Keys and Types" = "多欄實體";
+"Collapsed" = "摺疊";
+"Show keys" = "顯示鍵";
+"Show types" = "顯示類型";
+"Row height" = "列高";
+"Title bar fill" = "標題列填色";
+"Alternate row fill" = "隔列填色";
+"Field count" = "欄位數量";
+"Select field %@" = "選取欄位 %@";
+"Key|field" = "鍵";
+"Field name" = "欄位名稱";
+"Data type" = "資料類型";
+"Insert Above" = "在上方插入";
+"Insert Below" = "在下方插入";
+"Delete Field" = "刪除欄位";
+"Field cell" = "欄位儲存格";

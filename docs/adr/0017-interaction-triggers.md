@@ -12,7 +12,7 @@
 - **Delays and animation ends ignore the visibility of the layer holding them.** A button may hide itself and still hold what happens when the animation it started ends. Clicks still need a visible layer.
 - **Text sequences are timed per layer**: from when the frame or overlay has appeared, or from when a toggle last showed the layer or one holding it. They run before scrolling is applied, so laying out again does not undo it.
 - **Every place that rewrites layer ids goes through `DesignInteraction.retargeted`** (copy and paste, new instances, instance sync, variant switches), for toggle and play targets and for the awaited layer alike.
-- **The project file format moves to version 12.** Older files open unchanged; older builds refuse version 12 with their "newer version" message.
+- **The project file format moves to version 13.** Older files open unchanged; older builds refuse version 13 with their "newer version" message.
 
 ## Rejected Alternatives
 

@@ -61,9 +61,9 @@ final class DesignRenderer {
             guard contentsScale != oldValue else { return }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            for layer in records.values.flatMap({ [$0.content] + $0.copies }) where layer is TextLayer || layer is ShaderLayer || layer.contents != nil {
+            for layer in records.values.flatMap({ [$0.content] + $0.copies }) where layer is TextLayer || layer is ShaderLayer || layer is EntityTableLayer || layer.contents != nil {
                 layer.contentsScale = Self.rasterScale(contentsScale, for: layer.bounds.size)
-                if layer is TextLayer || layer is ShaderLayer { layer.setNeedsDisplay() }
+                if layer is TextLayer || layer is ShaderLayer || layer is EntityTableLayer { layer.setNeedsDisplay() }
                 (layer as? ImageLayer)?.rasterize(force: true)
                 (layer as? IconLayer)?.rasterize(force: true)
             }
@@ -268,6 +268,7 @@ final class DesignRenderer {
         case .text: layer = TextLayer()
         case .image: layer = ImageLayer()
         case .icon: layer = IconLayer()
+        case .entityTable: layer = EntityTableLayer()
         default: layer = CALayer()
         }
         // Centered, so a played animation rotates and scales a layer about its center (see `LayerAnimationPlayer`).
@@ -292,7 +293,7 @@ final class DesignRenderer {
     static func apply(_ node: DesignNode, to layer: CALayer, previous: DesignNode?, scale: CGFloat) {
         layer.position = CGPoint(x: node.x + node.width / 2, y: node.y + node.height / 2)
         layer.bounds = CGRect(x: 0, y: 0, width: node.width, height: node.height)
-        if node.type == .text || node.type == .image || node.type == .icon { layer.contentsScale = rasterScale(scale, for: layer.bounds.size) }
+        if node.type == .text || node.type == .image || node.type == .icon || node.type == .entityTable { layer.contentsScale = rasterScale(scale, for: layer.bounds.size) }
         layer.isHidden = !node.visible
         layer.opacity = Float(node.opacity)
         let stroke = node.stroke.flatMap { $0.width > 0 ? $0 : nil }
@@ -314,6 +315,7 @@ final class DesignRenderer {
         if let textLayer = layer as? TextLayer, let text = node.text, text != previous?.text || node.width != previous?.width {
             textLayer.attributed = TextMetrics.attributed(text)
         }
+        (layer as? EntityTableLayer)?.update(node)
         if let icon = node.icon, let iconLayer = layer as? IconLayer { iconLayer.update(icon) }
         if let image = node.image {
             if let imageLayer = layer as? ImageLayer {
