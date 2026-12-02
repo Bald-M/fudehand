@@ -9,10 +9,15 @@ struct ConnectorSync {
     /// The index paths of the layers connectors are attached to.
     private var places: [String: [Int]] = [:]
 
+    /// The last orthogonal route of each connector, with everything it was worked out from, so that only connectors whose ends or
+    /// surroundings changed are routed again.
+    private var routes: [String: (start: ConnectorRouter.End, end: ConnectorRouter.End, seen: Rect, near: [Rect], points: [Point])] = [:]
+
     /// Forgets what is known of the document's structure.
     mutating func reset() {
         found = nil
         places = [:]
+        routes = [:]
     }
 
     private struct Item {
@@ -136,7 +141,22 @@ struct ConnectorSync {
                 }
             }
             item.connector = connector
-            item.route = ConnectorRouter.route(connector.routing, from: start, to: end, waypoints: waypoints, obstacles: around)
+            if connector.routing == .orthogonal, waypoints.isEmpty {
+                func near(_ seen: Rect) -> [Rect] {
+                    let reach = ConnectorRouter.clearance + 1
+                    let area = Rect(x: seen.x - reach, y: seen.y - reach, width: seen.width + 2 * reach, height: seen.height + 2 * reach)
+                    return around.filter(area.intersects)
+                }
+                if let known = routes[id], known.start == start, known.end == end, near(known.seen) == known.near {
+                    item.route = known.points
+                } else {
+                    let result = ConnectorRouter.orthogonal(from: start, to: end, obstacles: around)
+                    routes[id] = (start, end, result.seen, near(result.seen), result.points)
+                    item.route = result.points
+                }
+            } else {
+                item.route = ConnectorRouter.route(connector.routing, from: start, to: end, waypoints: waypoints, obstacles: around)
+            }
             items[id] = item
         }
         order.forEach(route)

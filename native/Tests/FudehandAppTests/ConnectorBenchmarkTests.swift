@@ -18,7 +18,7 @@ import Testing
     for (name, document) in [("without", CanvasBenchmark.document(frames: 100)), ("with 200", document)] {
         var editor = DesignEditor(document: document, measure: TextMetrics.measure)
         editor.beginGesture("Move Layers")
-        let time = CanvasBenchmark.time(40) { number in editor.applyLive { try? $0.update(frames[50]) { $0.x += number.isMultiple(of: 2) ? 5 : 3 } } }
+        let time = CanvasBenchmark.time(400) { number in editor.applyLive { try? $0.update(frames[50]) { $0.x += number.isMultiple(of: 2) ? 5 : 3 } } }
         print("[bench] drag edit, layers=5100 connectors \(name): \(time)")
     }
 }

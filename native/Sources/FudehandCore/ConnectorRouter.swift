@@ -3,7 +3,7 @@ import Foundation
 /// Connector routes as pure geometry: the same input always gives the same points.
 public enum ConnectorRouter {
     /// One end as the router sees it.
-    struct End {
+    struct End: Equatable {
         var point: Point
         var side: ConnectorSide
         /// The layer attached to, which the line leaves and does not cross; nil for a free end or an end on a connector.
@@ -48,7 +48,7 @@ public enum ConnectorRouter {
         case .straight: return tidied([start.point] + waypoints + [end.point])
         case .curved: return curve(from: start, to: end, waypoints: waypoints)
         case .orthogonal:
-            return waypoints.isEmpty ? orthogonal(from: start, to: end, obstacles: obstacles) : orthogonal(from: start, to: end, through: waypoints)
+            return waypoints.isEmpty ? orthogonal(from: start, to: end, obstacles: obstacles).points : orthogonal(from: start, to: end, through: waypoints)
         }
     }
 
@@ -126,7 +126,10 @@ public enum ConnectorRouter {
 
     // MARK: Orthogonal, around layers
 
-    private static func orthogonal(from start: End, to end: End, obstacles: [Rect]) -> [Point] {
+    /// `seen` is the area of every path tried: layers that do not reach into it cannot change the result.
+    static func orthogonal(from start: End, to end: End, obstacles: [Rect]) -> (points: [Point], seen: Rect) {
+        var seen = Rect.spanning(start.point, end.point)
+        func look(_ points: [Point]) { seen = Rect.union([seen] + points.map { Rect(x: $0.x, y: $0.y, width: 0, height: 0) })! }
         var reach = stub
         // Between two sides that face each other closely, the stubs meet in the middle.
         let gap = facingGap(start, end)
@@ -146,6 +149,7 @@ public enum ConnectorRouter {
         func consider(_ middles: [[Point]]) {
             for middle in middles {
                 let points = full(middle)
+                look(points)
                 guard hasNoReversal(points) else { continue }
                 let cost = self.cost(points) + (hits(points, targets) ? Self.crossingCost : 0)
                 if plain == nil || cost < plain!.cost - 1e-6 { plain = (points, cost) }
@@ -158,20 +162,21 @@ public enum ConnectorRouter {
         let simplest = plain ?? (full([Point(x: e.x, y: s.y)]), Self.crossingCost)
         let elbow = tidied(simplest.points)
         // A blocked elbow, or only a long way around: search among the layers in the way.
-        if let best, best.cost <= simplest.cost + 1e-6 { return tidied(best.points) }
+        if let best, best.cost <= simplest.cost + 1e-6 { return (tidied(best.points), seen) }
         var blockers: [Rect] = []
         var path = simplest.points
         while true {
             let added = around.filter { rect in !blockers.contains(rect) && hits(path, [rect]) }
             if added.isEmpty {
-                return best.map { $0.cost <= cost(path) + 1e-6 ? tidied($0.points) : tidied(path) } ?? tidied(path)
+                return (best.map { $0.cost <= cost(path) + 1e-6 ? tidied($0.points) : tidied(path) } ?? tidied(path), seen)
             }
             guard blockers.count + added.count <= maximumBlockers else { break }
             blockers += added
             guard let found = search(s, e, leaving: start.side, arriving: end.side, around: blockers + targets, margins: blockers, targets: targets, reach: reach) else { break }
             path = full(found)
+            look(path)
         }
-        return best.map { tidied($0.points) } ?? elbow
+        return (best.map { tidied($0.points) } ?? elbow, seen)
     }
 
     /// The distance between two ends whose sides face each other; nil when they do not.

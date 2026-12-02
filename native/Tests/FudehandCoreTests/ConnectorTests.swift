@@ -526,3 +526,15 @@ func connectorFieldsAreValidated(_ number: Int) throws {
     #expect(Prototype.responder(in: laidOut, at: Point(x: 240, y: 160))?.id == "button")
     #expect(Prototype.hits(in: laidOut, at: Point(x: 200, y: 200)).last?.node.id == "c")
 }
+
+@Test func routesKeptBetweenEditsMatchRoutesWorkedOutAfresh() throws {
+    var nodes = (0..<24).map { rect("n\($0)", Double($0 % 6) * 160, Double($0 / 6) * 150, 90, 70) }
+    for number in 0..<30 { nodes.append(line("c\(number)", .smart("n\(number % 24)"), .smart("n\((number * 7 + 5) % 24)"))) }
+    var e = editor(nodes)
+    for step in 0..<40 {
+        let id = "n\((step * 11) % 24)"
+        e.applyLive { try? $0.update(id) { $0.x += Double(step % 7) * 13 - 30; $0.y += Double(step % 5) * 17 - 30 } }
+        let fresh = editor(e.document.nodes).document
+        #expect((0..<30).allSatisfy { route("c\($0)", fresh) == route("c\($0)", e.document) })
+    }
+}
