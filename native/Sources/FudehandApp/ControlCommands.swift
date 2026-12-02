@@ -241,7 +241,7 @@ extension FudehandStore {
                 throw ControlCommandError(ids == nil ? "The document has no entity tables" : "None of these layers is or contains an entity table")
             }
             let result = DesignSQL.generate(schema, dialect: dialect)
-            return ["database": dialect.rawValue, "tables": schema.tables.map(\.id), "sql": result.sql, "warnings": result.warnings.map(\.english)]
+            return ["database": dialect.rawValue, "tables": schema.tables.filter { !$0.columns.isEmpty }.map(\.id), "sql": result.sql, "warnings": result.warnings.map(\.english)]
         case .listConversations, .getConversation, .openConversation, .newConversation, .closeConversation, .deleteConversation,
              .clearConversation, .sendMessage, .setMode, .runPlan, .stopReply, .regenerateReply, .editLastMessage, .answerQuestion, .compactConversation:
             return try handleChatControl(command, caller: caller)

@@ -693,6 +693,7 @@ final class FudehandStore: ObservableObject {
         editor.replace(next)
         inGesture = false
         collapsedLayers = []
+        sqlExport = nil
         chat.show(chatHistory(for: url), fresh: url == nil)
         fileURL = url
         savedRevision = editor.revision

@@ -66,8 +66,12 @@ public struct SQLRelation: Equatable, Sendable {
 public enum SQLWarning: Equatable, Sendable {
     /// A table without fields: most databases refuse one.
     case emptyTable(String)
-    /// A foreign key whose other end is not the whole primary key of its table, or whose column already has another type.
+    /// A foreign key whose other end is not the whole primary key of its table.
     case foreignKeyTarget(table: String, column: String)
+    /// A foreign key whose column already has the type of another column it references.
+    case foreignKeyType(table: String, column: String)
+    /// A connector between two whole tables that could each hold the foreign key.
+    case ambiguousRelation(String, String)
 }
 
 /// Writes CREATE TABLE and foreign key statements. Nothing from the document reaches the SQL except quoted names and checked
@@ -110,7 +114,7 @@ public enum DesignSQL {
             guard matches else {
                 let table = byID[key.child]!
                 let column = table.columns.first { $0.id == key.columns[0] }!
-                warnings.append(.foreignKeyTarget(table: table.name, column: column.name))
+                warnings.append(.foreignKeyType(table: table.name, column: column.name))
                 continue
             }
             let columns = key.columns.map { columnNames[ColumnKey(key.child, $0)]! }.joined(separator: ", ")
@@ -129,20 +133,32 @@ public enum DesignSQL {
         init(_ table: String, _ column: String) { self.table = table; self.column = column }
     }
 
-    private struct ForeignKey: Equatable {
+    private struct ForeignKey {
         var child: String
         var columns: [String]
         var parent: String
         var references: [String]
     }
 
-    /// The foreign keys the relations state: the child is the end on a column marked FK. A foreign key
+    /// The foreign keys the relations state: the child is the end on a column marked FK, or on a table with only
+    /// one; an end on the column itself comes first. A foreign key
     /// must reference its parent's whole primary key, so the relations to a composite one are read together.
     private static func foreignKeys(_ relations: [SQLRelation], _ tables: [String: SQLTable]) -> (valid: [ForeignKey], invalid: [SQLWarning]) {
         var pairs: [(child: ColumnKey, parent: ColumnKey)] = []
+        var valid: [ForeignKey] = [], invalid: [SQLWarning] = []
         for relation in relations {
             guard let from = tables[relation.from.table], let to = tables[relation.to.table] else { continue }
-            let fromForeign = foreignColumn(relation.from, from), toForeign = foreignColumn(relation.to, to)
+            var fromForeign = foreignColumn(relation.from, from), toForeign = foreignColumn(relation.to, to)
+            if fromForeign != nil, toForeign != nil {
+                switch (relation.from.column, relation.to.column) {
+                case (nil, nil) where from.id != to.id:
+                    invalid.append(.ambiguousRelation(from.name, to.name))
+                    continue
+                case (nil, _?): fromForeign = nil
+                case (_?, nil): toForeign = nil
+                default: break
+                }
+            }
             guard let column = fromForeign ?? toForeign else { continue }
             let reversed = fromForeign == nil
             let child = reversed ? (to, column) : (from, column)
@@ -153,7 +169,6 @@ public enum DesignSQL {
             if !pairs.contains(where: { $0.child == pair.child && $0.parent == pair.parent }) { pairs.append(pair) }
         }
 
-        var valid: [ForeignKey] = [], invalid: [SQLWarning] = []
         var done: Set<[String]> = []
         for pair in pairs {
             let primary = tables[pair.parent.table]!.columns.filter { $0.key == .primary }.map(\.id)
@@ -206,10 +221,19 @@ public enum DesignSQL {
 
     // MARK: Names
 
+    /// Column names the databases keep for themselves, quoted or not.
+    private static let reserved: [SQLDialect: Set<String>] = [.postgresql: ["ctid", "xmin", "xmax", "cmin", "cmax", "tableoid"], .oracle: ["ROWID"]]
+
     /// Each name cleaned, made unique ignoring case and accents, and quoted.
     private static func unique(_ names: [String], fallback: String, _ dialect: SQLDialect) -> [String] {
         let cleaned = names.enumerated().map { index, name in
-            let text = clean(name, dialect)
+            var text = clean(name, dialect)
+            // SQL Server makes a temporary table of a name that starts with #.
+            if dialect == .sqlserver {
+                let hashes = text.unicodeScalars.prefix { $0 == "#" }.count
+                text = String(repeating: "_", count: hashes) + String(text.unicodeScalars.dropFirst(hashes))
+            }
+            if reserved[dialect]?.contains(text) == true { text += "_" }
             return text.isEmpty ? "\(fallback)_\(index + 1)" : text
         }
         func fold(_ name: String) -> String { name.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil) }
@@ -253,12 +277,20 @@ public enum DesignSQL {
         return result
     }
 
+    /// Doubles the closing quote scalar by scalar: string replacement would miss one that a combining mark follows.
     private static func quote(_ name: String, _ dialect: SQLDialect) -> String {
-        switch dialect {
-        case .mysql: "`" + name.replacingOccurrences(of: "`", with: "``") + "`"
-        case .sqlserver: "[" + name.replacingOccurrences(of: "]", with: "]]") + "]"
-        case .postgresql, .oracle: "\"" + name.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        let (open, close): (Unicode.Scalar, Unicode.Scalar) = switch dialect {
+        case .mysql: ("`", "`")
+        case .sqlserver: ("[", "]")
+        case .postgresql, .oracle: ("\"", "\"")
         }
+        var result = String.UnicodeScalarView([open])
+        for scalar in name.unicodeScalars {
+            if scalar == close { result.append(close) }
+            result.append(scalar)
+        }
+        result.append(close)
+        return String(result)
     }
 }
 
@@ -344,8 +376,8 @@ private enum SQLType {
 
     func fitsKey(of parts: Int, _ dialect: SQLDialect) -> Bool {
         switch self {
-        case let .char(length), let .varchar(length): return dialect == .postgresql || length <= SQLType.keyLength(dialect) / parts
-        case .text, .longText, .json, .blob, .binary: return dialect == .postgresql
+        case let .char(length), let .varchar(length), let .binary(length): return dialect == .postgresql || length <= SQLType.keyLength(dialect) / parts
+        case .text, .longText, .json, .blob: return dialect == .postgresql
         case .timestampTZ: return dialect != .oracle
         default: return true
         }

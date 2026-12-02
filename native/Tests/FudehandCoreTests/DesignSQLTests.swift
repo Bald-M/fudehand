@@ -225,13 +225,55 @@ func unrecognizedTypesBecomeTheDefaultTextType(declared: String) {
     let schema = SQLSchema(tables: [a, b, c], relations: [relation(("c", "x"), ("a", "id")), relation(("c", "x"), ("b", "id"))])
     let result = DesignSQL.generate(schema, dialect: .postgresql)
     #expect(result.sql.contains("REFERENCES \"a\"") && !result.sql.contains("REFERENCES \"b\""))
-    #expect(result.warnings == [.foreignKeyTarget(table: "c", column: "x")])
+    #expect(result.warnings == [.foreignKeyType(table: "c", column: "x")])
 }
 
 @Test func selfReferencesAndRepeatedLinesAreSafe() {
     let node = SQLTable(id: "node", name: "node", columns: [column("id", pk: true), column("parent", fk: true)])
     let link = relation(("node", "parent"), ("node", "id"))
     #expect(sql([node], [link, link]).components(separatedBy: "FOREIGN KEY").count == 2)
+}
+
+@Test(arguments: ["\u{301}", "\u{FE0F}", "\u{20DD}"]) func escapesQuotesFollowedByCombiningMarks(_ mark: String) {
+    let open: [SQLDialect: Character] = [.mysql: "`", .postgresql: "\"", .sqlserver: "["]
+    for (dialect, quote) in [SQLDialect.mysql: "`", .postgresql: "\"", .sqlserver: "]"] {
+        let text = sql([SQLTable(id: "t", name: "x\(quote)\(mark) (a int); DROP TABLE users; --", columns: [column("c")])], [], dialect)
+        let first = String(text.split(separator: "\n")[0])
+        #expect(Array(first.unicodeScalars) == Array("CREATE TABLE \(open[dialect]!)x\(quote)\(quote)\(mark) (a int); DROP TABLE users; --\(quote) (".unicodeScalars))
+    }
+}
+
+@Test func escapesQuotesAfterPrependedLetters() {
+    let text = sql([SQLTable(id: "t", name: "x\u{D4E}\"", columns: [column("c")])])
+    #expect(Array(text.unicodeScalars).filter { $0 == "\"" }.count == 6)
+}
+
+@Test func explicitForeignKeyFieldWinsOverTheTablesOnlyOne() {
+    let lines = SQLTable(id: "lines", name: "lines", columns: [column("id", pk: true), column("order_id", fk: true)])
+    let text = sql([orders, lines], [relation(("orders", nil), ("lines", "order_id"))])
+    #expect(text.contains(#"ALTER TABLE "lines" ADD FOREIGN KEY ("order_id") REFERENCES "orders" ("id");"#))
+    #expect(!text.contains(#"ALTER TABLE "orders""#))
+}
+
+@Test func relationBetweenTwoTablesThatCouldBothBeTheChildIsLeftOut() {
+    let lines = SQLTable(id: "lines", name: "lines", columns: [column("id", pk: true), column("order_id", fk: true)])
+    let result = DesignSQL.generate(SQLSchema(tables: [orders, lines], relations: [relation(("orders", nil), ("lines", nil))]), dialect: .mysql)
+    #expect(!result.sql.contains("FOREIGN KEY"))
+    #expect(result.warnings == [.ambiguousRelation("orders", "lines")])
+}
+
+@Test func shortBinaryPrimaryKeysStayBinary() {
+    #expect(type("BINARY(16)", .mysql, pk: true) == "VARBINARY(16)")
+    #expect(type("BINARY(16)", .sqlserver, pk: true) == "VARBINARY(16)")
+    #expect(type("BINARY(16)", .oracle, pk: true) == "RAW(16)")
+    #expect(type("VARBINARY(5000)", .mysql, pk: true) == "VARCHAR(255)")
+}
+
+@Test func namesTheDatabaseTreatsSpeciallyAreChanged() {
+    #expect(sql([SQLTable(id: "t", name: "##tmp", columns: [column("c")])], [], .sqlserver).contains("CREATE TABLE [__tmp]"))
+    #expect(sql([SQLTable(id: "t", name: "#\u{301}t", columns: [column("c")])], [], .sqlserver).unicodeScalars.contains("#") == false)
+    #expect(sql([SQLTable(id: "t", name: "t", columns: [column("ctid")])]).contains(#""ctid_""#))
+    #expect(sql([SQLTable(id: "t", name: "t", columns: [column("ROWID")])], [], .oracle).contains(#""ROWID_""#))
 }
 
 // MARK: Reading the document

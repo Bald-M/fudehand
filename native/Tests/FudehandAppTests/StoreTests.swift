@@ -1158,6 +1158,9 @@ private func temporaryDirectory() -> URL {
     store.setSelection(["f"])
     store.openSQLExport()
     #expect(store.sqlExport?.schema.tables.map(\.id) == ["orders"])
+    // It closes with its document.
+    _ = try await control(store, .newDocument(discard: true))
+    #expect(store.sqlExport == nil)
 }
 
 @Test @MainActor func exportSQLReportsWhatItLeavesOutAndRefusesLayersWithoutTables() async throws {
@@ -1165,6 +1168,7 @@ private func temporaryDirectory() -> URL {
     _ = try await control(store, .createNode(parent: nil, index: nil, node: JSONObject(["id": "e", "type": "entity-table", "name": "empty", "table": ["fields": []]])))
     _ = try await control(store, .updateNode("users", changes: JSONObject(["table": ["fields": [["id": "id", "name": "id", "type": "int"]]]])))
     let result = try await control(store, .exportSQL(.oracle, ids: ["users", "orders", "e"]))
+    #expect(result["tables"] as? [String] == ["users", "orders"])
     #expect(result["warnings"] as? [String] == ["Entity table empty has no fields and is left out",
                                                 "The foreign key on orders.user_id is left out: it must reference the whole primary key of one table"])
     #expect(await failure(store, .exportSQL(.oracle, ids: ["r"])) == "None of these layers is or contains an entity table")

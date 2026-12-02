@@ -38,6 +38,10 @@ extension SQLWarning {
         case .emptyTable(let table): L("Entity table %@ has no fields and is left out", table)
         case .foreignKeyTarget(let table, let column):
             L("The foreign key on %1$@.%2$@ is left out: it must reference the whole primary key of one table", table, column)
+        case .foreignKeyType(let table, let column):
+            L("The foreign key on %1$@.%2$@ is left out: the field already references one of another type", table, column)
+        case .ambiguousRelation(let from, let to):
+            L("The relation between %1$@ and %2$@ is left out: attach it to a foreign key field", from, to)
         }
     }
 
@@ -47,6 +51,10 @@ extension SQLWarning {
         case .emptyTable(let table): "Entity table \(table) has no fields and is left out"
         case .foreignKeyTarget(let table, let column):
             "The foreign key on \(table).\(column) is left out: it must reference the whole primary key of one table"
+        case .foreignKeyType(let table, let column):
+            "The foreign key on \(table).\(column) is left out: the field already references one of another type"
+        case .ambiguousRelation(let from, let to):
+            "The relation between \(from) and \(to) is left out: attach it to a foreign key field"
         }
     }
 }
@@ -78,7 +86,7 @@ struct ExportSQLSheet: View {
             .frame(height: 320)
             .background(Color(nsColor: .textBackgroundColor))
             .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .separatorColor)) }
-            .accessibilityLabel(L("SQL preview"))
+            .accessibilityElement(children: .contain).accessibilityLabel(L("SQL preview"))
             if !result.warnings.isEmpty {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {

@@ -814,3 +814,5 @@
 "Save…" = "保存…";
 "Entity table %@ has no fields and is left out" = "实体表 %@ 没有字段，已略去";
 "The foreign key on %1$@.%2$@ is left out: it must reference the whole primary key of one table" = "已略去 %1$@.%2$@ 上的外键：它必须引用一张表的完整主键";
+"The foreign key on %1$@.%2$@ is left out: the field already references one of another type" = "已略去 %1$@.%2$@ 上的外键：该字段已引用另一种类型的字段";
+"The relation between %1$@ and %2$@ is left out: attach it to a foreign key field" = "已略去 %1$@ 与 %2$@ 之间的关系：请将连接线连到外键字段";

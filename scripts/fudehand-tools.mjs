@@ -279,7 +279,7 @@ export const tools = [
     ['id', 'directory'],
     async (args, root) => ({ ...args, directory: absolute(args.directory, root) })),
   controlTool('design_export_sql', 'export_sql',
-    'Write CREATE TABLE statements with primary and foreign keys for entity tables, as File > Export SQL… does. Takes the entity tables among the given layers and inside them. Returns the SQL, the ids of the tables, and warnings about what it leaves out; nothing is executed and the document is not changed. ' +
+    'Write CREATE TABLE statements with primary and foreign keys for entity tables, as File > Export SQL… does. Takes the entity tables among the given layers and inside them. Returns the SQL, the ids of the tables written, and warnings about what it leaves out; nothing is executed and the document is not changed. ' +
     'Field types are a name with at most two integers, such as VARCHAR(255), mapped to the database; any other type becomes its default text type. A foreign key is a connector between two tables with one end on an FK field and the other on the primary key of the other table; the FK field takes the type of the field it references.',
     {
       database: { type: 'string', enum: ['mysql', 'postgresql', 'sqlserver', 'oracle'] },

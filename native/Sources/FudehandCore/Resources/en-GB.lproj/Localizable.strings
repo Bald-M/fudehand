@@ -814,3 +814,5 @@
 "Save…" = "Save…";
 "Entity table %@ has no fields and is left out" = "Entity table %@ has no fields and is left out";
 "The foreign key on %1$@.%2$@ is left out: it must reference the whole primary key of one table" = "The foreign key on %1$@.%2$@ is left out: it must reference the whole primary key of one table";
+"The foreign key on %1$@.%2$@ is left out: the field already references one of another type" = "The foreign key on %1$@.%2$@ is left out: the field already references one of another type";
+"The relation between %1$@ and %2$@ is left out: attach it to a foreign key field" = "The relation between %1$@ and %2$@ is left out: attach it to a foreign key field";
