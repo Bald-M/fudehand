@@ -172,6 +172,8 @@ describe('design tools', () => {
     for (const field of ['entity-table', 'fields', 'rowHeight', 'collapsed', 'showKeys', 'headerFill', 'stripeFill'])
       expect(byName('design_create_node').description).toContain(field)
     expect(byName('design_update_node').description).toContain('table.fields')
+    for (const marker of ['er-one', 'er-many', 'er-only-one', 'er-zero-or-one', 'er-one-or-many', 'er-zero-or-many', 'field <id'])
+      expect(byName('design_create_node').description).toContain(marker)
     const fake = await app(echo)
     const changes = { table: { fields: [{ id: 'f1', key: 'pk', name: 'id', type: 'int' }] } }
     await callTool('design_update_node', { id: 'a', changes }, { root: '/repo', socketPath: fake.socketPath })
