@@ -69,7 +69,7 @@ public enum ComponentSync {
             func recompute(_ layer: inout DesignNode, isRoot: Bool) {
                 if let source = layer.source.flatMap({ sources[$0] }) {
                     var paths = ComponentProperty.changed(source, layer)
-                    if paths.contains("interaction"), layer.interaction == rewritten(source.interaction, ids) {
+                    if paths.contains("interaction"), layer.interactions == rewritten(source.interactions, ids) {
                         paths.remove("interaction")
                     }
                     if isRoot { paths.subtract(rootOwned) }
@@ -230,7 +230,7 @@ public enum ComponentSync {
     }
 
     /// Each changed property of an edited instance layer becomes an override, unless its new value equals the source layer's (new)
-    /// value, which removes the override. Toggle targets are compared after rewriting the source's into the instance's layers.
+    /// value, which removes the override. The layers interactions name are compared after rewriting the source's into the instance's layers.
     /// All reads happen before the first write.
     private static func recordOverrides(_ edits: [Edit], in document: inout DesignDocument) {
         var updates: [(path: [Int], overrides: Set<String>)] = []
@@ -253,7 +253,7 @@ public enum ComponentSync {
                     let equal: Bool
                     if path == "interaction" {
                         if targetIDs[edit.root] == nil { targetIDs[edit.root] = instanceLayerIDs(document[edit.root]) }
-                        equal = layer.interaction == rewritten(source.interaction, targetIDs[edit.root] ?? [:])
+                        equal = layer.interactions == rewritten(source.interactions, targetIDs[edit.root] ?? [:])
                     } else {
                         equal = property.equal(layer, source)
                     }
@@ -426,19 +426,18 @@ public enum ComponentSync {
         return result
     }
 
-    /// Toggle targets among `ids`' keys become the matching instance layers; other targets and interactions stay as they are.
-    private static func rewritten(_ interaction: DesignInteraction?, _ ids: [String: String]) -> DesignInteraction? {
-        guard case .toggleVisibility(let targets) = interaction else { return interaction }
-        return .toggleVisibility(targets: targets.map { ids[$0] ?? $0 })
+    /// Layers that interactions name among `ids`' keys become the matching instance layers; everything else stays as it is.
+    private static func rewritten(_ interactions: [DesignInteraction], _ ids: [String: String]) -> [DesignInteraction] {
+        interactions.compactMap { $0.retargeted { ids[$0] ?? $0 } }
     }
 
-    /// Points the toggle targets that the instance's layers took from the main component at the instance's own layers.
+    /// Points the interactions that the instance's layers took from the main component at the instance's own layers.
     private static func rewriteTargets(_ root: inout DesignNode) {
         let ids = instanceLayerIDs(root)
         func visit(_ layer: inout DesignNode) {
-            if !layer.overrides.contains("interaction"), case .toggleVisibility = layer.interaction {
-                let next = rewritten(layer.interaction, ids)
-                if next != layer.interaction { layer.interaction = next }
+            if !layer.overrides.contains("interaction"), !layer.interactions.isEmpty {
+                let next = rewritten(layer.interactions, ids)
+                if next != layer.interactions { layer.interactions = next }
             }
             for index in layer.children.indices { visit(&layer.children[index]) }
         }

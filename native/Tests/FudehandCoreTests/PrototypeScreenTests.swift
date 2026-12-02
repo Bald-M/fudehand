@@ -55,12 +55,12 @@ private let screens = """
     #expect(feed.scroll == .vertical && feed.children[1].fixedOnScroll)
     let card = feed.children[0].children[0]
     #expect(card.states == LayerStates(hover: LayerStyle(fill: gray), pressed: LayerStyle(opacity: 0.5)))
-    #expect(card.interaction == .openOverlay(destination: "menu", overlay: OverlaySettings(position: .belowTrigger), transition: PrototypeTransition()))
-    #expect(feed.children[0].children[1].interaction == .openOverlay(
+    #expect(card.interactions == [DesignInteraction(.openOverlay(destination: "menu", overlay: OverlaySettings(position: .belowTrigger), transition: PrototypeTransition()))])
+    #expect(feed.children[0].children[1].interactions == [DesignInteraction(.openOverlay(
         destination: "dialog", overlay: OverlaySettings(position: .center, background: dim, closeOnOutsideClick: false),
-        transition: PrototypeTransition(type: .dissolve, duration: 0.2)))
-    #expect(feed.children[0].children[2].interaction == .toggleVisibility(targets: ["panel-a", "panel-b"]))
-    #expect(document.nodes[1].children[0].interaction == .closeOverlay)
+        transition: PrototypeTransition(type: .dissolve, duration: 0.2)))])
+    #expect(feed.children[0].children[2].interactions == [DesignInteraction(.toggleVisibility(targets: ["panel-a", "panel-b"]))])
+    #expect(document.nodes[1].children[0].interactions == [DesignInteraction(.closeOverlay)])
     #expect(try DesignDocument.decode(try document.encoded()) == document)
     // Defaults are left out when written.
     let written = DesignJSON.object(document.nodes[1], includeImageData: false)
@@ -97,11 +97,11 @@ private let screens = """
 @Test func agentEditsMustPointAtExistingFramesAndLayers() throws {
     let document = try decode(screens)
     var toggle = DesignNode(id: "t", type: .rectangle)
-    toggle.interaction = .toggleVisibility(targets: ["panel-a", "nope"])
+    toggle.interactions = [DesignInteraction(.toggleVisibility(targets: ["panel-a", "nope"]))]
     #expect(message { try Prototype.checkDestinations(of: toggle, in: document) } == "Layer t: interaction.targets includes nope, which is not a layer")
-    toggle.interaction = .openOverlay(destination: "list", overlay: OverlaySettings(), transition: PrototypeTransition())
+    toggle.interactions = [DesignInteraction(.openOverlay(destination: "list", overlay: OverlaySettings(), transition: PrototypeTransition()))]
     #expect(message { try Prototype.checkDestinations(of: toggle, in: document) } == "Layer t: interaction.destination list is not a top-level frame")
-    toggle.interaction = .toggleVisibility(targets: ["panel-a"])
+    toggle.interactions = [DesignInteraction(.toggleVisibility(targets: ["panel-a"]))]
     #expect(message { try Prototype.checkDestinations(of: toggle, in: document) } == nil)
 }
 

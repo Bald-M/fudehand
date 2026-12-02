@@ -230,7 +230,7 @@ public struct LayerClipboard: Equatable {
             }
             var next = node
             next.id = renamed[node.id]!
-            if case .toggleVisibility(let targets) = node.interaction { next.interaction = .toggleVisibility(targets: targets.map { renamed[$0] ?? $0 }) }
+            next.interactions = node.interactions.compactMap { $0.retargeted { renamed[$0] ?? $0 } }
             let isRoot = !inInstance && node.instance != nil
             let relink = relink || (isRoot && node.instance.map(movedMains.contains) == true)
             if !inInstance && !isRoot {
@@ -261,13 +261,10 @@ public struct LayerClipboard: Equatable {
         let all = document.allIDs(), pasted = document
         for id in DesignDocument(nodes: copies).allIDs() where all.contains(id) {
             try document.update(id) { node in
-                switch node.interaction {
-                case .navigate(let destination, _), .openOverlay(let destination, _, _):
-                    if Prototype.frame(destination, in: pasted) == nil { node.interaction = nil }
-                case .toggleVisibility(let targets):
-                    let kept = targets.filter(all.contains)
-                    node.interaction = kept.isEmpty ? nil : .toggleVisibility(targets: kept)
-                case .back, .closeOverlay, nil: break
+                node.interactions = node.interactions.compactMap { interaction in
+                    if case .navigate(let destination, _) = interaction.action, Prototype.frame(destination, in: pasted) == nil { return nil }
+                    if case .openOverlay(let destination, _, _) = interaction.action, Prototype.frame(destination, in: pasted) == nil { return nil }
+                    return interaction.retargeted { all.contains($0) ? $0 : nil }
                 }
             }
         }

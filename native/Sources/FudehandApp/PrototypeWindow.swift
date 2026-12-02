@@ -83,9 +83,11 @@ final class PrototypeStageView: NSView {
     private let content = CALayer()
     private var shown = DesignRenderer()
     private var spare = DesignRenderer()
-    /// Each renderer's layer animations and text sequences, restarted whenever it brings a frame in.
+    /// Each renderer's layer animations, restarted whenever it brings a frame in.
     private var players: [ObjectIdentifier: LayerAnimationPlayer] = [:]
     private var player: PrototypePlayer?
+    /// Wakes up when a delay, the end of an animation, or a text sequence's next item is due.
+    private var timer: Timer?
     private var token: Int?
     private var document = DesignDocument()
     /// The layer answering a click under the pointer when the button went down; a click fires only when it comes up over the same layer.
@@ -122,8 +124,8 @@ final class PrototypeStageView: NSView {
     override func accessibilityLabel() -> String? { L("Prototype") }
 
     override func viewDidMoveToWindow() {
-        // Closing the window stops the loops and sequence timers; showing it again starts the frame's animations anew.
-        if window == nil { players.values.forEach { $0.stop() } } else if let player { bringIn(shown, player.current, after: 0) }
+        // Closing the window stops everything that runs or waits; showing it again starts the frames on show anew.
+        if window == nil { player?.cancel(); players.values.forEach { $0.stop() }; schedule() } else { restart() }
         window?.makeFirstResponder(self)
         rasterize()
     }
@@ -142,12 +144,38 @@ final class PrototypeStageView: NSView {
             spare.root.removeFromSuperlayer()
             animations(spare).stop()
             shown.root.removeAllAnimations()
-            if let player { bringIn(shown, player.current, after: 0) }
+            restart()
         }
         // Edits re-render the frame without restarting its animations; text sequences follow them.
-        if let player {
-            render(shown)
-            if let frame = Prototype.frame(player.current, in: document) { animations(shown).update(frame) }
+        render(shown)
+        schedule()
+    }
+
+    private func restart() {
+        player?.appear(at: CACurrentMediaTime(), in: document)
+        bringIn(shown)
+        schedule()
+    }
+
+    /// Performs what has come due and what is queued, then sets the timer for what comes next. Nothing is performed while a
+    /// transition plays; its end calls this again.
+    private func tick() {
+        player?.advance(to: CACurrentMediaTime(), in: document)
+        while let effect = player?.next(in: document) { perform(effect) }
+        schedule()
+    }
+
+    private func schedule() {
+        timer?.invalidate()
+        timer = nil
+        guard let due = player?.nextDue(in: document) else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: max(due - CACurrentMediaTime(), 0.01), repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.tick()
+                // A text sequence's next item.
+                self.render(self.shown)
+            }
         }
     }
 
@@ -158,23 +186,10 @@ final class PrototypeStageView: NSView {
         return created
     }
 
-    /// Shows frame `id` in `renderer` and starts its animations from the beginning; they begin after `wait` seconds, when the
-    /// transition bringing the frame in has finished.
-    private func bringIn(_ renderer: DesignRenderer, _ id: String, after wait: Double) {
-        let player = animations(renderer)
-        // Stopping would otherwise redraw the frame this renderer showed before.
-        player.redraw = {}
-        player.stop()
+    /// Shows the scene in `renderer`, with its animations from the beginning.
+    private func bringIn(_ renderer: DesignRenderer) {
+        animations(renderer).stop()
         render(renderer)
-        // Only the renderer on show follows its sequences; the one being left keeps its last look until it is removed.
-        player.redraw = { [weak self, unowned renderer] in
-            guard let self, self.shown === renderer else { return }
-            self.render(renderer)
-        }
-        guard let frame = Prototype.frame(id, in: document) else { return }
-        player.start(frame, after: wait)
-        // Sequences show their first item from the start.
-        if TextSequence.hasSequences(in: frame) { render(renderer) }
     }
 
     private func rasterize() {
@@ -191,10 +206,8 @@ final class PrototypeStageView: NSView {
                 styles[id] = style
             }
         }
-        var scene = player.scene(in: document, styles: styles)
-        // The frame on show runs its text sequences; overlays show their layers as designed.
-        if !scene.isEmpty { scene[0] = animations(renderer).playing(scene[0]) }
-        renderer.sync(scene)
+        renderer.sync(player.scene(in: document, styles: styles, sequencesAt: CACurrentMediaTime(), measure: TextMetrics.measure))
+        animations(renderer).sync(player.runs)
     }
 
     private func stagePoint(_ event: NSEvent) -> Point {
@@ -264,9 +277,11 @@ final class PrototypeStageView: NSView {
         pressedResponder = nil
         pressedStyled = nil
         pressedOutside = false
-        if fires, var player, let effect = player.click(at: stagePoint(event), in: document) {
-            self.player = player
-            perform(effect)
+        if fires {
+            // What is already due comes before the click.
+            tick()
+            if let effect = player?.click(at: stagePoint(event), in: document) { perform(effect) }
+            tick()
         }
         updateHover(event)
     }
@@ -292,24 +307,26 @@ final class PrototypeStageView: NSView {
             hovered = nil
             pressed = nil
             play(step)
-        case .toggle:
+        case .toggle, .play:
             render(shown)
         case .openOverlay(let overlay):
             render(shown)
             animate(overlay, opening: true)
         case .closeOverlay(let overlay):
             // While it animates, the player keeps the overlay in the scene, so renders in the meantime (hover, scrolling) keep it.
-            if player?.isTransitioning == true { animate(overlay, opening: false) } else { render(shown) }
+            if overlay.transition.animates { animate(overlay, opening: false) } else { render(shown) }
         }
     }
 
     /// Plays an overlay's transition: the overlay comes in from (or leaves towards) the edge its transition names, or fades, and
     /// its scrim fades. When it has finished closing, the scene is rendered without it.
     private func animate(_ overlay: PrototypeOverlay, opening: Bool) {
-        guard player?.isTransitioning == true else { return }
+        guard overlay.transition.animates else { return }
         guard let layer = shown.layer(for: overlay.frame), let stage = player.flatMap({ Prototype.frame($0.current, in: document) }) else {
             player?.finishTransition()
             render(shown)
+            // Not from inside the effect being performed.
+            DispatchQueue.main.async { [weak self] in self?.tick() }
             return
         }
         let transition = overlay.transition
@@ -324,6 +341,7 @@ final class PrototypeStageView: NSView {
             self.player?.finishTransition()
             // Finishing drops the closing overlay from the scene.
             if !opening { self.render(renderer) }
+            self.tick()
         }
         func animate(_ target: CALayer, _ key: String, hidden: Any, visible: Any) {
             let animation = CABasicAnimation(keyPath: key)
@@ -361,12 +379,12 @@ final class PrototypeStageView: NSView {
         arriving.root.removeAllAnimations()
         arriving.root.opacity = 1
         let transition = step.transition
-        bringIn(arriving, step.to, after: player?.isTransitioning == true ? transition.duration : 0)
+        bringIn(arriving)
         // A reversed dissolve or sheet takes the frame being left away from on top of the frame arriving.
         let leavingOnTop = step.reversed && (transition.type == .dissolve || transition.type == .sheet)
         if leavingOnTop { content.insertSublayer(arriving.root, below: leaving.root) } else { content.addSublayer(arriving.root) }
         moved(step.to)
-        guard player?.isTransitioning == true else { leaving.root.removeFromSuperlayer(); animations(leaving).stop(); return }
+        guard transition.animates else { leaving.root.removeFromSuperlayer(); animations(leaving).stop(); return }
 
         let size = [step.from, step.to].compactMap { Prototype.frame($0, in: document) }
             .reduce(CGSize.zero) { CGSize(width: max($0.width, $1.width), height: max($0.height, $1.height)) }
@@ -379,6 +397,7 @@ final class PrototypeStageView: NSView {
             arriving.root.removeAllAnimations()
             if self.shown !== leaving { leaving.root.removeFromSuperlayer(); self.animations(leaving).stop() }
             self.player?.finishTransition()
+            self.tick()
         }
         let timing = CAMediaTimingFunction(name: Self.timing(transition.easing))
         func animate(_ layer: CALayer, _ key: String, from: Any, to: Any) {

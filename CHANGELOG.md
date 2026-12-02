@@ -10,12 +10,17 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ## [Unreleased]
 
+### Added
+
+- Prototype interactions can be triggered by a click, after a delay, or when a layer's animation ends, a layer can have several, and the new *Play Animation* action plays layers' animations from the start. An animation can wait for an interaction to start it (*Inspector → Prototype → Animation → Starts*). The project file format moves to version 12 (#269).
+
 ### Changed
 
 - Large project files open faster and hold the main thread for less of the time: the file is read and checked off the main thread, the text a layout needs is measured in parallel and kept for documents with tens of thousands of texts, and an SVG image placed many times is parsed once and drawn once per size, also after a zoom. A design of more than 6,000 layers is built onto the canvas a part at a time, nearest the view first, so the editor shows at once and the rest fill in without freezing the App. On a 16,000-layer phone design, opening from the launch window drops from about 1.4 s before these changes to about 0.7 s, and the longest freeze from about 2.2 s to about 0.5 s, the time it takes to open the editor window for any document; `pnpm bench:native` now measures opening (#248).
 
 ### Fixed
 
+- Animations and text sequences play in prototype overlays and in layers that *Toggle Visibility* shows (#269).
 - Rebuilding Fudehand while it is running no longer overwrites the signed App in place, which could cause macOS to terminate it unexpectedly (#262).
 - Project files (`.fudehand`) show the Fudehand document icon in Finder instead of a blank page with their JSON text as the thumbnail, so they are easy to tell apart and double-click open in Fudehand (#254).
 - Opening a large design with many glass layers and layer blurs no longer keeps the system busy for half a minute or freezes the App for seconds at a time: until a top-level layer's canvas bitmap is drawn, the layer shows without its effects (#247).

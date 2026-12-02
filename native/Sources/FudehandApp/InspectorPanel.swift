@@ -239,7 +239,7 @@ private struct NodeInspector: View {
     var body: some View {
         header
         if page == .prototype {
-            interactionSection(node.interaction)
+            interactionSection(node.interactions)
             animationSection(node.animation)
         } else {
             designPage
@@ -602,10 +602,14 @@ private struct NodeInspector: View {
                     }
                 }
                 Picker(L("Type|animation"), selection: Binding(get: { animation.type }, set: { type in
-                    change { var next = LayerAnimation(type: type); next.delay = $0.delay; $0 = next }
+                    change { var next = LayerAnimation(type: type); next.delay = $0.delay; next.start = $0.start; $0 = next }
                 })) {
                     SwiftUI.Section(L("Entrance")) { ForEach(AnimationType.allCases.filter(\.isEntrance), id: \.self) { Text(Self.animationName($0)).tag($0) } }
                     SwiftUI.Section(L("Loop|animation")) { ForEach(AnimationType.allCases.filter { !$0.isEntrance }, id: \.self) { Text(Self.animationName($0)).tag($0) } }
+                }
+                Picker(L("Starts|animation"), selection: Binding(get: { animation.start }, set: { start in change { $0.start = start } })) {
+                    Text(L("When it appears")).tag(AnimationStart.appear)
+                    Text(L("By an interaction")).tag(AnimationStart.interaction)
                 }
                 if animation.type == .slideIn {
                     Picker(L("From|slide in"), selection: Binding(get: { animation.from }, set: { edge in change { $0.from = edge } })) {
@@ -651,7 +655,7 @@ private struct NodeInspector: View {
                             .popover(isPresented: $previewing, arrowEdge: .bottom) { AnimationPreview(node: node) }
                     }
                 }
-                Text(L("Plays when the layer's frame appears during playback: an entrance, or a loop such as a spinner."))
+                Text(L("Plays when the layer appears during playback, or when an interaction plays it: an entrance, or a loop such as a spinner."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -769,18 +773,45 @@ private struct NodeInspector: View {
         return (displayed.index.node(parent)?.scroll ?? .none) != .none
     }
 
-    private static func action(_ interaction: DesignInteraction) -> String {
-        switch interaction {
+    /// The layers whose animation an interaction can play or wait for: those in the top-level frame holding this layer, itself
+    /// included, that have one.
+    private var animatedLayers: [DesignNode] {
+        guard let top = displayed.index.ancestry(of: node.id).first.flatMap({ displayed.index.node($0) }) else { return [] }
+        var result: [DesignNode] = []
+        DesignDocument(nodes: [top]).forEach { if $0.animation != nil { result.append($0) } }
+        return result
+    }
+
+    private static func trigger(_ trigger: InteractionTrigger) -> String {
+        switch trigger {
+        case .click: return "click"
+        case .delay: return "after-delay"
+        case .animationEnd: return "animation-end"
+        }
+    }
+
+    /// The trigger a newly chosen one starts with; nil when there is no animation to wait for.
+    private func trigger(for trigger: String) -> InteractionTrigger? {
+        switch trigger {
+        case "click": return .click
+        case "after-delay": return .delay(1)
+        default: return animatedLayers.first.map { .animationEnd(layer: $0.id) }
+        }
+    }
+
+    private static func action(_ action: InteractionAction) -> String {
+        switch action {
         case .navigate: return "navigate"
         case .back: return "back"
         case .openOverlay: return "open-overlay"
         case .closeOverlay: return "close-overlay"
         case .toggleVisibility: return "toggle-visibility"
+        case .playAnimation: return "play-animation"
         }
     }
 
-    /// The interaction a newly chosen action starts with; nil when it has nothing to point at.
-    private func interaction(for action: String) -> DesignInteraction? {
+    /// What a newly chosen action starts with; nil when it has nothing to point at.
+    private func action(for action: String) -> InteractionAction? {
         switch action {
         case "back": return .back
         case "close-overlay": return .closeOverlay
@@ -791,15 +822,24 @@ private struct NodeInspector: View {
                 .openOverlay(destination: $0, overlay: OverlaySettings(background: DesignColor(r: 0, g: 0, b: 0, a: 0.4)),
                              transition: PrototypeTransition(type: .dissolve))
             }
+        case "play-animation": return animatedLayers.first.map { .playAnimation(targets: [$0.id]) }
         default: return toggleCandidates.first.map { .toggleVisibility(targets: [$0.id]) }
         }
     }
 
-    private func setInteraction(_ interaction: DesignInteraction, coalescing key: String? = nil) {
-        update("Change Interaction", key) { $0.interaction = interaction }
+    private func setAction(_ index: Int, _ action: InteractionAction, coalescing key: String? = nil) {
+        update("Change Interaction", key.map { "interaction.\(index).\($0)" }) { node in
+            if node.interactions.indices.contains(index) { node.interactions[index].action = action }
+        }
     }
 
-    private func interactionSection(_ interaction: DesignInteraction?) -> some View {
+    private func setTrigger(_ index: Int, _ trigger: InteractionTrigger) {
+        update("Change Interaction") { node in
+            if node.interactions.indices.contains(index) { node.interactions[index].trigger = trigger }
+        }
+    }
+
+    private func interactionSection(_ interactions: [DesignInteraction]) -> some View {
         InspectorSection(L("Prototype")) {
             if node.type == .frame {
                 Picker(L("Scrolling"), selection: Binding(get: { node.scroll }, set: { v in update("Change Scrolling") { $0.scroll = v } })) {
@@ -811,56 +851,86 @@ private struct NodeInspector: View {
             if inScrollingFrame || node.fixedOnScroll {
                 Toggle(L("Fix position when scrolling"), isOn: Binding(get: { node.fixedOnScroll }, set: { v in update("Change Scrolling") { $0.fixedOnScroll = v } }))
             }
-            if let interaction {
-                Text(L("On click")).foregroundStyle(.secondary)
-                Picker(L("Action"), selection: Binding(get: { Self.action(interaction) }, set: { action in
-                    if let next = self.interaction(for: action) { setInteraction(next) }
-                })) {
-                    Text(L("Navigate to|prototype")).tag("navigate")
-                    Text(L("Back|prototype")).tag("back")
-                    Text(L("Open Overlay")).tag("open-overlay")
-                    Text(L("Close Overlay")).tag("close-overlay")
-                    Text(L("Toggle Visibility")).tag("toggle-visibility")
-                }
-                switch interaction {
-                case .navigate(let destination, let transition):
-                    destinationPicker(destination) { .navigate(destination: $0, transition: transition) }
-                    transitionControls(transition) { .navigate(destination: destination, transition: $0) }
-                case .openOverlay(let destination, let overlay, let transition):
-                    destinationPicker(destination) { .openOverlay(destination: $0, overlay: overlay, transition: transition) }
-                    overlayControls(overlay) { .openOverlay(destination: destination, overlay: $0, transition: transition) }
-                    transitionControls(transition) { .openOverlay(destination: destination, overlay: overlay, transition: $0) }
-                case .toggleVisibility(let targets):
-                    toggleControls(targets)
-                case .back, .closeOverlay:
-                    EmptyView()
-                }
-                Button(L("Remove Interaction")) { update("Remove Interaction") { $0.interaction = nil } }
-            } else {
-                Button(L("Add Interaction")) {
-                    update("Add Interaction") { $0.interaction = otherFrame.map { .navigate(destination: $0, transition: PrototypeTransition()) } ?? .back }
-                }
-                Text(L("Clicking this layer during playback goes to another frame or back, opens or closes an overlay, or shows and hides layers."))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            ForEach(Array(interactions.enumerated()), id: \.offset) { index, interaction in
+                interactionControls(index, interaction)
+                Divider()
             }
+            Button(L("Add Interaction")) {
+                update("Add Interaction") {
+                    $0.interactions.append(DesignInteraction(otherFrame.map { .navigate(destination: $0, transition: PrototypeTransition()) } ?? .back))
+                }
+            }
+            Text(interactions.isEmpty
+                 ? L("A click, a delay, or the end of an animation goes to another frame or back, opens or closes an overlay, shows and hides layers, or plays animations.")
+                 : L("Interactions with the same trigger are performed in this order."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             stateControls(L("While hovered"), L("Add Hover State"), node.states?.hover, key: "hover") { $0.hover = $1 }
             stateControls(L("While pressed"), L("Add Pressed State"), node.states?.pressed, key: "pressed") { $0.pressed = $1 }
         }
     }
 
-    private func destinationPicker(_ destination: String, _ make: @escaping (String) -> DesignInteraction) -> some View {
-        Picker(L("Destination"), selection: Binding(get: { destination }, set: { setInteraction(make($0)) })) {
+    @ViewBuilder
+    private func interactionControls(_ index: Int, _ interaction: DesignInteraction) -> some View {
+        Picker(L("Trigger"), selection: Binding(get: { Self.trigger(interaction.trigger) }, set: { trigger in
+            if let next = self.trigger(for: trigger) { setTrigger(index, next) }
+        })) {
+            Text(L("On click")).tag("click")
+            Text(L("After delay")).tag("after-delay")
+            Text(L("Animation ends")).tag("animation-end")
+        }
+        switch interaction.trigger {
+        case .click: EmptyView()
+        case .delay(let seconds):
+            NumberField(label: L("Delay (s)"), value: seconds, minimum: 0) { setTrigger(index, .delay(min($0, InteractionTrigger.maximumDelay))) }
+        case .animationEnd(let layer):
+            Picker(L("Layer"), selection: Binding(get: { layer }, set: { setTrigger(index, .animationEnd(layer: $0)) })) {
+                ForEach(animatedLayers) { Text($0.name).tag($0.id) }
+                if !animatedLayers.contains(where: { $0.id == layer }) { Text(displayed.index.node(layer)?.name ?? L("Missing layer")).tag(layer) }
+            }
+        }
+        Picker(L("Action"), selection: Binding(get: { Self.action(interaction.action) }, set: { action in
+            if let next = self.action(for: action) { setAction(index, next) }
+        })) {
+            Text(L("Navigate to|prototype")).tag("navigate")
+            Text(L("Back|prototype")).tag("back")
+            Text(L("Open Overlay")).tag("open-overlay")
+            Text(L("Close Overlay")).tag("close-overlay")
+            Text(L("Toggle Visibility")).tag("toggle-visibility")
+            Text(L("Play Animation")).tag("play-animation")
+        }
+        switch interaction.action {
+        case .navigate(let destination, let transition):
+            destinationPicker(index, destination) { .navigate(destination: $0, transition: transition) }
+            transitionControls(index, transition) { .navigate(destination: destination, transition: $0) }
+        case .openOverlay(let destination, let overlay, let transition):
+            destinationPicker(index, destination) { .openOverlay(destination: $0, overlay: overlay, transition: transition) }
+            overlayControls(index, overlay) { .openOverlay(destination: destination, overlay: $0, transition: transition) }
+            transitionControls(index, transition) { .openOverlay(destination: destination, overlay: overlay, transition: $0) }
+        case .toggleVisibility(let targets):
+            targetControls(index, L("Shows the hidden and hides the shown among:"), targets, toggleCandidates) { .toggleVisibility(targets: $0) }
+        case .playAnimation(let targets):
+            targetControls(index, L("Plays from the start the animation of:"), targets, animatedLayers) { .playAnimation(targets: $0) }
+        case .back, .closeOverlay:
+            EmptyView()
+        }
+        Button(L("Remove Interaction")) {
+            update("Remove Interaction") { node in if node.interactions.indices.contains(index) { node.interactions.remove(at: index) } }
+        }
+    }
+
+    private func destinationPicker(_ index: Int, _ destination: String, _ make: @escaping (String) -> InteractionAction) -> some View {
+        Picker(L("Destination"), selection: Binding(get: { destination }, set: { setAction(index, make($0)) })) {
             ForEach(destinations) { Text($0.name).tag($0.id) }
             if !destinations.contains(where: { $0.id == destination }) { Text(L("Missing frame")).tag(destination) }
         }
     }
 
     @ViewBuilder
-    private func transitionControls(_ transition: PrototypeTransition, _ make: @escaping (PrototypeTransition) -> DesignInteraction) -> some View {
+    private func transitionControls(_ index: Int, _ transition: PrototypeTransition, _ make: @escaping (PrototypeTransition) -> InteractionAction) -> some View {
         Picker(L("Transition"), selection: Binding(get: { transition.type }, set: { type in
             var next = transition
             next.type = type
-            setInteraction(make(next))
+            setAction(index, make(next))
         })) {
             ForEach(TransitionType.allCases, id: \.self) { Text(Self.transitionName($0)).tag($0) }
         }
@@ -868,12 +938,12 @@ private struct NodeInspector: View {
             NumberField(label: L("Duration (s)"), value: transition.duration, minimum: 0) { seconds in
                 var next = transition
                 next.duration = min(seconds, PrototypeTransition.maximumDuration)
-                setInteraction(make(next))
+                setAction(index, make(next))
             }
             Picker(L("Easing"), selection: Binding(get: { transition.easing }, set: { easing in
                 var next = transition
                 next.easing = easing
-                setInteraction(make(next))
+                setAction(index, make(next))
             })) {
                 Text(L("Linear")).tag(TransitionEasing.linear)
                 Text(L("Ease In")).tag(TransitionEasing.easeIn)
@@ -884,11 +954,11 @@ private struct NodeInspector: View {
     }
 
     @ViewBuilder
-    private func overlayControls(_ overlay: OverlaySettings, _ make: @escaping (OverlaySettings) -> DesignInteraction) -> some View {
+    private func overlayControls(_ index: Int, _ overlay: OverlaySettings, _ make: @escaping (OverlaySettings) -> InteractionAction) -> some View {
         Picker(L("Position|overlay"), selection: Binding(get: { overlay.position }, set: { position in
             var next = overlay
             next.position = position
-            setInteraction(make(next))
+            setAction(index, make(next))
         })) {
             Text(L("Center|overlay position")).tag(OverlayPosition.center)
             Text(L("Bottom|overlay position")).tag(OverlayPosition.bottom)
@@ -898,44 +968,45 @@ private struct NodeInspector: View {
             ColorField(label: L("Background"), color: background, removeLabel: L("Remove background"), remove: {
                 var next = overlay
                 next.background = nil
-                setInteraction(make(next))
+                setAction(index, make(next))
             }) { color in
                 var next = overlay
                 next.background = color
                 // A drag in the color picker is one undo step.
-                setInteraction(make(next), coalescing: "interaction.overlay.background")
+                setAction(index, make(next), coalescing: "overlay.background")
             }
         } else {
             Button(L("Add Background")) {
                 var next = overlay
                 next.background = DesignColor(r: 0, g: 0, b: 0, a: 0.4)
-                setInteraction(make(next))
+                setAction(index, make(next))
             }
         }
         Toggle(L("Close when clicking outside"), isOn: Binding(get: { overlay.closeOnOutsideClick }, set: { value in
             var next = overlay
             next.closeOnOutsideClick = value
-            setInteraction(make(next))
+            setAction(index, make(next))
         }))
     }
 
     @ViewBuilder
-    private func toggleControls(_ targets: [String]) -> some View {
-        Text(L("Shows the hidden and hides the shown among:")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    private func targetControls(_ index: Int, _ title: String, _ targets: [String], _ candidates: [DesignNode],
+                                _ make: @escaping ([String]) -> InteractionAction) -> some View {
+        Text(title).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         ForEach(targets, id: \.self) { id in
             HStack {
                 Text(displayed.index.node(id)?.name ?? L("Missing layer")).lineLimit(1)
                 Spacer()
                 if targets.count > 1 {
-                    Button { setInteraction(.toggleVisibility(targets: targets.filter { $0 != id })) } label: { Image(systemName: "minus").iconHitTarget() }
+                    Button { setAction(index, make(targets.filter { $0 != id })) } label: { Image(systemName: "minus").iconHitTarget() }
                         .buttonStyle(.borderless).help(L("Remove layer")).accessibilityLabel(L("Remove layer"))
                 }
             }
         }
-        let available = toggleCandidates.filter { !targets.contains($0.id) }
+        let available = candidates.filter { !targets.contains($0.id) }
         Menu(L("Add Layer")) {
             ForEach(available) { candidate in
-                Button(candidate.name) { setInteraction(.toggleVisibility(targets: targets + [candidate.id])) }
+                Button(candidate.name) { setAction(index, make(targets + [candidate.id])) }
             }
         }
         .disabled(available.isEmpty)

@@ -1,0 +1,50 @@
+import AppKit
+import FudehandCore
+import Testing
+@testable import FudehandApp
+
+/// Started animations and timed interactions in the prototype window (#269).
+
+@Test @MainActor func startedAnimationsWaitPlayRestartAndGo() throws {
+    var node = DesignNode(id: "a", type: .rectangle)
+    node.animation = LayerAnimation(type: .fadeIn)
+    let renderer = DesignRenderer()
+    renderer.sync([node])
+    let player = LayerAnimationPlayer(renderer: renderer)
+    let layer = try #require(renderer.layer(for: "a"))
+    func run(_ start: Double?) -> [String: AnimationRun] { ["a": AnimationRun(animation: node.animation!, start: start, frame: "f")] }
+    let now = CACurrentMediaTime()
+    player.sync(run(nil))
+    // Waiting: it begins far in the future, and its backwards fill shows the starting state.
+    let waiting = try #require(layer.animation(forKey: LayerAnimationPlayer.key))
+    #expect(waiting.beginTime > now + 1000 && waiting.fillMode == .backwards)
+    player.sync(run(now))
+    #expect(layer.animation(forKey: LayerAnimationPlayer.key)?.beginTime == now)
+    player.sync(run(now + 1))
+    #expect(layer.animation(forKey: LayerAnimationPlayer.key)?.beginTime == now + 1)
+    player.sync([:])
+    #expect(layer.animation(forKey: LayerAnimationPlayer.key) == nil)
+}
+
+@Test @MainActor func theStagePerformsTimedInteractionsUntilItsWindowCloses() async throws {
+    let document = try DesignDocument.decode(Data("""
+    {"format":"fudehand.design","version":12,"nodes":[
+      {"id":"a","type":"frame","interaction":{"trigger":"after-delay","delay":0.05,"action":"navigate","destination":"b","transition":{"type":"dissolve","duration":0.05}}},
+      {"id":"b","type":"frame","children":[{"id":"bar","type":"rectangle","animation":{"type":"fade-in","duration":0.05},
+        "interaction":{"trigger":"animation-end","layer":"bar","action":"navigate","destination":"c"}}]},
+      {"id":"c","type":"frame","interaction":{"trigger":"after-delay","delay":0.3,"action":"navigate","destination":"a"}}]}
+    """.utf8))
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    let stage = PrototypeStageView()
+    var shown: [String] = []
+    stage.moved = { shown.append($0) }
+    stage.show(document, request: PrototypeRequest(start: "a", token: 1))
+    window.contentView = stage
+    for _ in 0..<200 where shown.last != "c" { try await Task.sleep(for: .milliseconds(20)) }
+    #expect(shown.suffix(2) == ["b", "c"])
+    window.contentView = nil
+    let left = shown
+    try await Task.sleep(for: .milliseconds(500))
+    #expect(shown == left)
+}

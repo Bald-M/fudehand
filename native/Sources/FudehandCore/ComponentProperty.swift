@@ -105,7 +105,7 @@ public struct ComponentProperty: Sendable {
             plain("width", \DesignNode.width), plain("height", \DesignNode.height), plain("visible", \DesignNode.visible),
             plain("locked", \DesignNode.locked), plain("opacity", \DesignNode.opacity), plain("fill", \DesignNode.fill),
             plain("cornerRadius", \DesignNode.cornerRadius), plain("clipsContent", \DesignNode.clipsContent),
-            plain("interaction", \DesignNode.interaction), plain("scroll", \DesignNode.scroll),
+            plain("interaction", \DesignNode.interactions), plain("scroll", \DesignNode.scroll),
             plain("fixedOnScroll", \DesignNode.fixedOnScroll), plain("states", \DesignNode.states),
             plain("animation", \DesignNode.animation), plain("effects", \DesignNode.effects),
             plain("layoutGuides", \DesignNode.layoutGuides),
