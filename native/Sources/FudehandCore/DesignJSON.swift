@@ -4,14 +4,14 @@ import ImageIO
 /// The single conversion and validation between design nodes and JSON: reading project files and the Agent creating and updating layers all go through here.
 public enum DesignJSON {
     static let nodeKeys: Set<String> = ["id", "type", "name", "x", "y", "width", "height", "visible", "locked", "opacity", "fill",
-                                        "stroke", "cornerRadius", "clipsContent", "sizing", "text", "image", "icon", "layout", "interaction", "animation",
+                                        "stroke", "cornerRadius", "clipsContent", "sizing", "text", "image", "icon", "table", "layout", "interaction", "animation",
                                         "scroll", "fixedOnScroll", "states", "versionSnapshot", "layoutGuides", "effects", "children",
                                         "component", "instance", "source", "overrides", "componentSet", "variant"]
     /// The component fields: read from files and the clipboard, but never changed by an update.
     public static let componentKeys: Set<String> = ["component", "instance", "source", "overrides", "componentSet", "variant"]
     /// The nested objects that are merged field by field on update. `interaction`, `animation`, `states`, `effects`, and `text.sequence` are
     /// not among them, nor is the `layoutGuides` array: an update replaces them whole.
-    static let nestedKeys: Set<String> = ["stroke", "sizing", "text", "image", "icon", "layout", "padding", "versionSnapshot"]
+    static let nestedKeys: Set<String> = ["stroke", "sizing", "text", "image", "icon", "table", "layout", "padding", "versionSnapshot"]
 
     /// The upper limit on the absolute value of every numeric field.
     public static let maximumMagnitude = 1_000_000.0
@@ -132,6 +132,7 @@ public enum DesignJSON {
         try unsupported("text", type == .text)
         try unsupported("image", type == .image)
         try unsupported("icon", type == .icon)
+        try unsupported("table", type == .entityTable)
         try unsupported("versionSnapshot", type == .image)
         try unsupported("effects", type.hasEffects)
 
@@ -186,6 +187,10 @@ public enum DesignJSON {
                 throw reader.fail("icon.name must be <library>/<name> with library one of \(IconLibrary.allCases.map(\.rawValue).joined(separator: ", ")); got \(name)")
             }
             node.icon = DesignIcon(name: name, color: try icon.color("color", default: .black)!)
+        }
+        if type == .entityTable {
+            guard let table = try reader.child("table") else { throw reader.fail("entity-table layer is missing table") }
+            node.table = try entityTable(table)
         }
         if let layout = try reader.child("layout") {
             try layout.checkKeys(["direction", "spacing", "padding", "align", "crossAlign"])
@@ -532,6 +537,7 @@ public enum DesignJSON {
                                "fit": image.fit.rawValue]
         }
         if let icon = node.icon { object["icon"] = ["name": icon.name, "color": icon.color.hex] }
+        if let table = node.table { object["table"] = entityTableObject(table) }
         if let layout = node.layout {
             object["layout"] = ["direction": layout.direction.rawValue, "spacing": layout.spacing,
                                 "padding": ["top": layout.padding.top, "right": layout.padding.right,
@@ -650,6 +656,10 @@ public enum DesignJSON {
             object["effects"] = effects
         }
         var next = try self.node(from: object)
+        // An entity table's height follows its row height, so a height on its own sets the row height.
+        if let height = changes["height"], !(height is NSNull), (changes["table"] as? [String: Any])?["rowHeight"] == nil {
+            next.setHeight(next.height)
+        }
         next.children = node.children
         node = next
     }

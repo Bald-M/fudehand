@@ -10,6 +10,10 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ## [Unreleased]
 
+### Added
+
+- Entity tables for ER diagrams: the bottom toolbar's *Insert Entity Table* offers four presets of a new layer with a title bar and field rows (key, name, data type). Double-click a cell to edit it, move with Tab and Return, insert and delete rows, collapse the table, and set its columns, row height, and colors in the properties panel; Agents use `design_create_node` and `design_update_node` with `table`. The format version becomes 12 (#266).
+
 ### Changed
 
 - Large project files open faster and hold the main thread for less of the time: the file is read and checked off the main thread, the text a layout needs is measured in parallel and kept for documents with tens of thousands of texts, and an SVG image placed many times is parsed once and drawn once per size, also after a zoom. A design of more than 6,000 layers is built onto the canvas a part at a time, nearest the view first, so the editor shows at once and the rest fill in without freezing the App. On a 16,000-layer phone design, opening from the launch window drops from about 1.4 s before these changes to about 0.7 s, and the longest freeze from about 2.2 s to about 0.5 s, the time it takes to open the editor window for any document; `pnpm bench:native` now measures opening (#248).

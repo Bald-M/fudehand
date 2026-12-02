@@ -144,6 +144,13 @@ A component set is a frame holding the variants of one component — a button's 
 
 - ⌘Z / ⇧⌘Z undo and redo changes to the design document; human and Agent changes share one history. When a text field has focus, these go to the text field. Creating or opening a file clears the history.
 
+**Entity tables**
+
+- An entity table (实体表) is a layer for ER diagrams: a title bar with the layer's name over field rows with a key, a name, and a data type column. The bottom toolbar's *Insert Entity Table* (插入实体表) button offers *Entity*, *Entity with Keys*, *Entity with Types*, and *Entity with Keys and Types*, which differ in the columns shown.
+- Every row and the title bar have the same height, so the table's height follows its rows. Resizing the table, or typing its height, changes the row height (12–200); the dividers follow the layer's stroke. Auto layout never stretches its height. Collapsing shows only the title bar and expanding restores the rows as they were.
+- Double-clicking a cell of the selected table edits it in place. Tab and Shift-Tab move to the next and previous cell, Return to the same column of the row below, and Escape drops the text typed in that cell. Each committed cell is one undo step. In the key column only *PK*, *FK*, or nothing is taken; the title bar renames the layer.
+- Clicking a row of the selected table chooses it (highlighted on the canvas and in the properties panel); *Insert Above*, *Insert Below*, and *Delete Field* act on it. The properties panel's *Entity Table* section also sets the number of fields, the shown columns, the row height, and the colors.
+
 ## Panels
 
 - **Layers panel** (left sidebar): a hierarchy tree with upper layers first. Pressing a row selects it at once, without waiting for the mouse button to come up; ⌘-click adds or removes, Shift-click adds; double-click to rename. Hovering a row tints it and outlines its layer on the canvas, and hovering a layer on the canvas tints its row; the eye and lock buttons toggle visibility and locking; the context menu can move a layer up or down one level, bring it to the front or send it to the back, zoom to the layer, or delete it.

@@ -14,6 +14,12 @@ protocol CanvasHost: AnyObject {
     func canvasCreate(_ type: NodeType, in rect: Rect, clicked: Bool)
     func canvasNudge(_ ids: Set<String>, by delta: Point)
     func canvasDelete(_ ids: Set<String>)
+    /// A field row of a selected entity table was pressed (nil: its title bar).
+    func canvasSelectField(_ table: String, _ field: String?)
+    /// The field row to highlight.
+    var canvasSelectedField: (table: String, field: String)? { get }
+    /// A cell of an entity table was edited on the canvas.
+    func canvasEditCell(_ table: String, _ cell: EntityTable.Cell, _ text: String)
     func canvasToolChanged(_ tool: CanvasTool)
     func canvasCommand(_ command: CanvasCommand)
     func canvasFocus(_ id: String)
@@ -111,6 +117,7 @@ final class FudehandCanvasView: NSView {
     private var lastReportedSize = CGSize.zero
     private(set) var annotation: AnnotationTarget?
     private var annotationPopover: NSPopover?
+    private(set) var cellEditor: EntityTableEditor?
     var activeDisplayLink: CADisplayLink?
     var frameLog = FrameIntervalLog()
 
@@ -398,7 +405,8 @@ final class FudehandCanvasView: NSView {
         case nil: break
         }
         overlay.render(viewport: liveViewport, index: index, selection: selection, hover: hover,
-                       marquee: marquee, guides: guides, handlesFor: handleTarget, markers: markers, expanded: expanded)
+                       marquee: marquee, guides: guides, handlesFor: handleTarget, markers: markers, expanded: expanded, fieldRow: selectedFieldRow())
+        cellEditor?.place()
         // The popover follows its marker while the canvas pans and zooms; AppKit throws if it is moved while not on screen.
         if let popover = annotationPopover, popover.isShown, let rect = annotationAnchorRect(visible), popover.positioningRect != rect {
             popover.positioningRect = rect
@@ -504,8 +512,34 @@ final class FudehandCanvasView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { annotationPopover != nil }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        bounds.contains(convert(point, from: superview)) ? self : nil
+        guard bounds.contains(convert(point, from: superview)) else { return nil }
+        if let field = cellEditor?.field, field.frame.contains(convert(point, from: superview)) {
+            return field.hitTest(convert(point, from: superview))
+        }
+        return self
     }
+
+    // MARK: Entity tables
+
+    /// The canvas rectangle of the chosen field row.
+    private func selectedFieldRow() -> Rect? {
+        guard let chosen = host?.canvasSelectedField, let node = index.node(chosen.table), let world = index.worldRect(chosen.table),
+              let row = node.table?.rowRect(chosen.field, width: node.width) else { return nil }
+        return Rect(x: world.x, y: world.y + row.y, width: row.width, height: row.height)
+    }
+
+    /// The cell of an entity table at a point in canvas coordinates.
+    private func cell(of id: String, at point: Point) -> EntityTable.Cell? {
+        guard let node = index.node(id), let world = index.worldRect(id) else { return nil }
+        return node.table?.cell(at: Point(x: point.x - world.x, y: point.y - world.y), width: node.width)
+    }
+
+    func editCell(of id: String, at point: Point) {
+        guard let cell = cell(of: id, at: point) else { return }
+        cellEditor = EntityTableEditor(table: id, cell: cell, canvas: self)
+    }
+
+    func cellEditorEnded() { cellEditor = nil }
 
     private func interactionContext() -> InteractionContext {
         var rects: [String: Rect] = [:]
@@ -567,6 +601,11 @@ final class FudehandCanvasView: NSView {
         let effects = interaction.pointerDown(at: point, hit: hit, button: button, modifiers: modifiers(event),
                                               clickCount: event.clickCount, context: interactionContext())
         if wasBusy { settlePan() }
+        // A press on an already selected entity table chooses the row under it.
+        if button == .primary, tool == .move, !spaceHeld, event.clickCount == 1, case .node(let id) = hit, selection == [id],
+           let cell = cell(of: id, at: worldPoint(screen)) {
+            if case .field(let field, _) = cell { host?.canvasSelectField(id, field) } else { host?.canvasSelectField(id, nil) }
+        }
         apply(effects)
     }
 
@@ -661,7 +700,8 @@ final class FudehandCanvasView: NSView {
             case .focus(let id):
                 host?.canvasFocus(id)
             case .enter(let id, let point):
-                if let child = DesignHitTest.enter(id, at: point, in: document) { report([child]) }
+                if index.node(id)?.type == .entityTable { editCell(of: id, at: point) }
+                else if let child = DesignHitTest.enter(id, at: point, in: document) { report([child]) }
             case .create(let type, let rect, let clicked):
                 host?.canvasCreate(type, in: rect, clicked: clicked)
             case .toggleAnnotation(let id):

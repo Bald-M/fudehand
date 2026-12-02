@@ -33,6 +33,8 @@ final class FudehandStore: ObservableObject {
     var selection: Set<String> { layerSelection.ids }
     /// The layer under the pointer, shared by the canvas and the layers panel.
     let hover = LayerHover()
+    /// The chosen field row of the selected entity table.
+    @Published private(set) var selectedField: (table: String, field: String)?
     @Published var tool: CanvasTool = .move
     /// The annotation expanded on the canvas; set through `expandAnnotation`.
     @Published var annotation: AnnotationTarget?
@@ -232,6 +234,7 @@ final class FudehandStore: ObservableObject {
     func setSelection(_ ids: Set<String>) {
         guard ids != selection else { return }
         layerSelection.ids = ids
+        if let field = selectedField, ids != [field.table] { selectedField = nil }
         canvas?.setSelection(ids)
     }
 
@@ -256,7 +259,7 @@ final class FudehandStore: ObservableObject {
         case .frame: node.fill = .white
         case .rectangle, .ellipse: node.fill = try? DesignColor(hex: "#D9D9D9")
         case .text: node.text = DesignText(content: L("Text"), fontSize: 16, autoResize: clicked ? .widthAndHeight : .height)
-        case .image, .icon, .group: break
+        case .image, .icon, .entityTable, .group: break
         }
         return node
     }
@@ -310,6 +313,58 @@ final class FudehandStore: ObservableObject {
             setSelection([id])
         } catch {
             alert = error.localizedDescription
+        }
+    }
+
+    /// Inserts an entity table, placed as Insert Image places an image, and selects it.
+    func insertEntityTable(_ preset: EntityPreset) {
+        var table = preset.table
+        table.headerFill = EntityTable.defaultHeaderFill
+        let place = insertionPlacement(width: EntityTable.defaultWidth, height: table.height)
+        let id = DesignDocument.newID(existing: editor.document.allIDs())
+        var node = DesignNode(id: id, type: .entityTable, x: place.x, y: place.y, width: EntityTable.defaultWidth, height: table.height)
+        node.table = table
+        node.fill = .white
+        node.stroke = DesignStroke(color: DesignColor(r: 0.6, g: 0.64, b: 0.7), width: 1)
+        do {
+            try perform("Insert Entity Table") { try $0.insert(node, parent: place.parent, index: nil) }
+            setSelection([id])
+        } catch {
+            alert = error.localizedDescription
+        }
+    }
+
+    /// Chooses a field row of an entity table (nil for none); it is shown on the canvas and in the properties panel.
+    func selectField(_ table: String, _ field: String?) {
+        let next = field.map { (table: table, field: $0) }
+        guard next?.table != selectedField?.table || next?.field != selectedField?.field else { return }
+        selectedField = next
+        canvas?.refreshOverlay()
+    }
+
+    /// Inserts an empty field row, as one undo step, and chooses it.
+    func insertField(in table: String, at row: Int) {
+        var id: String?
+        updateNode(table, "Insert Field") { id = $0.table?.insertField(at: row) }
+        if let id { selectField(table, id) }
+    }
+
+    func deleteField(_ field: String, in table: String) {
+        updateNode(table, "Delete Field") { $0.table?.fields.removeAll { $0.id == field } }
+        selectField(table, nil)
+    }
+
+    func canvasSelectField(_ table: String, _ field: String?) { selectField(table, field) }
+
+    var canvasSelectedField: (table: String, field: String)? { selectedField }
+
+    func canvasEditCell(_ table: String, _ cell: EntityTable.Cell, _ text: String) {
+        switch cell {
+        case .title:
+            let name = text.trimmingCharacters(in: .whitespaces)
+            if !name.isEmpty { updateNode(table, "Rename Layer") { $0.name = name } }
+        case .field(let id, let column):
+            updateNode(table, "Edit Field") { $0.table?.setText(text, id, column) }
         }
     }
 
@@ -832,7 +887,9 @@ extension FudehandStore: CanvasHost {
                 node.x += rect.x - current.x
                 node.y += rect.y - current.y
                 node.width = rect.width
-                node.height = rect.height
+                node.setHeight(rect.height)
+                // A row height at its limit stops the dragged edge, not the opposite one.
+                if rect.y != current.y { node.y += rect.height - node.height }
                 if widthChanged { node.sizing.horizontal = .fixed }
                 if heightChanged { node.sizing.vertical = .fixed }
                 if node.text != nil {

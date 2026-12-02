@@ -132,6 +132,16 @@ public struct ComponentProperty: Sendable {
             optionalField("icon", "name", \DesignNode.icon, \DesignIcon.name),
             optionalField("icon", "color", \DesignNode.icon, \DesignIcon.color),
         ])
+        table += optionalObject("table", \DesignNode.table, fields: [
+            optionalField("table", "fields", \DesignNode.table, \EntityTable.fields),
+            optionalField("table", "rowHeight", \DesignNode.table, \EntityTable.rowHeight),
+            optionalField("table", "collapsed", \DesignNode.table, \EntityTable.collapsed),
+            optionalField("table", "showKeys", \DesignNode.table, \EntityTable.showKeys),
+            optionalField("table", "showTypes", \DesignNode.table, \EntityTable.showTypes),
+            optionalField("table", "color", \DesignNode.table, \EntityTable.color),
+            optionalField("table", "headerFill", \DesignNode.table, \EntityTable.headerFill),
+            optionalField("table", "stripeFill", \DesignNode.table, \EntityTable.stripeFill),
+        ])
         table += optionalObject("layout", \DesignNode.layout, fields: [
             optionalField("layout", "direction", \DesignNode.layout, \AutoLayout.direction),
             optionalField("layout", "spacing", \DesignNode.layout, \AutoLayout.spacing),

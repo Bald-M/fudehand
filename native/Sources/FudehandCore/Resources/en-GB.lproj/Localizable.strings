@@ -628,3 +628,25 @@
 "Property Name" = "Property Name";
 "Property %d" = "Property %d";
 "Mixed" = "Mixed";
+
+"Entity Table" = "Entity Table";
+"Insert Entity Table" = "Insert Entity Table";
+"Entity" = "Entity";
+"Entity with Keys" = "Entity with Keys";
+"Entity with Types" = "Entity with Types";
+"Entity with Keys and Types" = "Entity with Keys and Types";
+"Collapsed" = "Collapsed";
+"Show keys" = "Show keys";
+"Show types" = "Show types";
+"Row height" = "Row height";
+"Title bar fill" = "Title bar fill";
+"Alternate row fill" = "Alternate row fill";
+"Field count" = "Field count";
+"Select field %@" = "Select field %@";
+"Key|field" = "Key";
+"Field name" = "Field name";
+"Data type" = "Data type";
+"Insert Above" = "Insert Above";
+"Insert Below" = "Insert Below";
+"Delete Field" = "Delete Field";
+"Field cell" = "Field cell";

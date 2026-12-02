@@ -287,7 +287,7 @@ public struct LayerStates: Equatable, Sendable {
 }
 
 public enum NodeType: String, Sendable, CaseIterable {
-    case frame, rectangle, ellipse, text, image, icon, group
+    case frame, rectangle, ellipse, text, image, icon, entityTable = "entity-table", group
 
     /// The default name of a new layer.
     public var title: String {
@@ -298,6 +298,7 @@ public enum NodeType: String, Sendable, CaseIterable {
         case .text: return L("Text")
         case .image: return L("Image")
         case .icon: return L("Icon")
+        case .entityTable: return L("Entity Table")
         case .group: return L("Group")
         }
     }
@@ -327,6 +328,12 @@ public struct DesignNode: Equatable, Sendable, Identifiable {
     public var text: DesignText?
     public var image: DesignImage?
     public var icon: DesignIcon?
+    /// Entity tables only.
+    public var table: EntityTable? {
+        @inlinable get { tableBox?.table }
+        set { tableBox = newValue.map(EntityTableBox.init) }
+    }
+    @usableFromInline var tableBox: EntityTableBox?
     public var layout: AutoLayout?
     public var interaction: DesignInteraction?
     /// Frames only.
@@ -418,9 +425,10 @@ public struct DesignDocument: Equatable, Sendable {
     /// The format name written before the product was renamed; files carrying it still open.
     static let legacyFormat = "ui-atlas.design"
     /// 2 added layer interactions, 3 layer animations and text sequences, 4 scrolling, layer states, overlays, and visibility
-    /// toggles, 5 icon layers, 6 version snapshots, 7 annotations, 8 frame layout guides, 9 effects, 10 components, 11 component sets and variants; older files open unchanged and are
+    /// toggles, 5 icon layers, 6 version snapshots, 7 annotations, 8 frame layout guides, 9 effects, 10 components, 11 component sets and variants,
+    /// 12 entity tables; older files open unchanged and are
     /// written as the current version.
-    public static let formatVersion = 11
+    public static let formatVersion = 12
     public static let fileExtension = "fudehand"
 
     public var nodes: [DesignNode]

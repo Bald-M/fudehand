@@ -97,6 +97,29 @@ public enum DesignHTML {
                              "mask: url(\(path)) center / contain no-repeat", "-webkit-mask: url(\(path)) center / contain no-repeat"]
                 rules.insert(".\(name)::before { \(glyph.map { $0 + ";" }.joined(separator: " ")) }", at: ruleIndex + 1)
                 tag = #"\#(indent)<span \#(open) role="img" aria-label="\#(escape(node.name))"></span>"#
+            case .entityTable:
+                let table = node.table ?? EntityTable()
+                let rule = node.stroke.flatMap { $0.width > 0 ? "\(Self.px($0.width)) solid \(Self.color($0.color))" : nil }
+                css += ["display: grid", "grid-auto-rows: \(Self.px(table.rowHeight))", "overflow: hidden", "color: \(Self.color(table.color))",
+                        "font: \(Self.px(table.fontSize)) -apple-system, BlinkMacSystemFont, sans-serif",
+                        "grid-template-columns: \(table.columns(width: node.width).map { Self.px($0.width) }.joined(separator: " "))"]
+                var cell = ["box-sizing: border-box", "padding: 0 8px", "line-height: \(Self.px(table.rowHeight))", "white-space: nowrap",
+                            "overflow: hidden", "text-overflow: ellipsis"]
+                if let rule { cell.append("border-bottom: \(rule)") }
+                func add(_ selector: String, _ style: [String]) {
+                    rules.insert(".\(name)\(selector) { \(style.map { $0 + ";" }.joined(separator: " ")) }", at: rules.count)
+                }
+                add(" > *", cell)
+                add(" > .title", ["grid-column: 1 / -1", "font-weight: 600", "text-align: center"]
+                    + (table.headerFill.map { ["background: \(Self.color($0))"] } ?? []))
+                if let stripe = table.stripeFill { add(" > .stripe", ["background: \(Self.color(stripe))"]) }
+                var cells = ["\(indent)  <div class=\"title\">\(escape(node.name))</div>"]
+                for (row, field) in table.visibleFields.enumerated() {
+                    for column in table.columns(width: node.width) {
+                        cells.append("\(indent)  <div\(row % 2 == 1 ? " class=\"stripe\"" : "")>\(escape(table.text(field.id, column.column) ?? ""))</div>")
+                    }
+                }
+                tag = "\(indent)<div \(open)>\n\(cells.joined(separator: "\n"))\n\(indent)</div>"
             case .frame, .group, .rectangle, .ellipse:
                 if let layout = node.layout, node.type == .frame { css += flex(layout) }
                 let childContext: Context = node.type == .frame ? node.layout.map(Context.flow) ?? .absolute : .absolute
