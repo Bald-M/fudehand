@@ -47,6 +47,6 @@ private func message(_ object: [String: Any], type: String = "frame") -> String?
     #expect(message(["effects": [["type": "transform-3d"]]], type: "rectangle") == nil)
     #expect(EffectType.perspective.supports(.frame))
     for type in NodeType.allCases where type != .frame { #expect(!EffectType.perspective.supports(type)) }
-    for type in NodeType.allCases where type != .group { #expect(EffectType.transform3D.supports(type)) }
+    for type in NodeType.allCases where type != .group && type != .connector { #expect(EffectType.transform3D.supports(type)) }
     #expect(EffectType.transform3D.isBeta && EffectType.perspective.isBeta && !EffectType.glass.isBeta)
 }

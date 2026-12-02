@@ -6,12 +6,13 @@ public enum DesignJSON {
     static let nodeKeys: Set<String> = ["id", "type", "name", "x", "y", "width", "height", "visible", "locked", "opacity", "fill",
                                         "stroke", "cornerRadius", "clipsContent", "sizing", "text", "image", "icon", "table", "shape", "layout", "interaction", "animation",
                                         "scroll", "fixedOnScroll", "states", "versionSnapshot", "layoutGuides", "effects", "children",
-                                        "component", "instance", "source", "overrides", "componentSet", "variant"]
+                                        "component", "instance", "source", "overrides", "componentSet", "variant", "connector"]
     /// The component fields: read from files and the clipboard, but never changed by an update.
     public static let componentKeys: Set<String> = ["component", "instance", "source", "overrides", "componentSet", "variant"]
     /// The nested objects that are merged field by field on update. `interaction`, `animation`, `states`, `effects`, and `text.sequence` are
     /// not among them, nor is the `layoutGuides` array: an update replaces them whole.
-    static let nestedKeys: Set<String> = ["stroke", "sizing", "text", "image", "icon", "table", "shape", "layout", "padding", "versionSnapshot"]
+    static let nestedKeys: Set<String> = ["stroke", "sizing", "text", "image", "icon", "table", "shape", "layout", "padding", "versionSnapshot",
+                                          "connector", "start", "end"]
 
     /// The upper limit on the absolute value of every numeric field.
     public static let maximumMagnitude = 1_000_000.0
@@ -136,6 +137,8 @@ public enum DesignJSON {
         try unsupported("table", type == .entityTable)
         try unsupported("versionSnapshot", type == .image)
         try unsupported("effects", type.hasEffects)
+        try unsupported("connector", type == .connector)
+        try unsupported("fill", type != .connector)
 
         var node = DesignNode(id: id, type: type, name: try reader.string("name", default: type.title),
                               x: try reader.number("x", default: 0), y: try reader.number("y", default: 0),
@@ -203,6 +206,10 @@ public enum DesignJSON {
             guard shape.value("kind") != nil else { throw reader.fail("missing shape.kind") }
             node.shape = DesignShape(kind: try shape.choice("kind", default: .process),
                                      rotation: try shape.number("rotation", default: 0, min: -360, max: 360))
+        }
+        if type == .connector {
+            guard let connector = try reader.child("connector") else { throw reader.fail("connector layer is missing connector") }
+            node.connector = try self.connector(connector)
         }
         if type == .entityTable {
             guard let table = try reader.child("table") else { throw reader.fail("entity-table layer is missing table") }
@@ -584,6 +591,7 @@ public enum DesignJSON {
             if shape.rotation != 0 { value["rotation"] = shape.rotation }
             object["shape"] = value
         }
+        if let connector = node.connector { object["connector"] = connectorObject(connector) }
         if let table = node.table { object["table"] = entityTableObject(table) }
         if let layout = node.layout {
             object["layout"] = ["direction": layout.direction.rawValue, "spacing": layout.spacing,
@@ -688,8 +696,14 @@ public enum DesignJSON {
         for key in ["id", "type", "children"] + componentKeys.sorted() where changes[key] != nil {
             throw DesignError("Layer \(node.id): cannot change \(key)")
         }
+        if node.type == .connector {
+            for key in ["width", "height"] where changes[key] != nil {
+                throw DesignError("Layer \(node.id): \(key) of a connector follows its route; change its ends instead")
+            }
+            if (changes["connector"] as? [String: Any])?["route"] != nil { throw DesignError("Layer \(node.id): cannot change connector.route") }
+        }
         var object = self.object(node, includeImageData: true, includeChildren: false)
-        merge(changes, into: &object)
+        merge(node.type == .connector ? replacingAttachments(changes) : changes, into: &object)
         // Effects are replaced whole, and the Agent reads a texture's image as "<N bytes>" (see `object`), so a texture sent back
         // with that placeholder, at the place in the list where the same texture is, keeps its image.
         if var effects = object["effects"] as? [[String: Any]] {

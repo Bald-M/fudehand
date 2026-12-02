@@ -293,7 +293,7 @@ public struct LayerStates: Equatable, Sendable {
 }
 
 public enum NodeType: String, Sendable, CaseIterable {
-    case frame, rectangle, ellipse, text, image, icon, entityTable = "entity-table", group, shape
+    case frame, rectangle, ellipse, text, image, icon, entityTable = "entity-table", group, shape, connector
 
     /// The default name of a new layer.
     public var title: String {
@@ -307,12 +307,13 @@ public enum NodeType: String, Sendable, CaseIterable {
         case .entityTable: return L("Entity Table")
         case .group: return L("Group")
         case .shape: return L("Shape")
+        case .connector: return L("Connector")
         }
     }
 
     public var hasChildren: Bool { self == .frame || self == .group || self == .shape }
     public var hasCornerRadius: Bool { self == .frame || self == .rectangle || self == .image }
-    public var hasEffects: Bool { self != .group }
+    public var hasEffects: Bool { self != .group && self != .connector }
 }
 
 /// One node in the layer tree. Coordinates are relative to the parent node, and the order of `children` is the stacking order (later ones on top).
@@ -393,6 +394,12 @@ public struct DesignNode: Equatable, Sendable, Identifiable {
         set { componentFields.variant = newValue }
     }
 
+    /// On a connector: its ends, routing, and style. Held in the same out-of-line storage, so other layers do not grow.
+    public var connector: DesignConnector? {
+        get { componentBox?.fields.connector }
+        set { componentFields.connector = newValue }
+    }
+
     private var componentFields: ComponentFields {
         get { componentBox?.fields ?? ComponentFields() }
         set { componentBox = newValue == ComponentFields() ? nil : ComponentBox(newValue) }
@@ -410,7 +417,7 @@ public struct DesignNode: Equatable, Sendable, Identifiable {
     }
 }
 
-/// A layer's component fields (`DesignNode.component`, `instance`, `source`, `overrides`, `componentSet`, `variant`).
+/// A layer's component fields (`DesignNode.component`, `instance`, `source`, `overrides`, `componentSet`, `variant`) and `connector`.
 @usableFromInline struct ComponentFields: Equatable, Sendable {
     @usableFromInline var component = false
     @usableFromInline var instance: String?
@@ -418,6 +425,7 @@ public struct DesignNode: Equatable, Sendable, Identifiable {
     @usableFromInline var overrides: Set<String> = []
     @usableFromInline var componentSet: [String]?
     @usableFromInline var variant: [String: String]?
+    var connector: DesignConnector?
 }
 
 /// Immutable storage for a layer's component fields; never holds the defaults (the node keeps nil instead), so two nodes are
@@ -435,14 +443,18 @@ public struct DesignDocument: Equatable, Sendable {
     static let legacyFormat = "ui-atlas.design"
     /// 2 added layer interactions, 3 layer animations and text sequences, 4 scrolling, layer states, overlays, and visibility
     /// toggles, 5 icon layers, 6 version snapshots, 7 annotations, 8 frame layout guides, 9 effects, 10 components, 11 component sets and variants,
-    /// 12 entity tables, 13 shape layers, stroke dashes, and italic and underlined text; older files open unchanged and are
+    /// 12 entity tables, 13 connectors, 14 shape layers, stroke dashes, and italic and underlined text; older files open unchanged and are
     /// written as the current version.
-    public static let formatVersion = 13
+    public static let formatVersion = 14
     public static let fileExtension = "fudehand"
 
     public var nodes: [DesignNode]
     /// Notes pinned to layers, in the order they were added (ADR 0011).
     public var annotations: [DesignAnnotation]
+    /// What a new connector starts with.
+    public var connectorStyle = ConnectorStyle()
+    /// How connectors that do not say otherwise cross those below them.
+    public var connectorJumps = ConnectorJump.none
     public init(nodes: [DesignNode] = [], annotations: [DesignAnnotation] = []) { self.nodes = nodes; self.annotations = annotations }
 
     public static func decode(_ data: Data) throws -> DesignDocument {
@@ -464,6 +476,9 @@ public struct DesignDocument: Equatable, Sendable {
         }
         var document = DesignDocument(nodes: try nodes.map { try DesignJSON.node(from: $0) },
                                       annotations: try annotations.map(DesignAnnotation.from))
+        let settings = DesignJSON.Reader(object: object, owner: "document", path: "")
+        if let style = try settings.child("connectorStyle") { document.connectorStyle = try DesignJSON.connectorStyle(style) }
+        document.connectorJumps = try settings.choice("connectorJumps", default: .none)
         try document.validateUniqueIDs()
         try document.validateComponents()
         try document.validateAnnotations()
@@ -477,6 +492,8 @@ public struct DesignDocument: Equatable, Sendable {
         var object: [String: Any] = ["format": Self.format, "version": Self.formatVersion,
                                      "nodes": nodes.map { DesignJSON.object($0, includeImageData: true) }]
         if !annotations.isEmpty { object["annotations"] = annotations.map(\.object) }
+        if connectorStyle != ConnectorStyle() { object["connectorStyle"] = DesignJSON.connectorStyleObject(connectorStyle) }
+        if connectorJumps != .none { object["connectorJumps"] = connectorJumps.rawValue }
         var data = try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
         data.append(UInt8(ascii: "\n"))
         return data

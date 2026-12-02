@@ -131,6 +131,7 @@ private struct DesignInspector: View {
                                              : L("Select a layer to edit its interaction, states, scrolling, and animation here."))
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
+                    if page == .design { ConnectorDefaultsSection(store: store, document: displayed.document) }
                 }
             }
         }
@@ -278,20 +279,22 @@ private struct NodeInspector: View {
     @ViewBuilder private var designPage: some View {
         componentSection
         InspectorSection(L("Position and Size")) {
-            let inLayout = parentLayout != nil
+            let inLayout = parentLayout != nil && node.type != .connector
+            // A connector attached at both ends is where its ends are.
+            let attached = node.connector.map { $0.start.attachment != nil && $0.end.attachment != nil } ?? false
             // A group's size always equals the union of its child layers, so sizing modes have no effect on it (#60).
-            let sizing = node.type != .group && (inLayout || node.layout != nil || node.type == .text)
+            let sizing = node.type != .group && node.type != .connector && (inLayout || node.layout != nil || node.type == .text)
             HStack(spacing: InspectorMetrics.gap) {
-                NumberField(label: "X", value: node.x, disabled: inLayout) { v in update("Change Position") { $0.x = v } }
-                NumberField(label: "Y", value: node.y, disabled: inLayout) { v in update("Change Position") { $0.y = v } }
+                NumberField(label: "X", value: node.x, disabled: inLayout || attached) { v in update("Change Position") { $0.x = v } }
+                NumberField(label: "Y", value: node.y, disabled: inLayout || attached) { v in update("Change Position") { $0.y = v } }
                 overrideReset(["x", "y"])
             }
             HStack(spacing: InspectorMetrics.gap) {
-                NumberField(label: "W", value: node.width, minimum: 0, disabled: node.type == .group,
+                NumberField(label: "W", value: node.width, minimum: 0, disabled: node.type == .group || node.type == .connector,
                             accessory: sizing ? AnyView(SizingChip(label: L("Width"), mode: node.sizing.horizontal) { mode in update("Change Sizing") { $0.sizing.horizontal = mode } }) : nil) { v in
                     update("Change Size") { $0.width = v; $0.sizing.horizontal = .fixed; if $0.text?.autoResize == .widthAndHeight { $0.text?.autoResize = .height } }
                 }
-                NumberField(label: "H", value: node.height, minimum: 0, disabled: node.type == .group,
+                NumberField(label: "H", value: node.height, minimum: 0, disabled: node.type == .group || node.type == .connector,
                             accessory: sizing ? AnyView(SizingChip(label: L("Height"), mode: node.sizing.vertical) { mode in update("Change Sizing") { $0.sizing.vertical = mode } }) : nil) { v in
                     update("Change Size") { $0.setHeight(v); $0.sizing.vertical = .fixed; if $0.text != nil { $0.text?.autoResize = .none } }
                 }
@@ -338,7 +341,9 @@ private struct NodeInspector: View {
             }
         }
         let fillTitle = node.type == .text ? L("Background") : L("Fill")
-        if let fill = node.fill {
+        if node.type == .connector {
+            EmptyView()
+        } else if let fill = node.fill {
             InspectorSection(fillTitle, accessory: { overrideReset(["fill"]) }) {
                 ColorField(label: fillTitle, color: fill, removeLabel: L("Remove fill"), remove: { update("Remove Fill") { $0.fill = nil } }) { c in
                     update("Change Fill", "fill") { $0.fill = c }
@@ -377,6 +382,7 @@ private struct NodeInspector: View {
                 AddButton(label: L("Add Stroke")) { update("Add Stroke") { $0.stroke = DesignStroke(color: .black, width: 1) } }
             }) { EmptyView() }
         }
+        if let connector = node.connector { ConnectorSection(store: store, id: node.id, connector: connector) { overrideReset(["connector"]) } }
         if node.type.hasEffects { EffectsSection(node: node, update: update) }
         SelectionColorsSection(store: store, displayed: displayed, ids: [node.id])
         if let text = node.text {

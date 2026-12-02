@@ -98,6 +98,9 @@ final class FudehandStore: ObservableObject {
         return index
     }
     private var inGesture = false
+    /// The connector drag in progress: the document it began with, the id of the connector being drawn, and
+    /// whether another edit was made during it.
+    var connectorDrag: (start: DesignIndex, id: String, rebased: Bool)?
     /// The document was replaced while the editor window was not open: once the canvas appears, fit all at its actual size. The size changes a few times while the window opens,
     /// so this ends only after the size has been stable for a short while.
     private var fitWhenCanvasSized = false
@@ -211,6 +214,18 @@ final class FudehandStore: ObservableObject {
         if dirty != isDirty { isDirty = dirty }
     }
 
+    /// A change within the gesture in progress.
+    func applyLive(_ change: (inout DesignDocument) -> Void) {
+        editor.applyLive(change)
+        changed()
+    }
+
+    /// Ends the gesture in progress with the document as it was when it began.
+    func cancelGesture() {
+        editor.cancelGesture()
+        canvasEndGesture()
+    }
+
     /// One undoable edit.
     func perform(_ name: String, coalescing: String? = nil, _ change: (inout DesignDocument) throws -> Void) throws {
         try editor.perform(name, coalescing: coalescing, change)
@@ -260,7 +275,7 @@ final class FudehandStore: ObservableObject {
         case .frame: node.fill = .white
         case .rectangle, .ellipse: node.fill = try? DesignColor(hex: "#D9D9D9")
         case .text: node.text = DesignText(content: L("Text"), fontSize: 16, autoResize: clicked ? .widthAndHeight : .height)
-        case .image, .icon, .entityTable, .group, .shape: break
+        case .image, .icon, .entityTable, .group, .shape, .connector: break
         }
         return node
     }
@@ -913,10 +928,20 @@ extension FudehandStore: CanvasHost {
     func canvasMove(_ origins: [String: Point]) {
         let index = self.index
         let roots = outermost(Set(origins.keys), in: index)
+        let editorStart = editor.gestureStart
         editor.applyLive { document in
             // The roots are not nested in each other, so moving one leaves the others' indexed rectangles and paths valid.
             for (id, target) in origins where roots.contains(id) {
                 guard let current = index.worldRect(id), let path = index.indexPath(of: id) else { continue }
+                if index.node(id)?.type == .connector, let start = editorStart, let node = start.node(id), let rect = start.worldRect(id) {
+                    // Rerouting moves a connector's corner while it is dragged, so it is moved from where the drag began.
+                    document.update(at: path) {
+                        $0 = node
+                        $0.x += target.x - rect.x
+                        $0.y += target.y - rect.y
+                    }
+                    continue
+                }
                 document.update(at: path) { $0.x += target.x - current.x; $0.y += target.y - current.y }
             }
         }
@@ -949,6 +974,7 @@ extension FudehandStore: CanvasHost {
     func canvasDropShape(_ kind: ShapeKind, at point: Point) { insertShape(kind, at: point) }
 
     func canvasEndGesture() {
+        connectorDrag = nil
         editor.endGesture()
         inGesture = false
         changed()

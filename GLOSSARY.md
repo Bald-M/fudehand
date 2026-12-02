@@ -11,7 +11,19 @@ _Avoid_: work (作品), project directory (项目目录) (these refer to the rem
 
 **Project file (工程文件 / 專案檔)**: The file a design document is saved as, with the extension `.fudehand`; its content is public JSON with a format name (`fudehand.design`) and a format version.
 
-**Layer (图层 / 圖層)**: A node in the design document, of type frame, rectangle, ellipse, text, image, icon, entity table, shape, or group. Coordinates are relative to the parent layer. An image layer holds PNG, JPEG, or SVG data; SVG is kept as source and drawn sharp at any zoom.
+**Layer (图层 / 圖層)**: A node in the design document, of type frame, rectangle, ellipse, text, image, icon, entity table, shape, group, or connector. Coordinates are relative to the parent layer. An image layer holds PNG, JPEG, or SVG data; SVG is kept as source and drawn sharp at any zoom.
+
+
+**Connector (连接线 / 連接線)**: A layer that joins two layers with a line and is rerouted whenever they move ([ADR 0017](docs/adr/0017-connectors-are-routed-by-the-editor.md)). Its line runs straight, orthogonal, or curved, and can have markers at its ends and labels along it.
+_Avoid_: edge, arrow, link (an interaction is not a connector); MCP connector (below) is unrelated
+
+**Connector end (连接线端点 / 連接線端點)**: Where a connector starts or ends: *free* at a point, or attached to a layer — *smart* (智能 / 智慧), leaving from the side that faces the other end, or *fixed* (固定 / 固定), at a place in the layer that keeps its proportions — or to a place along another connector.
+
+**Waypoint (折点 / 折點)**: A point a person (or an Agent) put on a connector's line, which its route passes through. *Reset Line* (重置线条 / 重設線條) removes them all.
+
+**Connection point (连接点 / 連接點)**: A dot beside each side of a hovered or selected layer, from which a connector is dragged out.
+
+**Line jump (跳线 / 跳線)**: The arc or gap a connector draws where it crosses one below it; set for the document, and for one connector where it differs.
 
 **Icon layer (图标图层 / 圖示圖層)**: A layer that shows one single-color icon from an icon library. It stores only the icon name and color; its size is the layer's width and height, and it is drawn sharp at any zoom. An icon the library does not have draws as a placeholder.
 
@@ -26,7 +38,7 @@ _Avoid_: work (作品), project directory (项目目录) (these refer to the rem
 **Icon name (图标名字 / 圖示名稱)**: How an icon layer names its icon: `<library>/<name>`, such as `sf/house.fill` or `material-rounded/home.fill`.
 _Avoid_: element (元素), component (组件) (a component is a main component and its instances, below)
 
-**Shape layer (形状图层 / 形狀圖層)**: A layer that draws one shape of the shape library, its outline computed from the layer's width and height. It can carry text, centered in the shape, be turned by a rotation, and hold child layers that move with it ([ADR 0017](docs/adr/0017-shape-layers.md)).
+**Shape layer (形状图层 / 形狀圖層)**: A layer that draws one shape of the shape library, its outline computed from the layer's width and height. It can carry text, centered in the shape, be turned by a rotation, and hold child layers that move with it ([ADR 0018](docs/adr/0018-shape-layers.md)).
 _Avoid_: vector, path (a shape's outline cannot be edited)
 
 **Shape library (图形库 / 圖形庫)**: The built-in flowchart symbols, containers, and basic shapes, shown in the *Shapes* (形状 / 形狀) tab of the left sidebar, where they are searched and dragged onto the canvas.

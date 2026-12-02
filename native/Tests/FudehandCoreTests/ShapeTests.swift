@@ -156,7 +156,7 @@ private func close(_ a: CGRect, _ b: CGRect) -> Bool {
         let document = DesignDocument(nodes: [node])
         let data = try document.encoded()
         #expect(try DesignDocument.decode(data) == document)
-        #expect(String(decoding: data, as: UTF8.self).contains("\"version\" : 13"))
+        #expect(String(decoding: data, as: UTF8.self).contains("\"version\" : 14"))
     }
 
     @Test func openTextLayersAndStrokesAsBefore() throws {
@@ -236,6 +236,49 @@ private func close(_ a: CGRect, _ b: CGRect) -> Bool {
         #expect(shape(.process).paintBounds == Rect(x: 0, y: 0, width: 120, height: 80))
         let bounds = shape(.process, width: 100, height: 20, rotation: 90).paintBounds!
         #expect(bounds.minY <= -39.9 && bounds.maxY >= 59.9)
+    }
+
+    // MARK: Connectors
+
+    /// A straight connector from a smart end on `node` (at 0, 0) to a free point, as routed.
+    private func smartEnd(on node: DesignNode, to point: Point) -> Point? {
+        var line = DesignNode(id: "line", type: .connector, width: 0, height: 0)
+        line.stroke = DesignStroke(color: .black, width: 1)
+        line.connector = DesignConnector(start: ConnectorEnd(attachment: .smart("s")), end: ConnectorEnd(point: point))
+        line.connector?.routing = .straight
+        let document = DesignEditor(document: DesignDocument(nodes: [node, line]), measure: fakeMeasure).document
+        guard let rect = document.worldRect("line"), let first = document.node("line")?.connector?.geometry.route.first else { return nil }
+        return Point(x: rect.x + first.x, y: rect.y + first.y)
+    }
+
+    @Test func smartConnectorEndsMeetTheOutline() throws {
+        func near(_ a: Point?, _ x: Double, _ y: Double) -> Bool { a.map { abs($0.x - x) < 0.1 && abs($0.y - y) < 0.1 } ?? false }
+        // A triangle's slanted sides are halfway in at half its height; its tip and base are on the box.
+        let triangle = shape(.triangle, width: 100, height: 100)
+        #expect(near(smartEnd(on: triangle, to: Point(x: 300, y: 50)), 75, 50))
+        #expect(near(smartEnd(on: triangle, to: Point(x: -300, y: 50)), 25, 50))
+        #expect(near(smartEnd(on: triangle, to: Point(x: 50, y: -300)), 50, 0))
+        #expect(near(smartEnd(on: shape(.data, width: 100, height: 100), to: Point(x: 300, y: 50)), 90, 50))
+        #expect(near(smartEnd(on: shape(.connector, width: 100, height: 100), to: Point(x: 300, y: 50)), 100, 50))
+        // A rotated shape is met where it is drawn, outside its own rectangle.
+        #expect(near(smartEnd(on: shape(.process, width: 100, height: 20, rotation: 90), to: Point(x: 50, y: -300)), 50, -40))
+        #expect(near(smartEnd(on: shape(.process, width: 100, height: 20, rotation: 90), to: Point(x: 300, y: 10)), 60, 10))
+    }
+
+    @Test func aRoutedLineLeavesTheOutlineOutward() throws {
+        var line = DesignNode(id: "line", type: .connector, width: 0, height: 0)
+        line.connector = DesignConnector(start: ConnectorEnd(attachment: .smart("s")), end: ConnectorEnd(point: Point(x: 300, y: 200), side: .left))
+        line.connector?.routing = .orthogonal
+        let document = DesignEditor(document: DesignDocument(nodes: [shape(.triangle, width: 100, height: 100), line]), measure: fakeMeasure).document
+        let rect = try #require(document.worldRect("line"))
+        let route = try #require(document.node("line")?.connector?.geometry.route).map { Point(x: rect.x + $0.x, y: rect.y + $0.y) }
+        #expect(abs(route[0].x - 75) < 0.1 && abs(route[0].y - 50) < 0.1 && route[1].x > 100 && abs(route[1].y - 50) < 0.1)
+    }
+
+    @Test func connectionPointsFixTheEndOnTheOutline() {
+        let index = DesignIndex(DesignDocument(nodes: [shape(.triangle, width: 100, height: 100)]))
+        let anchors = ConnectorEditing.connectionPoints(of: "s", in: index, scale: 1).map(\.anchor)
+        #expect(anchors.contains { abs($0.x - 0.75) < 0.001 && $0.y == 0.5 } && anchors.contains(Point(x: 0.5, y: 1)))
     }
 
     // MARK: Containers

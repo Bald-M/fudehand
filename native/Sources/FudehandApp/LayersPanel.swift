@@ -14,6 +14,7 @@ extension NodeType {
         case .entityTable: return "tablecells"
         case .group: return "rectangle.3.group"
         case .shape: return "square.on.circle"
+        case .connector: return "point.topleft.down.to.point.bottomright.curvepath"
         }
     }
 }

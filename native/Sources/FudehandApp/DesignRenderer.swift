@@ -23,8 +23,13 @@ final class DesignRenderer {
         var backdrops: [CALayer] = []
         /// Copies of a text or icon layer that effects draw from, kept at the same raster scale.
         var copies: [CALayer] = []
-        /// The layer's own layers kept under its children: effects inside it, and a shape's lines and text above them.
-        var underlay: [CALayer] { (content as? ShapeLayer).map { innerShadows + [$0.lines, $0.label] } ?? innerShadows }
+        /// The layer's own layers kept under its children: effects inside it, and above them a shape's lines and text or what a connector is
+        /// drawn with.
+        var underlay: [CALayer] {
+            if let shape = content as? ShapeLayer { return innerShadows + [shape.lines, shape.label] }
+            if let connector = content as? ConnectorLayer { return innerShadows + connector.parts }
+            return innerShadows
+        }
         /// The layers holding text or images rasterized for the zoom.
         var rasters: [CALayer] { [content] + copies + ((content as? ShapeLayer).map { [$0.label] } ?? []) }
         /// The node last applied to the layer (without children), used to skip unchanged nodes.
@@ -71,6 +76,7 @@ final class DesignRenderer {
                 (layer as? ImageLayer)?.rasterize(force: true)
                 (layer as? IconLayer)?.rasterize(force: true)
             }
+            for record in records.values { (record.content as? ConnectorLayer)?.rasterize(contentsScale) }
             CATransaction.commit()
         }
     }
@@ -98,6 +104,7 @@ final class DesignRenderer {
         // Forgetting only the text keeps the layer (a nil `applied` would read as a type change and replace it).
         for record in records.values {
             if record.content is TextLayer || record.content is ShapeLayer { record.applied?.text = nil }
+            if record.content is ConnectorLayer { record.applied?.connector = nil }
             // Text layers anywhere in the tree must be reached again.
             record.syncedChildren = nil
         }
@@ -273,6 +280,7 @@ final class DesignRenderer {
         case .image: layer = ImageLayer()
         case .icon: layer = IconLayer()
         case .shape: layer = ShapeLayer()
+        case .connector: layer = ConnectorLayer()
         case .entityTable: layer = EntityTableLayer()
         default: layer = CALayer()
         }
@@ -301,6 +309,7 @@ final class DesignRenderer {
         if node.type == .text || node.type == .image || node.type == .icon || node.type == .entityTable { layer.contentsScale = rasterScale(scale, for: layer.bounds.size) }
         layer.isHidden = !node.visible
         layer.opacity = Float(node.opacity)
+        if let connector = layer as? ConnectorLayer { connector.update(node, previous: previous, scale: scale); return }
         let stroke = node.stroke.flatMap { $0.width > 0 ? $0 : nil }
         if let shape = layer as? ShapeLayer {
             shape.update(node, previous: previous, scale: scale)

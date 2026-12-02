@@ -32,6 +32,43 @@ extension DesignShape {
 }
 
 extension DesignNode {
+    /// Where the line from the middle of the layer's rectangle toward a side last crosses the shape drawn in it, in the layer's
+    /// own coordinates: where a connector meets that side. The middle of the side for layers that are not shapes.
+    func outlinePoint(_ side: ConnectorSide) -> Point {
+        let rect = Rect(x: 0, y: 0, width: width, height: height)
+        guard let shape else { return ConnectorRouter.middle(of: side, of: rect) }
+        let outline = shape.outline(width: width, height: height).fill.flattened(threshold: 0.1)
+        let d = side.direction
+        /// How far a point is toward the side, and how far off the line.
+        func along(_ p: CGPoint) -> Double { (p.x - rect.midX) * d.x + (p.y - rect.midY) * d.y }
+        func across(_ p: CGPoint) -> Double { (p.y - rect.midY) * d.x - (p.x - rect.midX) * d.y }
+        var reach: Double?
+        func cross(_ a: CGPoint, _ b: CGPoint) {
+            let s = across(a), t = across(b)
+            guard s * t <= 0 else { return }
+            let hit = s == t ? max(along(a), along(b)) : along(a) + (along(b) - along(a)) * s / (s - t)
+            reach = max(reach ?? hit, hit)
+        }
+        var start = CGPoint.zero, last = CGPoint.zero
+        outline.applyWithBlock { pointer in
+            let element = pointer.pointee
+            switch element.type {
+            case .moveToPoint: start = element.points[0]; last = start
+            case .closeSubpath: cross(last, start); last = start
+            default: cross(last, element.points[0]); last = element.points[0]
+            }
+        }
+        guard let reach else { return ConnectorRouter.middle(of: side, of: rect) }
+        return Point(x: rect.midX + d.x * reach, y: rect.midY + d.y * reach)
+    }
+
+    /// The rectangle, in the layer's own coordinates, that its drawing fills: its box, or for a rotated shape the box around it.
+    var outlineBounds: Rect {
+        guard let shape, shape.rotation != 0 else { return Rect(x: 0, y: 0, width: width, height: height) }
+        let box = shape.outline(width: width, height: height).fill.boundingBoxOfPath
+        return box.isNull ? Rect(x: 0, y: 0, width: width, height: height) : Rect(x: box.minX, y: box.minY, width: box.width, height: box.height)
+    }
+
     /// Whether a point in the layer's own coordinates is inside its rectangle, turned with the shape for a rotated shape layer.
     func covers(_ point: Point) -> Bool {
         var point = point
