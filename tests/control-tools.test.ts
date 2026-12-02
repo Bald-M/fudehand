@@ -27,7 +27,7 @@ describe('design tools', () => {
       'design_delete_nodes', 'design_copy_nodes', 'design_paste', 'design_duplicate_nodes', 'design_create_component', 'design_create_instance', 'design_list_components', 'design_reset_overrides', 'design_detach_instance', 'design_combine_as_variants', 'design_set_variant_properties', 'design_set_variant', 'design_add_variant', 'design_switch_variant', 'design_split_connector', 'design_set_connector_defaults', 'design_move_node', 'design_select', 'design_undo', 'design_redo',
       'design_new_document', 'design_open_document', 'design_save_document',
       'canvas_focus_node', 'canvas_fit_all', 'canvas_zoom', 'canvas_set_view', 'prototype_play', 'prototype_get_playback', 'prototype_close', 'design_list_shaders', 'design_list_shapes', 'design_list_fonts', 'design_import_font', 'design_search_icons', 'design_find_nodes', 'design_list_colors', 'design_replace_color', 'design_save_version_snapshot', 'design_list_version_snapshots',
-      'design_list_annotations', 'design_add_annotation', 'design_update_annotation', 'design_delete_annotation', 'design_snapshot', 'design_export_html',
+      'design_list_annotations', 'design_add_annotation', 'design_update_annotation', 'design_delete_annotation', 'design_snapshot', 'design_export_html', 'design_export_sql',
       'app_show_launch_window', 'app_close_editor_window', 'app_list_recents', 'app_open_recent', 'app_remove_recent', 'app_clear_recents',
       'app_list_templates', 'app_new_document_from_template',
       'chat_list_conversations', 'chat_get_conversation', 'chat_open_conversation', 'chat_new_conversation', 'chat_close_conversation',
@@ -302,6 +302,8 @@ describe('design tools', () => {
     await callTool('design_import_font', { path: 'fonts/Brand.otf' }, ctx)
     await callTool('design_export_html', { id: 'f', directory: 'out/home' }, ctx)
     await callTool('design_export_html', { id: 'f', directory: '/work/site/design' }, ctx)
+    await callTool('design_export_sql', { database: 'mysql' }, ctx)
+    await callTool('design_export_sql', { database: 'oracle', ids: ['t'] }, ctx)
     expect(fake.received.map(({ command, args }) => ({ command, args }))).toEqual([
       { command: 'create_node', args: { node: { type: 'rectangle', fill: '#FFFFFF' }, parent: 'f' } },
       { command: 'update_node', args: { id: 'a', changes: { opacity: 0.5 } } },
@@ -325,6 +327,8 @@ describe('design tools', () => {
       { command: 'import_font', args: { path: '/repo/fonts/Brand.otf' } },
       { command: 'export_html', args: { id: 'f', directory: '/repo/out/home' } },
       { command: 'export_html', args: { id: 'f', directory: '/work/site/design' } },
+      { command: 'export_sql', args: { database: 'mysql' } },
+      { command: 'export_sql', args: { database: 'oracle', ids: ['t'] } },
     ])
   })
 
