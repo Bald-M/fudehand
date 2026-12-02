@@ -130,4 +130,18 @@ private func document() -> DesignDocument {
         renderer.contentsScale = 4
         #expect(layer.needsDisplay() && layer.contentsScale == 4)
     }
+
+    @Test func movingToAnotherFieldCommitsAndKeepsItsFocus() throws {
+        let harness = CanvasHarness(document: document())
+        let other = NSTextField(frame: NSRect(x: 0, y: 0, width: 80, height: 22))
+        harness.canvas.addSubview(other)
+        harness.store.setSelection(["t"])
+        harness.canvas.editCell(of: "t", at: Point(x: 150, y: 140))
+        let editor = try #require(harness.canvas.cellEditor)
+        editor.field.currentEditor()?.string = "uid"
+        harness.window.makeFirstResponder(other)
+        #expect(harness.canvas.cellEditor == nil)
+        #expect(other.currentEditor() != nil)
+        #expect(harness.store.editor.document.nodes[0].table?.fields[0].name == "uid")
+    }
 }
