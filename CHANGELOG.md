@@ -12,7 +12,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ### Fixed
 
-- Duplicating or pasting layers together with their main component keeps the interactions, timer rotations, and connectors that point at it: they follow the copied instance and its layers (#288).
+- Duplicating or pasting layers together with their main component keeps the interactions, timer rotations, and connectors that point at it: they follow the copy and its layers (#288).
 
 ## [0.0.6] - 2026-12-02
 
