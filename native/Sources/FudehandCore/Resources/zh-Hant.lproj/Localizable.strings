@@ -816,3 +816,19 @@
 "The foreign key on %1$@.%2$@ is left out: it must reference the whole primary key of one table" = "已略去 %1$@.%2$@ 上的外鍵：它必須參照一張表的完整主鍵";
 "The foreign key on %1$@.%2$@ is left out: the field already references one of another type" = "已略去 %1$@.%2$@ 上的外鍵：該欄位已參照另一種類型的欄位";
 "The relation between %1$@ and %2$@ is left out: attach it to a foreign key field" = "已略去 %1$@ 與 %2$@ 之間的關係：請將連接線連到外鍵欄位";
+
+"Image Sequence" = "圖片序列";
+"Add Images…" = "加入圖片…";
+"Remove Image Sequence" = "移除圖片序列";
+"Remove image %d" = "移除第 %d 張圖片";
+"Image %d" = "第 %d 張圖片";
+"Duration of image %d (ms)" = "第 %d 張圖片的時長（毫秒）";
+"ms|milliseconds" = "毫秒";
+"During playback, shows several images in turn, from image files or an animated GIF." = "播放時依次顯示多張圖片，可來自圖片檔案或動態 GIF。";
+"An image sequence holds up to %d images, %d MB, and %d megapixels in total." = "一個圖片序列最多包含 %d 張圖片，合計不超過 %d MB 和 %d 百萬像素。";
+"Move|animation" = "移動";
+"Left|move" = "向左";
+"Right|move" = "向右";
+"Up|move" = "向上";
+"Down|move" = "向下";
+"Back and forth" = "往返";

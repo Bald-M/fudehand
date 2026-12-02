@@ -336,7 +336,7 @@ final class FudehandStore: ObservableObject {
     /// Inserts an image file: into the selected frame, otherwise at the center of the viewport.
     func insertImage() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.png, .jpeg, .svg]
+        panel.allowedContentTypes = [.png, .jpeg, .svg, .gif]
         panel.title = L("Insert Image")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
@@ -347,12 +347,49 @@ final class FudehandStore: ObservableObject {
             let id = DesignDocument.newID(existing: editor.document.allIDs())
             var node = DesignNode(id: id, type: .image, name: url.deletingPathExtension().lastPathComponent,
                                   x: place.x, y: place.y, width: width, height: height)
-            node.image = DesignImage(data: data)
+            node.image = try Self.image(from: data)
             try perform("Insert Image") { try $0.insert(node, parent: place.parent, index: nil) }
             setSelection([id])
         } catch {
             alert = error.localizedDescription
         }
+    }
+
+    /// The image a chosen file becomes: an animated GIF an image sequence, anything else a still image.
+    static func image(from data: Data) throws -> DesignImage {
+        guard ImageSequence.isAnimatedGIF(data) else { return DesignImage(data: data) }
+        return try sequence(of: [data], in: DesignNode(id: "image", type: .image)).image!
+    }
+
+    /// Replaces an image layer's picture, keeping its scaling.
+    func replaceImage(_ id: String, with data: Data) {
+        updateNode(id, "Replace Image") { node in
+            let fit = node.image?.fit ?? .fill
+            node.image = try Self.image(from: data)
+            node.image?.fit = fit
+        }
+    }
+
+    /// Adds images to the end of an image layer's image sequence, an animated GIF as its frames. A still image becomes the first item.
+    func addSequenceImages(_ id: String, _ images: [Data]) {
+        updateNode(id, "Add Images") { $0 = try Self.sequence(of: images, in: $0) }
+    }
+
+    /// `node` with `images` added to its image sequence through the one validation in `DesignJSON`. The images are known to be
+    /// readable, so what it refuses is their number or size.
+    private static func sequence(of images: [Data], in node: DesignNode) throws -> DesignNode {
+        let kept = node.image.map { $0.sequence?.items ?? [ImageSequence.Item(data: $0.data)] } ?? []
+        var items: [[String: Any]] = kept.map { ["data": $0.data.base64EncodedString(), "duration": $0.duration] }
+        items += images.map { ["data": $0.base64EncodedString()] }
+        var sequence: [String: Any] = ["items": items]
+        if let loop = node.image?.sequence?.loop { sequence["loop"] = loop }
+        var result = node
+        if result.image == nil { result.image = DesignImage(data: images[0]) }
+        do { try DesignJSON.apply(["image": ["sequence": sequence]], to: &result) } catch is DesignError {
+            throw DesignError(L("An image sequence holds up to %d images, %d MB, and %d megapixels in total.", ImageSequence.maximumItems,
+                                ImageSequence.maximumBytes >> 20, ImageSequence.maximumPixels >> 20))
+        }
+        return result
     }
 
     /// Inserts a 24 × 24 icon layer named after the icon, placed as Insert Image places an image, and selects it.

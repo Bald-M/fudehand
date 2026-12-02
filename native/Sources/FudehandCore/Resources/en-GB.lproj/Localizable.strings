@@ -816,3 +816,19 @@
 "The foreign key on %1$@.%2$@ is left out: it must reference the whole primary key of one table" = "The foreign key on %1$@.%2$@ is left out: it must reference the whole primary key of one table";
 "The foreign key on %1$@.%2$@ is left out: the field already references one of another type" = "The foreign key on %1$@.%2$@ is left out: the field already references one of another type";
 "The relation between %1$@ and %2$@ is left out: attach it to a foreign key field" = "The relation between %1$@ and %2$@ is left out: attach it to a foreign key field";
+
+"Image Sequence" = "Image Sequence";
+"Add Images…" = "Add Images…";
+"Remove Image Sequence" = "Remove Image Sequence";
+"Remove image %d" = "Remove image %d";
+"Image %d" = "Image %d";
+"Duration of image %d (ms)" = "Duration of image %d (ms)";
+"ms|milliseconds" = "ms";
+"During playback, shows several images in turn, from image files or an animated GIF." = "During playback, shows several images in turn, from image files or an animated GIF.";
+"An image sequence holds up to %d images, %d MB, and %d megapixels in total." = "An image sequence holds up to %d images, %d MB, and %d megapixels in total.";
+"Move|animation" = "Move";
+"Left|move" = "Left";
+"Right|move" = "Right";
+"Up|move" = "Up";
+"Down|move" = "Down";
+"Back and forth" = "Back and forth";

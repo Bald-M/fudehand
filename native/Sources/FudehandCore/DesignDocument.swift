@@ -71,9 +71,24 @@ public enum ImageFit: String, Sendable, CaseIterable { case fill, fit, stretch }
 
 public struct DesignImage: Equatable, Sendable {
     /// Raw PNG, JPEG, or SVG bytes; saved in files as base64. SVG keeps its source and is rasterized when drawn.
-    public var data: Data
+    public private(set) var data: Data
     public var fit: ImageFit
-    public init(data: Data, fit: ImageFit = .fill) { self.data = data; self.fit = fit }
+    /// Pictures prototype playback shows in turn; the first one is `data`, which editing and snapshots show.
+    public var sequence: ImageSequence? {
+        didSet { if let first = sequence?.items.first { data = first.data } }
+    }
+
+    public init(data: Data, fit: ImageFit = .fill, sequence: ImageSequence? = nil) {
+        self.data = sequence?.items.first?.data ?? data; self.fit = fit; self.sequence = sequence
+    }
+
+    /// What the layer shows, still or in sequence: one overridable property, since the still image is the sequence's first.
+    var picture: Picture {
+        get { Picture(data: data, sequence: sequence) }
+        set { sequence = newValue.sequence; data = newValue.data }
+    }
+
+    struct Picture: Equatable { var data: Data; var sequence: ImageSequence? }
 }
 
 /// A built-in icon library. An icon is addressed as `<library>/<name>`, e.g. `sf/house.fill` or `material-rounded/home.fill`.
@@ -489,9 +504,9 @@ public struct DesignDocument: Equatable, Sendable {
     /// 2 added layer interactions, 3 layer animations and text sequences, 4 scrolling, layer states, overlays, and visibility
     /// toggles, 5 icon layers, 6 version snapshots, 7 annotations, 8 frame layout guides, 9 effects, 10 components, 11 component sets and variants,
     /// 12 entity tables, 13 connectors, 14 several interactions per layer, their triggers, and animations an interaction starts, 15 shape
-    /// layers, stroke dashes, and italic and underlined text, 16 connector ends on field rows and cardinalities; older files open unchanged
-    /// and are written as the current version.
-    public static let formatVersion = 16
+    /// layers, stroke dashes, and italic and underlined text, 16 connector ends on field rows and cardinalities,
+    /// 17 image sequences and the move animation; older files open unchanged and are written as the current version.
+    public static let formatVersion = 17
     public static let fileExtension = "fudehand"
 
     public var nodes: [DesignNode]

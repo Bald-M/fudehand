@@ -2,7 +2,7 @@ import Foundation
 
 /// What a layer animation does. Entrances play when the layer's frame appears; loops keep going while it is on show.
 public enum AnimationType: String, Sendable, CaseIterable {
-    case fadeIn = "fade-in", slideIn = "slide-in", scaleIn = "scale-in", spin, pulse, shimmer
+    case fadeIn = "fade-in", slideIn = "slide-in", scaleIn = "scale-in", spin, pulse, shimmer, move
 
     public var isEntrance: Bool { self == .fadeIn || self == .slideIn || self == .scaleIn }
 }
@@ -16,6 +16,8 @@ public enum PulseProperty: String, Sendable, CaseIterable { case scale, opacity 
 /// What starts an animation: its layer appearing, or an interaction playing it; until then the layer waits in the animation's
 /// starting state.
 public enum AnimationStart: String, Sendable, CaseIterable { case appear, interaction }
+/// The way a move goes.
+public enum MoveDirection: String, Sendable, CaseIterable { case left, right, up, down }
 
 /// A layer's animation in prototype playback. It only changes how the layer is shown while playing or previewing, never the
 /// design document; the editing canvas and snapshots show the layer still.
@@ -23,8 +25,13 @@ public struct LayerAnimation: Equatable, Sendable {
     public var type: AnimationType
     /// Slide-in only.
     public var from: AnimationEdge
-    /// Slide-in only: how far away, in pt, the layer starts.
+    /// Slide-in: how far away, in pt, the layer starts. Move: how far it goes.
     public var distance: Double
+    /// Move only.
+    public var direction: MoveDirection
+    /// Move only: whether it comes back within each cycle. Otherwise each cycle starts over from the layer's place, and the layer
+    /// stays where the last one ends.
+    public var alternate: Bool
     /// Pulse only.
     public var property: PulseProperty
     /// Seconds; one cycle for a loop.
@@ -40,11 +47,13 @@ public struct LayerAnimation: Equatable, Sendable {
     public init(type: AnimationType) {
         self.type = type
         from = .bottom
-        distance = 40
+        distance = type == .move ? 100 : 40
+        direction = .right
+        alternate = true
         property = .scale
-        duration = type.isEntrance ? 0.3 : type == .shimmer ? 1.5 : 1
+        duration = type.isEntrance ? 0.3 : type == .shimmer ? 1.5 : type == .move ? 2 : 1
         delay = 0
-        easing = type.isEntrance ? .easeOut : type == .pulse ? .easeInOut : .linear
+        easing = type.isEntrance ? .easeOut : type == .pulse || type == .move ? .easeInOut : .linear
         repeatCount = type.isEntrance ? 1 : nil
     }
 
