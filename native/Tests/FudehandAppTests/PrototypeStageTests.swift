@@ -67,3 +67,28 @@ import Testing
     #expect(layer.animation(forKey: "overlay.opacity") == nil && layer.animation(forKey: LayerAnimationPlayer.key) != nil)
     window.contentView = nil
 }
+
+@Test @MainActor func clickingPlaysTheTargetsAnimationFromTheStart() throws {
+    let document = try DesignDocument.decode(Data("""
+    {"format":"fudehand.design","version":12,"nodes":[{"id":"home","type":"frame","width":100,"height":100,"children":[
+      {"id":"bar","type":"rectangle","y":60,"width":10,"height":10,"animation":{"type":"fade-in","duration":5,"start":"interaction"}},
+      {"id":"button","type":"rectangle","width":50,"height":50,"interaction":{"action":"play-animation","targets":["bar"]}}]}]}
+    """.utf8))
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    let stage = PrototypeStageView()
+    stage.show(document, request: PrototypeRequest(start: "home", token: 1))
+    window.contentView = stage
+    defer { window.contentView = nil }
+    func click() throws -> CFTimeInterval {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 20, y: 80), modifierFlags: [], timestamp: 0,
+                                                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            if type == .leftMouseDown { stage.mouseDown(with: event) } else { stage.mouseUp(with: event) }
+        }
+        return try #require(stage.shown.layer(for: "bar")?.animation(forKey: LayerAnimationPlayer.key)).beginTime
+    }
+    let first = try click()
+    #expect(first <= CACurrentMediaTime())
+    #expect(try click() > first)
+}
