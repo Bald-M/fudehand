@@ -79,7 +79,7 @@ _Avoid_: snapping guide (吸附参考线, the red lines shown while dragging), r
 
 **Prototype (原型 / 原型)**: A design document played as clickable screens in the prototype window: its top-level frames are the screens, and layers with an interaction move between them.
 
-**Interaction (交互 / 互動)**: A layer's click behavior in a prototype: *Navigate to* (跳转到 / 跳至) a top-level frame, *Back* (返回 / 返回) to the frame shown before, *Open Overlay* (打开弹层 / 打開彈出層), *Close Overlay* (关闭弹层 / 關閉彈出層), or *Toggle Visibility* (切换显示 / 切換顯示). Saved on the layer in the project file.
+**Interaction (交互 / 互動)**: One of a layer's behaviors in a prototype: a *Trigger* (触发方式 / 觸發方式) — *On click* (点击时 / 點按時), *After delay* (延迟后 / 延遲後) once its frame has appeared, or *Animation ends* (动画结束时 / 動畫結束時) for a layer's animation — and an action: *Navigate to* (跳转到 / 跳至) a top-level frame, *Back* (返回 / 返回) to the frame shown before, *Open Overlay* (打开弹层 / 打開彈出層), *Close Overlay* (关闭弹层 / 關閉彈出層), *Toggle Visibility* (切换显示 / 切換顯示), or *Play Animation* (播放动画 / 播放動畫), which plays layers' animations from the start. A layer can have several, performed in order. Saved on the layer in the project file.
 _Avoid_: link, hotspot, action (an interaction's *Action* is only which of these it does)
 
 **Overlay (弹层 / 彈出層)**: A top-level frame shown over the frame on show in the prototype window — a dialog, bottom panel, or menu — placed at the center, along the bottom, or below the layer that opened it, optionally over a background color that dims the frame below. While it is open only it takes input.
@@ -95,7 +95,7 @@ _Avoid_: variant (a main component in a component set, above)
 **Transition (转场 / 轉場)**: How the prototype window moves from one frame to the next: None, Dissolve (淡入淡出), Push Left/Right/Up/Down (向左/右/上/下推入), or Bottom Sheet (底部弹出 / 底部彈出), with a duration and an easing. Back plays it in reverse.
 _Avoid_: animation (reserved for a layer's own animation)
 
-**Animation (动画 / 動畫)**: A layer's motion during prototype playback, started when its frame appears: an *Entrance* (入场 / 進場) — Fade In (淡入), Slide In (滑入), Scale In (缩放进入 / 縮放進入) — or a *Loop* (循环 / 循環) — Spin (旋转 / 旋轉), Pulse (脉冲 / 脈衝), Shimmer (流光 / 流光). Appearance only: it never changes the design document, and the canvas and snapshots show the layer still.
+**Animation (动画 / 動畫)**: A layer's motion during prototype playback, started when the layer appears (with its frame or overlay, or shown by a toggle) or only by an interaction: an *Entrance* (入场 / 進場) — Fade In (淡入), Slide In (滑入), Scale In (缩放进入 / 縮放進入) — or a *Loop* (循环 / 循環) — Spin (旋转 / 旋轉), Pulse (脉冲 / 脈衝), Shimmer (流光 / 流光). Appearance only: it never changes the design document, and the canvas and snapshots show the layer still.
 _Avoid_: effect, motion, transition (the move between frames)
 
 **Text sequence (文字序列 / 文字序列)**: A text layer's list of texts shown one after another at a fixed interval during playback, looping or stopping on the last one — the look of a countdown. It triggers nothing; the layer's own text is what editing shows.

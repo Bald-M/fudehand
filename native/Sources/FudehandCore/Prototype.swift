@@ -1,8 +1,8 @@
 import Foundation
 
 /// The rules of prototype playback, independent of rendering: where playback starts, which layer a click reaches, how
-/// scrolling, layer states, overlays, and visibility toggles change what is shown, and how going to a frame and going back
-/// move through the frames shown so far.
+/// scrolling, layer states, overlays, and visibility toggles change what is shown, when animations and timed interactions start,
+/// and how going to a frame and going back move through the frames shown so far.
 public enum Prototype {
     /// Only a top-level frame can be a destination (hidden ones too: playback shows them); an interaction pointing anywhere else does nothing.
     public static func frame(_ id: String, in document: DesignDocument) -> DesignNode? {
@@ -10,19 +10,25 @@ public enum Prototype {
     }
 
     /// Checks that every interaction in `node` and its children points at something that exists: a top-level frame of `document`
-    /// for navigate and open-overlay, layers of `document` for toggle-visibility. Edits by the Agent are checked this way; a
+    /// for navigate and open-overlay, layers of `document` for toggle-visibility, play-animation, and the animation-end trigger. Edits by the Agent are checked this way; a
     /// project file may still hold an interaction whose frame or layer was deleted later, and playback skips it.
     public static func checkDestinations(of node: DesignNode, in document: DesignDocument) throws {
-        switch node.interaction {
-        case .navigate(let destination, _), .openOverlay(let destination, _, _):
-            if frame(destination, in: document) == nil {
-                throw DesignError("Layer \(node.id): interaction.destination \(destination) is not a top-level frame")
+        for (index, interaction) in node.interactions.enumerated() {
+            let path = node.interactions.count == 1 ? "interaction" : "interaction[\(index)]"
+            if case .animationEnd(let layer) = interaction.trigger, document.node(layer) == nil {
+                throw DesignError("Layer \(node.id): \(path).layer \(layer) is not a layer")
             }
-        case .toggleVisibility(let targets):
-            if let missing = targets.first(where: { document.node($0) == nil }) {
-                throw DesignError("Layer \(node.id): interaction.targets includes \(missing), which is not a layer")
+            switch interaction.action {
+            case .navigate(let destination, _), .openOverlay(let destination, _, _):
+                if frame(destination, in: document) == nil {
+                    throw DesignError("Layer \(node.id): \(path).destination \(destination) is not a top-level frame")
+                }
+            case .toggleVisibility(let targets), .playAnimation(let targets):
+                if let missing = targets.first(where: { document.node($0) == nil }) {
+                    throw DesignError("Layer \(node.id): \(path).targets includes \(missing), which is not a layer")
+                }
+            case .back, .closeOverlay: break
             }
-        case .back, .closeOverlay, nil: break
         }
         for child in node.children { try checkDestinations(of: child, in: document) }
     }
@@ -61,10 +67,12 @@ public enum Prototype {
         return path(frame, Point(x: 0, y: 0)) ?? []
     }
 
-    /// The layer that answers a click at `point`: the topmost hit layer if it has an interaction, otherwise its nearest ancestor that has one, up to the frame itself.
+    /// The layer that answers a click at `point`: the topmost hit layer if it has a click interaction, otherwise its nearest ancestor that has one, up to the frame itself.
     public static func responder(in frame: DesignNode, at point: Point) -> DesignNode? {
-        hits(in: frame, at: point).last { $0.node.interaction != nil }?.node
+        hits(in: frame, at: point).last { answersClicks($0.node) }?.node
     }
+
+    static func answersClicks(_ node: DesignNode) -> Bool { node.interactions.contains { $0.trigger == .click } }
 
     /// How far `frame`'s content can scroll: the extent of its visible children that do not stay fixed (plus the auto layout
     /// padding after them) beyond the frame's size, along its scroll direction only.
@@ -142,8 +150,18 @@ public struct PrototypeOverlay: Equatable {
     }
 }
 
-/// One playback session in the preview window: the frame shown, the frames that led to it, the overlays open over it, and the
-/// scroll offsets and visibility toggles of this playback, which never touch the design document.
+/// A layer's animation in this playback: when it was started (its own delay counts from then), or nil while it waits for an
+/// interaction to play it. `frame` is the top-level frame on show that holds the layer.
+public struct AnimationRun: Equatable {
+    public let animation: LayerAnimation
+    public let start: Double?
+    public let frame: String
+    public init(animation: LayerAnimation, start: Double?, frame: String) { self.animation = animation; self.start = start; self.frame = frame }
+}
+
+/// One playback session in the preview window: the frame shown, the frames that led to it, the overlays open over it, the
+/// scroll offsets and visibility toggles of this playback, its animations, and the interactions waiting for their time, none of
+/// which touch the design document. The window passes the time in with `advance`, then takes the changes one at a time with `next`.
 public struct PrototypePlayer: Equatable {
     /// A move from one frame to another, played with `transition`; `reversed` plays it backwards, as going back does.
     public struct Step: Equatable {
@@ -162,6 +180,7 @@ public struct PrototypePlayer: Equatable {
         case openOverlay(PrototypeOverlay)
         case closeOverlay(PrototypeOverlay)
         case toggle
+        case play
     }
 
     /// The layers under a point in the frame that takes input: the one answering a click and the one showing states.
@@ -173,6 +192,25 @@ public struct PrototypePlayer: Equatable {
         public init(responder: Prototype.Hit? = nil, styled: String? = nil, outside: Bool = false) {
             self.responder = responder; self.styled = styled; self.outside = outside
         }
+    }
+
+    /// Something due at a time while `frame` is on show.
+    private struct Pending: Equatable {
+        enum Event: Equatable {
+            case interaction(DesignInteraction, layer: String)
+            case animationEnd(layer: String)
+        }
+        let due: Double
+        let event: Event
+        let frame: String
+    }
+
+    /// An action set off and not yet performed; `trigger` is the rectangle of its layer in stage coordinates. `frame` is the
+    /// top-level frame whose closing cancels it: set for delays and animation ends, not for the rest of a clicked list.
+    private struct Queued: Equatable {
+        let action: InteractionAction
+        let trigger: Rect
+        let frame: String?
     }
 
     private struct Visit: Equatable {
@@ -191,8 +229,19 @@ public struct PrototypePlayer: Equatable {
     public private(set) var scrollOffsets: [String: Point] = [:]
     /// Layers whose visibility a toggle changed, by id.
     public private(set) var visibility: [String: Bool] = [:]
-    /// Set while a transition plays: clicks in the meantime are ignored, so a transition is never cut short or queued.
+    /// Set while a transition plays: clicks in the meantime are ignored, so a transition is never cut short or queued, and
+    /// queued actions wait for its end.
     public private(set) var isTransitioning = false
+    /// The animations of the layers on show, by layer id.
+    public private(set) var runs: [String: AnimationRun] = [:]
+    /// When each frame on show has appeared (its transition over), which starts its text sequences.
+    private var frameStarts: [String: Double] = [:]
+    /// When a toggle last showed each layer; its text sequences start then.
+    private var shownAt: [String: Double] = [:]
+    private var pending: [Pending] = []
+    private var queue: [Queued] = []
+    /// The time as of the last `advance`, in seconds on the window's clock.
+    private var now = 0.0
 
     public init(start: String) { current = start }
 
@@ -216,14 +265,28 @@ public struct PrototypePlayer: Equatable {
         Prototype.playback(frame, scroll: scrollOffsets, visibility: visibility, styles: styles)
     }
 
+    /// `frame` with the toggles of this playback applied; a frame on show is visible whatever its own setting.
+    private func toggled(_ frame: DesignNode) -> DesignNode {
+        var result = Prototype.playback(frame, visibility: visibility)
+        result.visible = true
+        return result
+    }
+
     /// The layers to render, bottom to top: the frame on show at the origin, then for each overlay its scrim (when it has a
     /// background) covering the frame on show, and the overlay frame at its origin; an overlay that is closing stays on top until
-    /// its transition ends. All are visible whatever their own setting.
-    public func scene(in document: DesignDocument, styles: [String: LayerStyle] = [:]) -> [DesignNode] {
+    /// its transition ends. All are visible whatever their own setting. With `sequencesAt`, text sequences show their items of
+    /// that time, with the layout run again (before scrolling moves the content).
+    public func scene(in document: DesignDocument, styles: [String: LayerStyle] = [:], sequencesAt now: Double? = nil,
+                      measure: TextMeasure = { _, _ in Size(width: 0, height: 0) }) -> [DesignNode] {
         let placed = placed(in: document, includingClosing: true)
         guard let base = placed.first?.frame else { return [] }
         return placed.flatMap { item -> [DesignNode] in
-            var frame = tree(item.frame, styles: styles)
+            var source = item.frame
+            if let now, let start = frameStarts[source.id], TextSequence.containsSequences(source) {
+                let shown = toggled(source)
+                if TextSequence.hasSequences(in: shown) { source = TextSequence.playing(shown, at: now, start: start, shown: shownAt, measure: measure) }
+            }
+            var frame = tree(source, styles: styles)
             frame.x = item.origin.x
             frame.y = item.origin.y
             frame.visible = true
@@ -245,39 +308,52 @@ public struct PrototypePlayer: Equatable {
 
     public func target(at point: Point, in document: DesignDocument) -> Target {
         guard let chain = hits(at: point, in: document) else { return Target(outside: true) }
-        return Target(responder: chain.last { $0.node.interaction != nil }, styled: chain.last { $0.node.states != nil }?.node.id)
+        return Target(responder: chain.last { Prototype.answersClicks($0.node) }, styled: chain.last { $0.node.states != nil }?.node.id)
     }
 
     // MARK: Input
 
-    /// A click at `point` in stage coordinates (the frame on show's top-left is the origin); returns what changed, or nil when the click does nothing.
+    /// A click at `point` in stage coordinates (the frame on show's top-left is the origin); returns what the first of the layer's
+    /// click interactions to change anything changed (`next` performs the rest), or nil when the click does nothing.
     /// With an overlay open, only that overlay takes clicks; a click outside it closes it when its settings say so.
     public mutating func click(at point: Point, in document: DesignDocument) -> Effect? {
         guard !isTransitioning else { return nil }
         guard let chain = hits(at: point, in: document) else {
             return overlays.last?.settings.closeOnOutsideClick == true ? closeOverlay() : nil
         }
-        guard let responder = chain.last(where: { $0.node.interaction != nil }), let interaction = responder.node.interaction else { return nil }
-        return perform(interaction, trigger: responder.rect, in: document)
+        guard let responder = chain.last(where: { Prototype.answersClicks($0.node) }) else { return nil }
+        for interaction in responder.node.interactions where interaction.trigger == .click {
+            queue.append(Queued(action: interaction.action, trigger: responder.rect, frame: nil))
+        }
+        return next(in: document)
     }
 
-    /// Performs an interaction; `trigger` is the rectangle of the layer that fired it, in stage coordinates.
-    public mutating func perform(_ interaction: DesignInteraction, trigger: Rect = Rect(x: 0, y: 0, width: 0, height: 0),
+    /// Performs queued actions until one changes something, and returns that; nil when none is left or a transition holds them up.
+    public mutating func next(in document: DesignDocument) -> Effect? {
+        while !isTransitioning, !queue.isEmpty {
+            let item = queue.removeFirst()
+            if let effect = perform(item.action, trigger: item.trigger, in: document) { return effect }
+        }
+        return nil
+    }
+
+    /// Performs an action; `trigger` is the rectangle of the layer that set it off, in stage coordinates.
+    public mutating func perform(_ action: InteractionAction, trigger: Rect = Rect(x: 0, y: 0, width: 0, height: 0),
                                  in document: DesignDocument) -> Effect? {
         guard !isTransitioning else { return nil }
-        switch interaction {
+        switch action {
         case .navigate(let destination, let transition):
             guard let frame = Prototype.frame(destination, in: document) else { return nil }
             overlays = []
             history.append(Visit(frame: current, transition: transition))
             resetScroll(in: frame)
-            return .move(begin(Step(from: current, to: destination, transition: transition, reversed: false)))
+            return .move(begin(Step(from: current, to: destination, transition: transition, reversed: false), in: document))
         case .back:
             if !overlays.isEmpty { return closeOverlay() }
             // Frames deleted since they were shown are skipped.
             while let visit = history.popLast() {
                 if Prototype.frame(visit.frame, in: document) != nil {
-                    return .move(begin(Step(from: current, to: visit.frame, transition: visit.transition, reversed: true)))
+                    return .move(begin(Step(from: current, to: visit.frame, transition: visit.transition, reversed: true), in: document))
                 }
             }
             return nil
@@ -288,26 +364,155 @@ public struct PrototypePlayer: Equatable {
             let overlay = PrototypeOverlay(frame: destination, settings: settings, transition: transition, trigger: trigger)
             overlays.append(overlay)
             resetScroll(in: frame)
-            isTransitioning = Self.animates(transition)
+            isTransitioning = transition.animates
+            appear(frame, after: transition.animates ? transition.duration : 0)
             return .openOverlay(overlay)
         case .closeOverlay:
             return closeOverlay()
         case .toggleVisibility(let targets):
+            let before = animated(in: document)
             var changed = false
             for id in Set(targets) {
                 guard let node = document.node(id) else { continue }
-                visibility[id] = !(visibility[id] ?? node.visible)
+                let visible = !(visibility[id] ?? node.visible)
+                visibility[id] = visible
+                if visible { shownAt[id] = now }
                 changed = true
             }
+            let after = animated(in: document)
+            for id in before.keys where after[id] == nil { stop(id) }
+            for (id, item) in after where before[id] == nil { start(id, item.animation, in: item.frame, at: now) }
             return changed ? .toggle : nil
+        case .playAnimation(let targets):
+            let onShow = animated(in: document)
+            var played = false
+            for id in targets {
+                guard let item = onShow[id] else { continue }
+                play(id, item.animation, in: item.frame, at: now)
+                played = true
+            }
+            return played ? .play : nil
         }
     }
 
     private mutating func closeOverlay() -> Effect? {
         guard let overlay = overlays.popLast() else { return nil }
-        isTransitioning = Self.animates(overlay.transition)
-        if isTransitioning { closing = overlay }
+        isTransitioning = overlay.transition.animates
+        pending.removeAll { $0.frame == overlay.frame }
+        queue.removeAll { $0.frame == overlay.frame }
+        if isTransitioning { closing = overlay } else { forget(overlay.frame) }
         return .closeOverlay(overlay)
+    }
+
+    // MARK: Time
+
+    /// Starts the frame on show and the open overlays from the beginning at `now`: their animations, text sequences, and delays.
+    public mutating func appear(at now: Double, in document: DesignDocument) {
+        cancel()
+        self.now = now
+        for id in [current] + overlays.map(\.frame) {
+            if let frame = Prototype.frame(id, in: document) { appear(frame, after: 0) }
+        }
+    }
+
+    /// Stops everything that runs or waits: the window has closed.
+    public mutating func cancel() {
+        runs = [:]
+        frameStarts = [:]
+        pending = []
+        queue = []
+    }
+
+    /// Moves the time on and queues what has come due, in order of time: delays, and the interactions that wait for an animation
+    /// that has ended. Whether their layer is visible makes no difference. What those set off in turn comes due at the next call.
+    public mutating func advance(to now: Double, in document: DesignDocument) {
+        self.now = now
+        let due = pending.filter { $0.due <= now }.enumerated().sorted { ($0.element.due, $0.offset) < ($1.element.due, $1.offset) }.map(\.element)
+        guard !due.isEmpty else { return }
+        pending.removeAll { $0.due <= now }
+        for item in due {
+            switch item.event {
+            case .interaction(let interaction, let layer):
+                // One edited or deleted since its frame appeared is left for the next time it does.
+                guard document.node(layer)?.interactions.contains(interaction) == true else { continue }
+                enqueue(interaction, of: layer, frame: item.frame, in: document)
+            case .animationEnd(let ended):
+                guard document.node(ended) != nil else { continue }
+                for frame in placed(in: document).map(\.frame) {
+                    DesignDocument(nodes: [frame]).forEach { node in
+                        for interaction in node.interactions where interaction.trigger == .animationEnd(layer: ended) {
+                            enqueue(interaction, of: node.id, frame: frame.id, in: document)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// When the window must next call `advance`, or draw a text sequence's next item; nil when nothing is to come.
+    public func nextDue(in document: DesignDocument) -> Double? {
+        let sequences = placed(in: document, includingClosing: true).compactMap { item in
+            frameStarts[item.frame.id].flatMap { TextSequence.nextChange(in: toggled(item.frame), after: now, start: $0, shown: shownAt) }
+        }
+        return (pending.map(\.due) + sequences).min()
+    }
+
+    private mutating func enqueue(_ interaction: DesignInteraction, of layer: String, frame: String, in document: DesignDocument) {
+        queue.append(Queued(action: interaction.action, trigger: stageRect(of: layer, in: document) ?? Rect(x: 0, y: 0, width: 0, height: 0), frame: frame))
+    }
+
+    /// The rectangle of a layer on show, in stage coordinates.
+    private func stageRect(of id: String, in document: DesignDocument) -> Rect? {
+        func find(_ node: DesignNode, _ origin: Point) -> Rect? {
+            if node.id == id { return Rect(x: origin.x, y: origin.y, width: node.width, height: node.height) }
+            return node.children.lazy.compactMap { find($0, Point(x: origin.x + $0.x, y: origin.y + $0.y)) }.first
+        }
+        return placed(in: document).lazy.compactMap { find(tree($0.frame), $0.origin) }.first
+    }
+
+    /// The visible layers on show that have an animation, by id, with the frame on show holding each.
+    private func animated(in document: DesignDocument) -> [String: (animation: LayerAnimation, frame: String)] {
+        var result: [String: (animation: LayerAnimation, frame: String)] = [:]
+        for frame in placed(in: document).map(\.frame) {
+            for (id, animation) in LayerAnimation.animated(in: toggled(frame)) { result[id] = (animation, frame.id) }
+        }
+        return result
+    }
+
+    /// A frame comes on show, its transition taking `wait` seconds: its animations, sequences, and delays start after that.
+    private mutating func appear(_ frame: DesignNode, after wait: Double) {
+        let start = now + wait
+        frameStarts[frame.id] = start
+        for (id, animation) in LayerAnimation.animated(in: toggled(frame)) { self.start(id, animation, in: frame.id, at: start) }
+        DesignDocument(nodes: [frame]).forEach { node in
+            for interaction in node.interactions {
+                guard case .delay(let delay) = interaction.trigger else { continue }
+                pending.append(Pending(due: start + delay, event: .interaction(interaction, layer: node.id), frame: frame.id))
+            }
+        }
+    }
+
+    /// A layer appears: its animation plays, or waits for an interaction to play it.
+    private mutating func start(_ id: String, _ animation: LayerAnimation, in frame: String, at time: Double) {
+        if animation.start == .appear { play(id, animation, in: frame, at: time) }
+        else { runs[id] = AnimationRun(animation: animation, start: nil, frame: frame) }
+    }
+
+    private mutating func play(_ id: String, _ animation: LayerAnimation, in frame: String, at time: Double) {
+        stop(id)
+        runs[id] = AnimationRun(animation: animation, start: time, frame: frame)
+        if let end = animation.endTime { pending.append(Pending(due: time + end, event: .animationEnd(layer: id), frame: frame)) }
+    }
+
+    private mutating func stop(_ id: String) {
+        runs[id] = nil
+        pending.removeAll { $0.event == .animationEnd(layer: id) }
+    }
+
+    /// A closed overlay is gone from the screen.
+    private mutating func forget(_ frame: String) {
+        runs = runs.filter { $0.value.frame != frame }
+        frameStarts[frame] = nil
     }
 
     /// Scrolls the innermost scrolling frame under `point` that can move along `delta` (in content offset terms: positive moves
@@ -336,17 +541,19 @@ public struct PrototypePlayer: Equatable {
         DesignDocument(nodes: [frame]).forEach { scrollOffsets[$0.id] = nil }
     }
 
-    private static func animates(_ transition: PrototypeTransition) -> Bool { transition.type != .none && transition.duration > 0 }
-
-    private mutating func begin(_ step: Step) -> Step {
+    /// Leaving a frame cancels everything it had running, waiting, or queued, and the frame arrived at appears.
+    private mutating func begin(_ step: Step, in document: DesignDocument) -> Step {
         current = step.to
-        isTransitioning = Self.animates(step.transition)
+        isTransitioning = step.transition.animates
+        cancel()
+        if let frame = Prototype.frame(step.to, in: document) { appear(frame, after: isTransitioning ? step.transition.duration : 0) }
         return step
     }
 
     /// Called when the transition of the last step or overlay has finished playing.
     public mutating func finishTransition() {
         isTransitioning = false
+        if let closing { forget(closing.frame) }
         closing = nil
     }
 }

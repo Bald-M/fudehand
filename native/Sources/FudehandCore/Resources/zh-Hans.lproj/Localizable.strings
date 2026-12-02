@@ -380,7 +380,17 @@
 "Ease In and Out" = "缓入缓出";
 "Add Interaction" = "添加交互";
 "Remove Interaction" = "移除交互";
-"Clicking this layer during playback goes to another frame or back, opens or closes an overlay, or shows and hides layers." = "播放时点击这个图层会跳转到另一个画框或返回、打开或关闭弹层，或者显示和隐藏图层。";
+"Trigger" = "触发方式";
+"After delay" = "延迟后";
+"Animation ends" = "动画结束时";
+"Layer" = "图层";
+"Play Animation" = "播放动画";
+"Plays from the start the animation of:" = "从头播放以下图层的动画：";
+"Interactions with the same trigger are performed in this order." = "同时触发的交互按此顺序执行。";
+"Starts|animation" = "开始方式";
+"When it appears" = "出现时";
+"By an interaction" = "由交互启动";
+"A click, a delay, or the end of an animation goes to another frame or back, opens or closes an overlay, shows and hides layers, or plays animations." = "点击、延迟或动画结束时，可以跳转到另一个画框或返回、打开或关闭弹层、显示和隐藏图层，或播放动画。";
 "Scrolling" = "滚动";
 "None|scrolling" = "无";
 "Vertical" = "垂直";
@@ -432,7 +442,7 @@
 "Preview" = "预览";
 "Remove Animation" = "移除动画";
 "Add Animation" = "添加动画";
-"Plays when the layer's frame appears during playback: an entrance, or a loop such as a spinner." = "播放时在图层所在画框出现后开始：入场动画，或加载圈这类循环动画。";
+"Plays when the layer appears during playback, or when an interaction plays it: an entrance, or a loop such as a spinner." = "播放时在图层出现后开始，或由交互启动：入场动画，或加载圈这类循环动画。";
 "Fade In" = "淡入";
 "Slide In" = "滑入";
 "Scale In" = "缩放进入";

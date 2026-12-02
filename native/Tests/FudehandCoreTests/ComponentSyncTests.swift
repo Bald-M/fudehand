@@ -532,32 +532,49 @@ import Testing
         var document = edit(componentFixture()) {
             $0.update(at: [0]) { $0.children.append(DesignNode(id: "s", type: .rectangle)) }
         }
-        document = edit(document) { $0.update(at: [0, 0]) { $0.interaction = .toggleVisibility(targets: ["s", "elsewhere"]) } }
+        document = edit(document) { $0.update(at: [0, 0]) { $0.interactions = [DesignInteraction(.toggleVisibility(targets: ["s", "elsewhere"]))] } }
         let root = instance(document)
-        let rewritten = DesignInteraction.toggleVisibility(targets: [root.children[1].id, "elsewhere"])
-        #expect(root.children[0].interaction == rewritten)
+        let rewritten = [DesignInteraction(.toggleVisibility(targets: [root.children[1].id, "elsewhere"]))]
+        #expect(root.children[0].interactions == rewritten)
         #expect(root.children[0].overrides.isEmpty)
-        #expect(document.node("t")?.interaction == .toggleVisibility(targets: ["s", "elsewhere"]))
+        #expect(document.node("t")?.interactions == [DesignInteraction(.toggleVisibility(targets: ["s", "elsewhere"]))])
 
-        document = edit(document) { $0.update(at: [1, 0]) { $0.interaction = .toggleVisibility(targets: ["s"]) } }
+        document = edit(document) { $0.update(at: [1, 0]) { $0.interactions = [DesignInteraction(.toggleVisibility(targets: ["s"]))] } }
         #expect(instance(document).children[0].overrides == ["interaction"])
-        document = edit(document) { $0.update(at: [1, 0]) { $0.interaction = rewritten } }
+        document = edit(document) { $0.update(at: [1, 0]) { $0.interactions = rewritten } }
         #expect(instance(document).children[0].overrides.isEmpty)
     }
 
     @Test func toggleTargetsRewrittenInNewInstances() {
         var main = componentFixture().node("m")!
         main.children.append(DesignNode(id: "s", type: .rectangle))
-        main.children[0].interaction = .toggleVisibility(targets: ["s"])
+        main.children[0].interactions = [DesignInteraction(.toggleVisibility(targets: ["s"]))]
         var existing: Set<String> = ["m", "t", "s"]
         let root = ComponentSync.makeInstance(of: main, existing: &existing)
-        #expect(root.children[0].interaction == .toggleVisibility(targets: [root.children[1].id]))
+        #expect(root.children[0].interactions == [DesignInteraction(.toggleVisibility(targets: [root.children[1].id]))])
+    }
+
+    @Test func playedAndAwaitedLayersAreRewrittenToInstanceLayers() {
+        func list(_ id: String) -> [DesignInteraction] {
+            [DesignInteraction(.playAnimation(targets: [id])), DesignInteraction(.back, trigger: .animationEnd(layer: id))]
+        }
+        var main = componentFixture().node("m")!
+        main.children.append(DesignNode(id: "s", type: .rectangle))
+        main.children[0].interactions = list("s")
+        var existing: Set<String> = ["m", "t", "s"]
+        let root = ComponentSync.makeInstance(of: main, existing: &existing)
+        #expect(root.children[0].interactions == list(root.children[1].id))
+        // Through an edit of the main component too, without becoming an override.
+        var document = edit(componentFixture()) { $0.update(at: [0]) { $0.children.append(DesignNode(id: "s", type: .rectangle)) } }
+        document = edit(document) { $0.update(at: [0, 0]) { $0.interactions = list("s") } }
+        let synced = instance(document)
+        #expect(synced.children[0].interactions == list(synced.children[1].id) && synced.children[0].overrides.isEmpty)
     }
 
     @Test func navigateTargetsKept() {
-        let navigate = DesignInteraction.navigate(destination: "home", transition: PrototypeTransition())
-        let document = edit(componentFixture()) { $0.update(at: [0, 0]) { $0.interaction = navigate } }
-        #expect(instance(document).children[0].interaction == navigate)
+        let navigate = [DesignInteraction(.navigate(destination: "home", transition: PrototypeTransition()))]
+        let document = edit(componentFixture()) { $0.update(at: [0, 0]) { $0.interactions = navigate } }
+        #expect(instance(document).children[0].interactions == navigate)
         #expect(instance(document).children[0].overrides.isEmpty)
     }
 }
