@@ -1,6 +1,6 @@
 ## Automatic development and delivery
 
-Project changes follow `/Users/zhangzihan/.codex/skills/automatic-dev-delivery/SKILL.md`. The remote is GitHub `Bald-M/fudehand` (default branch `main`). No CI or deployment is configured, so local checks are the gate; develop on a task branch, push, and open a PR against `main`.
+Project changes follow `/Users/zhangzihan/.codex/skills/automatic-dev-delivery/SKILL.md`. The remote is GitHub `Bald-M/fudehand` (default branch `main`). GitHub Actions runs CI on every PR (see "Verification gate" in `CONTRIBUTING.md`); develop on a task branch, push, and open a PR against `main`.
 
 ## Agent skills
 
