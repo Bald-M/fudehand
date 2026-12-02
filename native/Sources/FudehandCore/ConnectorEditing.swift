@@ -69,7 +69,10 @@ public enum ConnectorEditing {
               min(rect.width, rect.height) * scale >= minimumConnectionSize else { return [] }
         return ConnectorSide.allCases.map { side in
             let middle = ConnectorRouter.middle(of: side, of: rect), reach = connectionPointOffset / scale
-            return (Point(x: side.direction.x / 2 + 0.5, y: side.direction.y / 2 + 0.5),
+            let edge = node.outlinePoint(side)
+            // A rotated shape can reach past its rectangle, where no fixed place is.
+            let anchor = Point(x: min(max(edge.x / node.width, 0), 1), y: min(max(edge.y / node.height, 0), 1))
+            return (anchor,
                     Point(x: middle.x + side.direction.x * reach, y: middle.y + side.direction.y * reach))
         }
     }

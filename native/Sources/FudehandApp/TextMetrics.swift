@@ -19,6 +19,13 @@ enum TextMetrics {
     }
 
     static func font(_ text: DesignText) -> NSFont {
+        let font = uprightFont(text)
+        // A font without an italic stays upright.
+        return text.italic ? NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(font.fontDescriptor.symbolicTraits.union(.italic)),
+                                    size: font.pointSize) ?? font : font
+    }
+
+    private static func uprightFont(_ text: DesignText) -> NSFont {
         let size = CGFloat(text.fontSize)
         let fontWeight = weight(text.fontWeight)
         if let family = text.fontFamily {
@@ -40,8 +47,9 @@ enum TextMetrics {
         if let lineHeight = text.lineHeight { paragraph.lineHeightMultiple = CGFloat(lineHeight) }
         let color = NSColor(srgbRed: text.color.r, green: text.color.g, blue: text.color.b, alpha: text.color.a)
         // Empty text still needs one line of height so it can be selected on the canvas.
-        return NSAttributedString(string: text.content.isEmpty ? " " : text.content,
-                                  attributes: [.font: font(text), .foregroundColor: color, .paragraphStyle: paragraph])
+        var attributes: [NSAttributedString.Key: Any] = [.font: font(text), .foregroundColor: color, .paragraphStyle: paragraph]
+        if text.underline { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        return NSAttributedString(string: text.content.isEmpty ? " " : text.content, attributes: attributes)
     }
 
     private struct MeasureKey: Hashable { let text: DesignText; let maxWidth: Double? }

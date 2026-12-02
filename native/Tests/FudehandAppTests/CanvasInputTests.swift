@@ -40,6 +40,7 @@ final class RecordingHost: CanvasHost {
     func canvasToggleAnnotation(_ id: String) { store.canvasToggleAnnotation(id) }
     func canvasAnnotate(_ node: String, at point: Point) { store.canvasAnnotate(node, at: point) }
     func canvasCollapseAnnotation() { store.canvasCollapseAnnotation() }
+    func canvasDropShape(_ kind: ShapeKind, at point: Point) { store.canvasDropShape(kind, at: point) }
     func canvasCopy(_ ids: Set<String>, cut: Bool) { store.canvasCopy(ids, cut: cut) }
     func canvasPaste() { store.canvasPaste() }
     var canvasCanPaste: Bool { store.canvasCanPaste }

@@ -113,6 +113,7 @@ public struct ComponentProperty: Sendable {
         table += optionalObject("stroke", \DesignNode.stroke, fields: [
             optionalField("stroke", "color", \DesignNode.stroke, \DesignStroke.color),
             optionalField("stroke", "width", \DesignNode.stroke, \DesignStroke.width),
+            optionalField("stroke", "dash", \DesignNode.stroke, \DesignStroke.dash),
         ])
         table += solidObject("sizing", \DesignNode.sizing, fields: [
             solidField("sizing", "horizontal", \DesignNode.sizing, \Sizing.horizontal),
@@ -122,7 +123,7 @@ public struct ComponentProperty: Sendable {
             text("content", \DesignText.content), text("fontSize", \DesignText.fontSize), text("fontWeight", \DesignText.fontWeight),
             text("fontFamily", \DesignText.fontFamily), text("color", \DesignText.color), text("align", \DesignText.align),
             text("lineHeight", \DesignText.lineHeight), text("autoResize", \DesignText.autoResize),
-            text("sequence", \DesignText.sequence),
+            text("sequence", \DesignText.sequence), text("italic", \DesignText.italic), text("underline", \DesignText.underline),
         ])
         table += optionalObject("image", \DesignNode.image, fields: [
             optionalField("image", "data", \DesignNode.image, \DesignImage.data),
@@ -131,6 +132,10 @@ public struct ComponentProperty: Sendable {
         table += optionalObject("icon", \DesignNode.icon, fields: [
             optionalField("icon", "name", \DesignNode.icon, \DesignIcon.name),
             optionalField("icon", "color", \DesignNode.icon, \DesignIcon.color),
+        ])
+        table += optionalObject("shape", \DesignNode.shape, fields: [
+            optionalField("shape", "kind", \DesignNode.shape, \DesignShape.kind),
+            optionalField("shape", "rotation", \DesignNode.shape, \DesignShape.rotation),
         ])
         table += optionalObject("table", \DesignNode.table, fields: [
             optionalField("table", "fields", \DesignNode.table, \EntityTable.fields),

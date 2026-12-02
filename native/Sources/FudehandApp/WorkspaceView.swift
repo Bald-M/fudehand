@@ -8,7 +8,7 @@ struct WorkspaceView: View {
 
     var body: some View {
         NavigationSplitView {
-            LayersPanel(store: store).navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
+            Sidebar(store: store).navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
         } detail: {
             NativeCanvas(store: store, viewportRequest: store.viewportRequest, tool: store.tool, toolbarFrame: toolbarFrame)
                 .clipped()
@@ -56,6 +56,26 @@ struct WorkspaceView: View {
             .help(L("Appearance")).accessibilityLabel(L("Appearance"))
             Toggle(isOn: $store.showingInspector) { Image(systemName: "sidebar.right") }
                 .help(L("Inspector (⌥⌘I)")).accessibilityLabel(L("Inspector")).keyboardShortcut("i", modifiers: [.command, .option])
+        }
+    }
+}
+
+/// The left sidebar: the layers panel or the shape library.
+private struct Sidebar: View {
+    @ObservedObject var store: FudehandStore
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker(L("Sidebar"), selection: $store.sidebarTab) {
+                Text(L("Layers")).tag(SidebarTab.layers)
+                Text(L("Shapes")).tag(SidebarTab.shapes)
+            }
+            .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 12).padding(.vertical, 8)
+            Divider()
+            switch store.sidebarTab {
+            case .layers: LayersPanel(store: store)
+            case .shapes: ShapeLibraryPanel { store.insertShape($0) }
+            }
         }
     }
 }

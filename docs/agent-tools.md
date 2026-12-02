@@ -68,8 +68,8 @@ Every feature and the tool that covers it. When a pull request changes this, upd
 | Feature | Tool |
 |---|---|
 | Read the document overview, the layer tree, one layer | `design_get_state`, `design_get_document`, `design_get_node` |
-| Create layers (frame, rectangle, ellipse, text, image, icon, entity table, group, connector), insert an image or an entity table preset | `design_create_node` |
-| Edit layer properties: position, size, fill, stroke, effects (shadows, blurs, noise, texture, glass, shaders, 3D transform, and perspective), corner radius, opacity, text, auto layout, image, icon name and color, entity table (field rows, keys, types, row height, collapsed, shown columns, colors), clip content, interactions (trigger and action), scrolling, fixed position when scrolling, hover and pressed states, animation (and what starts it), text sequence, frame layout guides (grid, columns, rows) | `design_update_node` |
+| Create layers (frame, rectangle, ellipse, text, image, icon, entity table, group, shape, connector), insert an image or an entity table preset | `design_create_node` |
+| Edit layer properties: position, size, fill, stroke, effects (shadows, blurs, noise, texture, glass, shaders, 3D transform, and perspective), corner radius, opacity, text, auto layout, image, icon name and color, entity table (field rows, keys, types, row height, collapsed, shown columns, colors), shape kind and rotation, stroke dashes, italic and underlined text, clip content, interactions (trigger and action), scrolling, fixed position when scrolling, hover and pressed states, animation (and what starts it), text sequence, frame layout guides (grid, columns, rows) | `design_update_node` |
 | Draw a connector, reconnect its ends, bend, reset, label, and style it (connector tool, connection points, handles, right-click menu, properties panel) | `design_create_node`, `design_update_node` (`connector`, `stroke`) |
 | Insert a layer into a connector (drop it on the line) | `design_split_connector` |
 | Set the document's default connector style and line jumps | `design_set_connector_defaults`; read with `design_get_document` |
@@ -93,6 +93,7 @@ Every feature and the tool that covers it. When a pull request changes this, upd
 | Read the selection colors of the selection or of given layers; replace one selection color | `design_list_colors`, `design_replace_color` |
 | List, add, reply to, edit, and delete annotations | `design_list_annotations`, `design_add_annotation` (`replyTo` for a reply), `design_update_annotation`, `design_delete_annotation` |
 | Expand or collapse an annotation's thread on the canvas | Exception: expanding only shows the thread a tool already returns with `design_list_annotations`, and changes nothing. |
+| Browse and search the shape library; insert a shape (click or drag), change its kind or rotation | `design_list_shapes`; inserting is `design_create_node` with a shape layer, changing is `design_update_node` |
 | Search the built-in icon libraries; insert or replace an icon from the icon picker | `design_search_icons`; inserting is `design_create_node` with an icon layer, replacing is `design_update_node` with `icon.name` |
 | Find layers by text content or name (Edit › Find, ⌘F); step to a match in the find bar | `design_find_nodes`; stepping to a match is `design_select` + `canvas_focus_node` |
 
@@ -105,6 +106,7 @@ Every feature and the tool that covers it. When a pull request changes this, upd
 | Zoom to a layer, zoom to a multi-layer selection | `canvas_focus_node` (`id` or `ids`) |
 | Choose the canvas tool (move, hand, frame, rectangle, ellipse, text, connector, annotate) | `canvas_set_view` (`tool`); read in `design_get_state` (`view`) |
 | Show or hide the inspector, switch its tab (design, prototype, chat) | `canvas_set_view` (`inspector`, `inspectorTab`); read in `design_get_state` (`view`) |
+| Switch the left sidebar between layers and shapes | `canvas_set_view` (`sidebarTab`); read in `design_get_state` (`view`) |
 | Expand or collapse layers in the layers panel | `canvas_set_view` (`expand`, `collapse`); read in `design_get_state` (`view.collapsed`) |
 | Play the prototype, play from the start, close the prototype window | `prototype_play`, `prototype_close`; `prototype_get_playback` reads whether the window is open and the frame on show |
 | Preview a layer's animation in the properties panel | Exception: previewing changes nothing and leaves no result to return — the motion only exists on screen while it plays, and a still snapshot cannot show it. The Agent reads and sets the animation itself with `design_get_node` / `design_update_node`. |

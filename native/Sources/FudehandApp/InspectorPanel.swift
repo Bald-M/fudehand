@@ -320,6 +320,26 @@ private struct NodeInspector: View {
                 overrideReset(["opacity", "cornerRadius"])
             }
         }
+        if let shape = node.shape {
+            InspectorSection(L("Shape")) {
+                HStack(spacing: InspectorMetrics.gap) {
+                    Picker(L("Shape"), selection: Binding(get: { shape.kind }, set: { v in update("Change Shape") { $0.shape?.kind = v } })) {
+                        ForEach(ShapeCategory.allCases, id: \.self) { category in
+                            SwiftUI.Section(category.title) { ForEach(category.kinds, id: \.self) { Text($0.title).tag($0) } }
+                        }
+                    }
+                    .labelsHidden()
+                    overrideReset(["shape.kind"])
+                }
+                HStack(spacing: InspectorMetrics.gap) {
+                    NumberField(label: L("Rotation"), symbol: "angle", value: shape.rotation) { v in
+                        update("Change Rotation") { $0.shape?.rotation = v.truncatingRemainder(dividingBy: 360) }
+                    }
+                    Spacer().frame(maxWidth: .infinity)
+                    overrideReset(["shape.rotation"])
+                }
+            }
+        }
         let fillTitle = node.type == .text ? L("Background") : L("Fill")
         if node.type == .connector {
             EmptyView()
@@ -342,6 +362,16 @@ private struct NodeInspector: View {
                 }
                 HStack(spacing: InspectorMetrics.gap) {
                     NumberField(label: L("Weight|stroke"), value: stroke.width, minimum: 0) { v in update("Change Stroke") { $0.stroke?.width = v } }
+                    if node.type == .shape {
+                        Picker(L("Stroke style"), selection: Binding(get: { stroke.dash }, set: { v in update("Change Stroke") { $0.stroke?.dash = v } })) {
+                            Text(L("Solid|stroke")).tag([Double]())
+                            Text(L("Dashed|stroke")).tag([6.0, 4.0])
+                            Text(L("Dotted|stroke")).tag([2.0, 2.0])
+                            // A pattern an Agent set stays selectable, so the layer's setting is shown as it is.
+                            if ![[], [6, 4], [2, 2]].contains(stroke.dash) { Text(L("Custom|stroke")).tag(stroke.dash) }
+                        }
+                        .labelsHidden()
+                    }
                     // Lines the box up with the color box above, which leaves room for the remove button.
                     Color.clear.frame(width: 20, height: 1)
                 }
@@ -355,7 +385,14 @@ private struct NodeInspector: View {
         if let connector = node.connector { ConnectorSection(store: store, id: node.id, connector: connector) { overrideReset(["connector"]) } }
         if node.type.hasEffects { EffectsSection(node: node, update: update) }
         SelectionColorsSection(store: store, displayed: displayed, ids: [node.id])
-        if let text = node.text { textSection(text) }
+        if let text = node.text {
+            textSection(text)
+        } else if node.type == .shape {
+            InspectorSection(L("Text"), accessory: {
+                overrideReset(["text"])
+                AddButton(label: L("Add Text")) { update("Add Text") { $0.text = DesignText(content: "", fontSize: 14, align: .center, autoResize: .none) } }
+            }) { EmptyView() }
+        }
         if let image = node.image {
             InspectorSection(L("Image")) {
                 Picker(L("Scaling"), selection: Binding(get: { image.fit }, set: { v in update("Change Image Scaling") { $0.image?.fit = v } })) {
@@ -533,6 +570,13 @@ private struct NodeInspector: View {
                 overrideReset(["text.fontSize", "text.fontWeight", "text.lineHeight"])
             }
             HStack(spacing: InspectorMetrics.gap) {
+                Toggle(L("Italic"), isOn: Binding(get: { text.italic }, set: { v in update("Change Italic") { $0.text?.italic = v } }))
+                Toggle(L("Underline"), isOn: Binding(get: { text.underline }, set: { v in update("Change Underline") { $0.text?.underline = v } }))
+                Spacer(minLength: 0)
+                overrideReset(["text.italic", "text.underline"])
+            }
+            .toggleStyle(.checkbox)
+            HStack(spacing: InspectorMetrics.gap) {
                 ColorField(label: L("Text color"), color: text.color) { c in update("Change Text Color", "text.color") { $0.text?.color = c } }
                 overrideReset(["text.color"])
             }
@@ -544,16 +588,17 @@ private struct NodeInspector: View {
                 }.pickerStyle(.segmented)
                 overrideReset(["text.align"])
             }
-            HStack(spacing: InspectorMetrics.gap) {
+            // A shape's text is laid out in the shape and has no size or sequence of its own.
+            if node.type != .shape { HStack(spacing: InspectorMetrics.gap) {
                 Picker(L("Sizing"), selection: Binding(get: { text.autoResize }, set: { v in update("Change Text Sizing") { $0.text?.autoResize = v } })) {
                     Text(L("Auto width and height")).tag(TextAutoResize.widthAndHeight)
                     Text(L("Auto height")).tag(TextAutoResize.height)
                     Text(L("Fixed")).tag(TextAutoResize.none)
                 }
                 overrideReset(["text.autoResize"])
-            }
+            } }
             Button(L("Import Font…")) { store.importFontFiles() }
-            sequenceEditor(text)
+            if node.type != .shape { sequenceEditor(text) }
         }
     }
 

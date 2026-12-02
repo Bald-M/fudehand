@@ -109,11 +109,21 @@ struct ConnectorSync {
                 let facing = next.map(spot) ?? extent(end.other)
                 switch connector.end(end).attachment {
                 case .smart(let node):
-                    let target = rect(end)!
+                    let place = rect(end)!, layer = document[places[node]!]
+                    let bounds = layer.outlineBounds
+                    var target = Rect(x: place.x + bounds.x, y: place.y + bounds.y, width: bounds.width, height: bounds.height)
                     var side = ConnectorRouter.side(of: target, facing: facing)
                     // A connector from a layer to itself leaves one side and comes back to another.
                     if next == nil, connector.end(end.other).attachment == .smart(node) { side = end == .start ? .right : .bottom }
-                    return ConnectorRouter.End(point: ConnectorRouter.middle(of: side, of: target), side: side, rect: target)
+                    let point = layer.outlinePoint(side) + Point(x: place.x, y: place.y)
+                    // A line out of a shape's slanted side starts inside its box, so the box to leave ends where the line starts.
+                    switch side {
+                    case .left: target = Rect(x: point.x, y: target.y, width: target.maxX - point.x, height: target.height)
+                    case .right: target.width = point.x - target.x
+                    case .top: target = Rect(x: target.x, y: point.y, width: target.width, height: target.maxY - point.y)
+                    case .bottom: target.height = point.y - target.y
+                    }
+                    return ConnectorRouter.End(point: point, side: side, rect: target)
                 case .fixed(_, let anchor):
                     let target = rect(end)!
                     let inside = min(anchor.x, 1 - anchor.x) * target.width > 1 && min(anchor.y, 1 - anchor.y) * target.height > 1

@@ -26,7 +26,7 @@ describe('design tools', () => {
       'design_get_state', 'design_get_document', 'design_get_node', 'design_create_node', 'design_update_node',
       'design_delete_nodes', 'design_copy_nodes', 'design_paste', 'design_duplicate_nodes', 'design_create_component', 'design_create_instance', 'design_list_components', 'design_reset_overrides', 'design_detach_instance', 'design_combine_as_variants', 'design_set_variant_properties', 'design_set_variant', 'design_add_variant', 'design_switch_variant', 'design_split_connector', 'design_set_connector_defaults', 'design_move_node', 'design_select', 'design_undo', 'design_redo',
       'design_new_document', 'design_open_document', 'design_save_document',
-      'canvas_focus_node', 'canvas_fit_all', 'canvas_zoom', 'canvas_set_view', 'prototype_play', 'prototype_get_playback', 'prototype_close', 'design_list_shaders', 'design_list_fonts', 'design_import_font', 'design_search_icons', 'design_find_nodes', 'design_list_colors', 'design_replace_color', 'design_save_version_snapshot', 'design_list_version_snapshots',
+      'canvas_focus_node', 'canvas_fit_all', 'canvas_zoom', 'canvas_set_view', 'prototype_play', 'prototype_get_playback', 'prototype_close', 'design_list_shaders', 'design_list_shapes', 'design_list_fonts', 'design_import_font', 'design_search_icons', 'design_find_nodes', 'design_list_colors', 'design_replace_color', 'design_save_version_snapshot', 'design_list_version_snapshots',
       'design_list_annotations', 'design_add_annotation', 'design_update_annotation', 'design_delete_annotation', 'design_snapshot', 'design_export_html',
       'app_show_launch_window', 'app_close_editor_window', 'app_list_recents', 'app_open_recent', 'app_remove_recent', 'app_clear_recents',
       'app_list_templates', 'app_new_document_from_template',
@@ -145,6 +145,28 @@ describe('design tools', () => {
     await fake.close()
   })
 
+  it('describes shape layers, lists shape kinds, and forwards shape fields unchanged', async () => {
+    const byName = (name: string) => (tools as { name: string, description: string, inputSchema: any }[]).find(tool => tool.name === name)!
+    for (const field of ['shape {kind', 'design_list_shapes', 'rotation', 'dash', 'italic', 'underline', 'children (frame/group/shape)'])
+      expect(byName('design_create_node').description).toContain(field)
+    expect(byName('design_update_node').description).toContain('shape, padding')
+    expect(byName('design_list_shapes').inputSchema.required).toEqual([])
+    const fake = await app(echo)
+    const ctx = { root: '/repo', socketPath: fake.socketPath }
+    await callTool('design_list_shapes', {}, ctx)
+    await callTool('design_list_shapes', { query: '箭头' }, ctx)
+    const node = { type: 'shape', shape: { kind: 'decision', rotation: 15 }, stroke: { color: '#000000', width: 1, dash: [6, 4] }, text: { content: 'Paid?', italic: true } }
+    await callTool('design_create_node', { node }, ctx)
+    await callTool('design_update_node', { id: 'a', changes: { shape: { kind: 'data' } } }, ctx)
+    expect(fake.received.map(({ command, args }) => ({ command, args }))).toEqual([
+      { command: 'list_shapes', args: {} },
+      { command: 'list_shapes', args: { query: '箭头' } },
+      { command: 'create_node', args: { node } },
+      { command: 'update_node', args: { id: 'a', changes: { shape: { kind: 'data' } } } },
+    ])
+    await fake.close()
+  })
+
   it('describes entity tables and forwards their fields unchanged', async () => {
     const byName = (name: string) => (tools as { name: string, description: string }[]).find(tool => tool.name === name)!
     for (const field of ['entity-table', 'fields', 'rowHeight', 'collapsed', 'showKeys', 'headerFill', 'stripeFill'])
@@ -253,7 +275,7 @@ describe('design tools', () => {
     await callTool('canvas_zoom', { scale: 0.5 }, ctx)
     await callTool('canvas_focus_node', { id: 'a' }, ctx)
     await callTool('canvas_focus_node', { ids: ['a', 'b'] }, ctx)
-    await callTool('canvas_set_view', { tool: 'hand', inspector: false, inspectorTab: 'chat', expand: ['a'], collapse: ['b'] }, ctx)
+    await callTool('canvas_set_view', { tool: 'hand', inspector: false, inspectorTab: 'chat', sidebarTab: 'shapes', expand: ['a'], collapse: ['b'] }, ctx)
     await callTool('design_list_shaders', {}, ctx)
     await callTool('design_list_fonts', {}, ctx)
     await callTool('design_import_font', { path: 'fonts/Brand.otf' }, ctx)
@@ -276,7 +298,7 @@ describe('design tools', () => {
       { command: 'zoom', args: { scale: 0.5 } },
       { command: 'focus_node', args: { id: 'a' } },
       { command: 'focus_node', args: { ids: ['a', 'b'] } },
-      { command: 'set_view', args: { tool: 'hand', inspector: false, inspectorTab: 'chat', expand: ['a'], collapse: ['b'] } },
+      { command: 'set_view', args: { tool: 'hand', inspector: false, inspectorTab: 'chat', sidebarTab: 'shapes', expand: ['a'], collapse: ['b'] } },
       { command: 'list_shaders', args: {} },
       { command: 'list_fonts', args: {} },
       { command: 'import_font', args: { path: '/repo/fonts/Brand.otf' } },

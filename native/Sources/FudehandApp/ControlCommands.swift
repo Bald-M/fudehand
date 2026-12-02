@@ -17,7 +17,7 @@ extension FudehandStore {
         case .createNode(let parent, let index, let object):
             var existing = editor.document.allIDs()
             let node = try DesignJSON.node(from: DesignDocument.assigningIDs(
-                DesignJSON.fillingConnectorStyle(Self.iconDefaults(object.value), editor.document.connectorStyle), existing: &existing))
+                DesignJSON.fillingConnectorStyle(Self.sizeDefaults(object.value), editor.document.connectorStyle), existing: &existing))
             try Self.refuseComponentFields(in: node)
             var icons: [String] = []
             DesignDocument(nodes: [node]).forEach { if let icon = $0.icon { icons.append(icon.name) } }
@@ -137,6 +137,7 @@ extension FudehandStore {
             if let tool = change.tool { self.tool = tool }
             if let inspector = change.inspector { showingInspector = inspector }
             if let tab = change.inspectorTab { inspectorTab = tab }
+            if let tab = change.sidebarTab { sidebarTab = tab }
             for id in change.expand { setCollapsed(id, false) }
             for id in change.collapse { setCollapsed(id, true) }
             return ["previous": previous, "view": viewState()]
@@ -157,6 +158,8 @@ extension FudehandStore {
             return ["snapshots": editor.document.versionSnapshots(of: frame).map(versionSnapshotEntry)]
         case .listShaders:
             return ShaderCatalog.object
+        case .listShapes(let query):
+            return ShapeKind.object(matching: query)
         case .listFonts:
             return ["fonts": fontFamilies.map { ["family": $0.name, "source": $0.imported ? "imported" : "system"] }]
         case .searchIcons(let query, let library, let limit):
@@ -310,13 +313,19 @@ extension FudehandStore {
         throw ControlCommandError("Unknown icon \(name)" + (similar.isEmpty ? "" : "; similar: \(similar.joined(separator: ", "))"))
     }
 
-    /// A new icon layer without a size is 24 × 24, the common icon size, rather than the 100 × 100 other layers get.
-    nonisolated static func iconDefaults(_ object: [String: Any]) -> [String: Any] {
+    /// A new icon layer without a size is 24 × 24, the common icon size, and a new shape layer its kind's default size, rather
+    /// than the 100 × 100 other layers get.
+    nonisolated static func sizeDefaults(_ object: [String: Any]) -> [String: Any] {
         var object = object
         if object["type"] as? String == NodeType.icon.rawValue {
             for key in ["width", "height"] where object[key] == nil || object[key] is NSNull { object[key] = 24 }
         }
-        if let children = object["children"] as? [Any] { object["children"] = children.map { ($0 as? [String: Any]).map(iconDefaults) ?? $0 } }
+        if object["type"] as? String == NodeType.shape.rawValue,
+           let kind = ((object["shape"] as? [String: Any])?["kind"] as? String).flatMap(ShapeKind.init) {
+            if object["width"] == nil || object["width"] is NSNull { object["width"] = kind.defaultSize.width }
+            if object["height"] == nil || object["height"] is NSNull { object["height"] = kind.defaultSize.height }
+        }
+        if let children = object["children"] as? [Any] { object["children"] = children.map { ($0 as? [String: Any]).map(sizeDefaults) ?? $0 } }
         return object
     }
 
@@ -376,9 +385,10 @@ extension FudehandStore {
         ]
     }
 
-    /// The editor view outside the document: the canvas tool, the inspector, and the layers the layers panel collapses.
+    /// The editor view outside the document: the canvas tool, the inspector, the left sidebar's tab, and the layers the layers panel collapses.
     func viewState() -> [String: Any] {
         ["tool": tool.rawValue, "inspector": showingInspector, "inspectorTab": inspectorTab.rawValue,
+         "sidebarTab": sidebarTab.rawValue,
          "collapsed": collapsedLayers.filter { editor.document.node($0) != nil }.sorted()]
     }
 }

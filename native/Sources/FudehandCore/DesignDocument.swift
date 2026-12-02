@@ -34,7 +34,10 @@ public struct DesignColor: Hashable, Sendable {
 public struct DesignStroke: Equatable, Sendable {
     public var color: DesignColor
     public var width: Double
-    public init(color: DesignColor, width: Double) { self.color = color; self.width = width }
+    /// Shape layers only: the lengths of dashes and gaps in turn; empty draws a solid line.
+    public var dash: [Double]
+    public init(color: DesignColor, width: Double, dash: [Double] = []) { self.color = color; self.width = width; self.dash = dash }
+    public static let maximumDashes = 6
 }
 
 public enum TextAlign: String, Sendable, CaseIterable { case left, center, right }
@@ -52,12 +55,15 @@ public struct DesignText: Hashable, Sendable {
     public var autoResize: TextAutoResize
     /// Contents prototype playback shows in turn instead of `content`; editing and snapshots show `content`.
     public var sequence: TextSequence?
+    public var italic: Bool
+    public var underline: Bool
 
     public init(content: String, fontSize: Double = 16, fontWeight: Int = 400, fontFamily: String? = nil,
                 color: DesignColor = .black, align: TextAlign = .left, lineHeight: Double? = nil,
-                autoResize: TextAutoResize = .widthAndHeight, sequence: TextSequence? = nil) {
+                autoResize: TextAutoResize = .widthAndHeight, sequence: TextSequence? = nil, italic: Bool = false, underline: Bool = false) {
         self.content = content; self.fontSize = fontSize; self.fontWeight = fontWeight; self.fontFamily = fontFamily
         self.color = color; self.align = align; self.lineHeight = lineHeight; self.autoResize = autoResize; self.sequence = sequence
+        self.italic = italic; self.underline = underline
     }
 }
 
@@ -331,7 +337,7 @@ public struct LayerStates: Equatable, Sendable {
 }
 
 public enum NodeType: String, Sendable, CaseIterable {
-    case frame, rectangle, ellipse, text, image, icon, entityTable = "entity-table", group, connector
+    case frame, rectangle, ellipse, text, image, icon, entityTable = "entity-table", group, shape, connector
 
     /// The default name of a new layer.
     public var title: String {
@@ -344,11 +350,12 @@ public enum NodeType: String, Sendable, CaseIterable {
         case .icon: return L("Icon")
         case .entityTable: return L("Entity Table")
         case .group: return L("Group")
+        case .shape: return L("Shape")
         case .connector: return L("Connector")
         }
     }
 
-    public var hasChildren: Bool { self == .frame || self == .group }
+    public var hasChildren: Bool { self == .frame || self == .group || self == .shape }
     public var hasCornerRadius: Bool { self == .frame || self == .rectangle || self == .image }
     public var hasEffects: Bool { self != .group && self != .connector }
 }
@@ -373,6 +380,8 @@ public struct DesignNode: Equatable, Sendable, Identifiable {
     public var text: DesignText?
     public var image: DesignImage?
     public var icon: DesignIcon?
+    /// Shape layers only. Their `text` is optional and centered in the shape.
+    public var shape: DesignShape?
     /// Entity tables only.
     public var table: EntityTable? {
         @inlinable get { tableBox?.table }
@@ -479,9 +488,9 @@ public struct DesignDocument: Equatable, Sendable {
     static let legacyFormat = "ui-atlas.design"
     /// 2 added layer interactions, 3 layer animations and text sequences, 4 scrolling, layer states, overlays, and visibility
     /// toggles, 5 icon layers, 6 version snapshots, 7 annotations, 8 frame layout guides, 9 effects, 10 components, 11 component sets and variants,
-    /// 12 entity tables, 13 connectors, 14 several interactions per layer, their triggers, and animations an interaction starts; older
-    /// files open unchanged and are written as the current version.
-    public static let formatVersion = 14
+    /// 12 entity tables, 13 connectors, 14 several interactions per layer, their triggers, and animations an interaction starts, 15 shape
+    /// layers, stroke dashes, and italic and underlined text; older files open unchanged and are written as the current version.
+    public static let formatVersion = 15
     public static let fileExtension = "fudehand"
 
     public var nodes: [DesignNode]

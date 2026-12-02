@@ -23,6 +23,15 @@ final class DesignRenderer {
         var backdrops: [CALayer] = []
         /// Copies of a text or icon layer that effects draw from, kept at the same raster scale.
         var copies: [CALayer] = []
+        /// The layer's own layers kept under its children: effects inside it, and above them a shape's lines and text or what a connector is
+        /// drawn with.
+        var underlay: [CALayer] {
+            if let shape = content as? ShapeLayer { return innerShadows + [shape.lines, shape.label] }
+            if let connector = content as? ConnectorLayer { return innerShadows + connector.parts }
+            return innerShadows
+        }
+        /// The layers holding text or images rasterized for the zoom.
+        var rasters: [CALayer] { [content] + copies + ((content as? ShapeLayer).map { [$0.label] } ?? []) }
         /// The node last applied to the layer (without children), used to skip unchanged nodes.
         var applied: DesignNode?
         /// The sync that last saw the node; records an older sync left behind belong to deleted nodes.
@@ -61,7 +70,7 @@ final class DesignRenderer {
             guard contentsScale != oldValue else { return }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            for layer in records.values.flatMap({ [$0.content] + $0.copies }) where layer is TextLayer || layer is ShaderLayer || layer is EntityTableLayer || layer.contents != nil {
+            for layer in records.values.flatMap(\.rasters) where layer is TextLayer || layer is ShaderLayer || layer is EntityTableLayer || layer.contents != nil {
                 layer.contentsScale = Self.rasterScale(contentsScale, for: layer.bounds.size)
                 if layer is TextLayer || layer is ShaderLayer || layer is EntityTableLayer { layer.setNeedsDisplay() }
                 (layer as? ImageLayer)?.rasterize(force: true)
@@ -94,7 +103,7 @@ final class DesignRenderer {
     func fontsChanged() {
         // Forgetting only the text keeps the layer (a nil `applied` would read as a type change and replace it).
         for record in records.values {
-            if record.content is TextLayer { record.applied?.text = nil }
+            if record.content is TextLayer || record.content is ShapeLayer { record.applied?.text = nil }
             if record.content is ConnectorLayer { record.applied?.connector = nil }
             // Text layers anywhere in the tree must be reached again.
             record.syncedChildren = nil
@@ -177,7 +186,7 @@ final class DesignRenderer {
             if skipping, unchanged, current.syncedBare == bare, let synced = current.syncedChildren, synced == node.children {
                 seen += current.subtreeCount
             } else {
-                current.subtreeCount = syncChildren(of: current.content, node.children, below: current.innerShadows + ((current.content as? ConnectorLayer)?.parts ?? []), skipping: skipping, bare: bare)
+                current.subtreeCount = syncChildren(of: current.content, node.children, below: current.underlay, skipping: skipping, bare: bare)
                 current.syncedChildren = node.children
                 current.syncedBare = bare
                 seen += current.subtreeCount
@@ -270,6 +279,7 @@ final class DesignRenderer {
         case .text: layer = TextLayer()
         case .image: layer = ImageLayer()
         case .icon: layer = IconLayer()
+        case .shape: layer = ShapeLayer()
         case .connector: layer = ConnectorLayer()
         case .entityTable: layer = EntityTableLayer()
         default: layer = CALayer()
@@ -301,6 +311,10 @@ final class DesignRenderer {
         layer.opacity = Float(node.opacity)
         if let connector = layer as? ConnectorLayer { connector.update(node, previous: previous, scale: scale); return }
         let stroke = node.stroke.flatMap { $0.width > 0 ? $0 : nil }
+        if let shape = layer as? ShapeLayer {
+            shape.update(node, previous: previous, scale: scale)
+            return
+        }
         if let shape = layer as? CAShapeLayer {
             // The stroke is drawn on the inside, matching rectangles.
             let inset = (stroke?.width ?? 0) / 2
@@ -351,9 +365,10 @@ final class DesignRenderer {
         return svgImage(data)?.size
     }
 
-    /// Renders a node (with its children) offscreen and returns a PNG; the node itself sits at the top-left corner of the image.
+    /// Renders a node (with its children) offscreen and returns a PNG; the node itself sits at the top-left corner of the image,
+    /// except that a rotated shape is shown in full.
     static func snapshotPNG(_ node: DesignNode, scale: Double) throws -> Data {
-        let image = try image(of: node, in: CGRect(x: 0, y: 0, width: node.width, height: node.height), scale: scale)
+        let image = try image(of: node, in: EffectLayers.area(node), scale: scale)
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else {
             throw ControlCommandError("Could not encode the snapshot")

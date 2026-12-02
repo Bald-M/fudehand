@@ -33,6 +33,7 @@ enum EffectLayers {
             switch effect.type {
             case .dropShadow:
                 let holder = plain(bounds)
+                let area = self.area(node)
                 if let shape = shape(node, spread: effect.spread) {
                     let caster = plain(bounds)
                     caster.shadowPath = shape
@@ -43,7 +44,7 @@ enum EffectLayers {
                     outside.actions = DesignRenderer.noActions
                     outside.frame = bounds
                     let path = CGMutablePath()
-                    path.addRect(bounds.insetBy(dx: -reach(effect), dy: -reach(effect)))
+                    path.addRect(area.insetBy(dx: -reach(effect), dy: -reach(effect)))
                     path.addPath(self.shape(node, spread: 0) ?? CGPath(rect: bounds, transform: nil))
                     outside.path = path
                     outside.fillRule = .evenOdd
@@ -63,7 +64,7 @@ enum EffectLayers {
                     clip(holder, to: node, shape: shape)
                     let caster = plain(bounds)
                     let hole = self.shape(node, spread: -effect.spread) ?? CGMutablePath()
-                    caster.shadowPath = CGPath(rect: bounds.insetBy(dx: -reach(effect), dy: -reach(effect)), transform: nil).subtracting(hole)
+                    caster.shadowPath = CGPath(rect: area(node).insetBy(dx: -reach(effect), dy: -reach(effect)), transform: nil).subtracting(hole)
                     cast(effect, from: caster)
                     holder.addSublayer(caster)
                 } else {
@@ -81,6 +82,8 @@ enum EffectLayers {
                 built.filters += blur(effect.radius)
             case .backgroundBlur:
                 let backdrop = plain(bounds)
+                // A rotated shape reaches past its rectangle; the backdrop keeps the node's coordinates and center.
+                backdrop.bounds = area(node)
                 // Core Animation skips a layer that draws nothing, background filters included.
                 backdrop.backgroundColor = CGColor(gray: 0, alpha: 0.001)
                 backdrop.backgroundFilters = blur(effect.radius)
@@ -142,12 +145,24 @@ enum EffectLayers {
     /// The outline effects follow, grown by `spread` (shrunk when negative); nil for text and icons, whose effects follow the glyphs.
     static func shape(_ node: DesignNode, spread: Double) -> CGPath? {
         guard node.type != .text, node.type != .icon else { return nil }
+        if let shape = node.shape { return shape.outline(width: node.width, height: node.height, inset: -spread).fill }
         let rect = CGRect(x: 0, y: 0, width: node.width, height: node.height).insetBy(dx: -spread, dy: -spread)
         guard rect.width > 0, rect.height > 0 else { return CGMutablePath() }
         if node.type == .ellipse { return CGPath(ellipseIn: rect, transform: nil) }
         let corner = node.type.hasCornerRadius ? min(node.cornerRadius, min(node.width, node.height) / 2) : 0
         let radius = max(0, min(corner + spread, min(rect.width, rect.height) / 2))
         return CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+    }
+
+    /// The node's rectangle, grown to hold a rotated shape.
+    static func area(_ node: DesignNode) -> CGRect {
+        let bounds = CGRect(x: 0, y: 0, width: node.width, height: node.height)
+        guard let rotation = node.shape?.rotation, rotation != 0, let shape = shape(node, spread: 0) else { return bounds }
+        // Symmetric about the center, so a layer with these bounds keeps the node's position.
+        let box = shape.boundingBoxOfPath
+        guard !box.isNull else { return bounds }
+        let dx = max(0, -box.minX, box.maxX - bounds.maxX), dy = max(0, -box.minY, box.maxY - bounds.maxY)
+        return bounds.insetBy(dx: -dx, dy: -dy)
     }
 
     private static func plain(_ bounds: CGRect) -> CALayer {
@@ -170,7 +185,7 @@ enum EffectLayers {
     }
 
     private static func clip(_ layer: CALayer, to node: DesignNode, shape: CGPath) {
-        if node.type == .ellipse {
+        if node.type == .ellipse || node.type == .shape {
             let mask = CAShapeLayer()
             mask.actions = DesignRenderer.noActions
             mask.path = shape
