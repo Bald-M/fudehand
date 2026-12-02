@@ -675,13 +675,14 @@ final class FudehandStore: ObservableObject {
 
     /// The open last started from the UI (the Open panel, Finder, recent files); tests wait for it.
     private(set) var opening: Task<Void, Never>?
-    /// Counts opens, so only the latest one shows its file; tests wait for an open to start.
+    /// Counts opens and every other choice of what the editor shows, so an open shows its file only when nothing was chosen
+    /// since; tests wait for an open to start.
     private(set) var openRequest = 0
 
     /// Reads and validates a project file away from the main thread, which a large file would hold for hundreds of
     /// milliseconds (#248); on failure the current document is unchanged. The caller has already decided the current
     /// document may be replaced; when it was edited while the file was read, `discarding` decides again. An open
-    /// superseded by a later one while its file was read does nothing.
+    /// superseded while its file was read, by a later open, a new document, a template, or closing the editor window, does nothing.
     func open(_ url: URL, discarding: () throws -> Bool) async throws {
         openRequest += 1
         let request = openRequest, revision = editor.revision
@@ -722,6 +723,7 @@ final class FudehandStore: ObservableObject {
     }
 
     private func load(_ next: DesignDocument, url: URL?) {
+        openRequest += 1
         canvas?.releaseHeldInput()
         expandAnnotation(nil)
         // The previous document's SVG images and rasters are not kept for the next one.
@@ -916,7 +918,7 @@ final class FudehandStore: ObservableObject {
     /// `discarding` decides whether unsaved changes may be dropped (the UI asks in an alert, the Agent passes `discard`).
     func openFile(_ url: URL, discarding: () throws -> Bool) async throws {
         let current = url.resolvingSymlinksInPath() == fileURL?.resolvingSymlinksInPath()
-        guard !current || isDirty else { recordRecent(url); presentEditor(); return }
+        guard !current || isDirty else { openRequest += 1; recordRecent(url); presentEditor(); return }
         guard try discarding() else { return }
         try await open(url, discarding: discarding)
     }
