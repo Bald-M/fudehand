@@ -130,6 +130,7 @@ struct FudehandApp: App {
                 Button(L("Save As…")) { store.saveAs() }.keyboardShortcut("s", modifiers: [.command, .shift])
                 Divider()
                 ExportHTMLMenuItem(store: store, selection: store.layerSelection)
+                ExportSQLMenuItem(store: store, displayed: store.displayed)
             }
             CommandGroup(replacing: .undoRedo) {
                 Button(L("Undo")) { undoOrForward(#selector(UndoManager.undo)) { store.undo() } }.keyboardShortcut("z")
@@ -247,6 +248,17 @@ private struct ExportHTMLMenuItem: View {
         Button(L("Export as HTML…")) { store.exportHTMLWithPanel() }
             .keyboardShortcut("e", modifiers: [.command, .shift])
             .disabled(selection.ids.count != 1)
+    }
+}
+
+/// File > Export SQL…, available while the document has an entity table.
+private struct ExportSQLMenuItem: View {
+    let store: FudehandStore
+    @ObservedObject var displayed: DisplayedDocument
+
+    var body: some View {
+        Button(L("Export SQL…")) { store.openSQLExport() }
+            .disabled(!store.canExportSQL)
     }
 }
 

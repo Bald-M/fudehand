@@ -30,6 +30,7 @@ struct WorkspaceView: View {
         }
         .toolbar { toolbar }
         .storeAlert(store)
+        .sheet(item: $store.sqlExport) { ExportSQLSheet(export: $0) }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {

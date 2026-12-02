@@ -278,6 +278,14 @@ export const tools = [
     { ...id, directory: { type: 'string', description: 'Directory to write into; prefer an absolute path. ~ expands to the home directory, other relative paths are resolved against the Fudehand source directory' } },
     ['id', 'directory'],
     async (args, root) => ({ ...args, directory: absolute(args.directory, root) })),
+  controlTool('design_export_sql', 'export_sql',
+    'Write CREATE TABLE statements with primary and foreign keys for entity tables, as File > Export SQL… does. Takes the entity tables among the given layers and inside them. Returns the SQL, the ids of the tables, and warnings about what it leaves out; nothing is executed and the document is not changed. ' +
+    'Field types are a name with at most two integers, such as VARCHAR(255), mapped to the database; any other type becomes its default text type. A foreign key is a connector between two tables with one end on an FK field and the other on the primary key of the other table; the FK field takes the type of the field it references.',
+    {
+      database: { type: 'string', enum: ['mysql', 'postgresql', 'sqlserver', 'oracle'] },
+      ids: { ...ids.ids, description: 'Layer ids; when omitted, the current selection, or the whole document when the selection has no entity tables' },
+    },
+    ['database']),
   controlTool('app_show_launch_window', 'show_launch_window', 'Show the launch window (New, Recent, Templates) in front, as Window > Launch Window does; the editor window and the document stay as they are. Returns the document overview.'),
   controlTool('app_close_editor_window', 'close_editor_window', 'Close the editor window, as its close button or File > Close does: the prototype window closes too, the launch window shows, and the App keeps running with a new, empty, untitled document. Refused when the current document has unsaved changes, unless discard is true. Returns the document overview.',
     discard, []),

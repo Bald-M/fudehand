@@ -1,31 +1,53 @@
 import Foundation
 
 /// The databases Export SQL writes for (#267).
-public enum SQLDialect: String, CaseIterable, Sendable { case mysql, postgresql, sqlserver, oracle }
+public enum SQLDialect: String, CaseIterable, Sendable {
+    case mysql, postgresql, sqlserver, oracle
+
+    /// The product's name, the same in every UI language.
+    public var title: String {
+        switch self { case .mysql: "MySQL"; case .postgresql: "PostgreSQL"; case .sqlserver: "SQL Server"; case .oracle: "Oracle" }
+    }
+}
 
 /// The entity tables and relations to write as SQL. The text in it comes from the design document and is not trusted.
 public struct SQLSchema: Equatable, Sendable {
     public var tables: [SQLTable]
     public var relations: [SQLRelation]
     public init(tables: [SQLTable], relations: [SQLRelation]) { self.tables = tables; self.relations = relations }
+
+    /// The entity tables among `layers` and inside them, or all in the document when nil, with the connectors that join two of them.
+    public init(_ document: DesignDocument, within layers: Set<String>? = nil) {
+        tables = []; relations = []
+        func visit(_ nodes: [DesignNode], included: Bool) {
+            for node in nodes {
+                let included = included || layers?.contains(node.id) == true
+                if included, let table = node.table { tables.append(SQLTable(id: node.id, name: node.name, columns: table.fields)) }
+                visit(node.children, included: included)
+            }
+        }
+        visit(document.nodes, included: layers == nil)
+        let ids = Set(tables.map(\.id))
+        func end(_ end: ConnectorEnd) -> SQLRelation.End? {
+            guard let attachment = end.attachment, ids.contains(attachment.node) else { return nil }
+            switch attachment {
+            case .smart(let id), .fixed(let id, _): return SQLRelation.End(table: id, column: nil)
+            case .field(let id, let field, _): return SQLRelation.End(table: id, column: field)
+            case .line: return nil
+            }
+        }
+        document.forEach { node in
+            guard let connector = node.connector, let from = end(connector.start), let to = end(connector.end) else { return }
+            relations.append(SQLRelation(from: from, to: to))
+        }
+    }
 }
 
 public struct SQLTable: Equatable, Sendable {
     public var id: String
     public var name: String
-    public var columns: [SQLColumn]
-    public init(id: String, name: String, columns: [SQLColumn]) { self.id = id; self.name = name; self.columns = columns }
-}
-
-public struct SQLColumn: Equatable, Sendable {
-    public var id: String
-    public var name: String
-    public var type: String
-    public var key: Key
-    public init(id: String, name: String, type: String, key: Key) { self.id = id; self.name = name; self.type = type; self.key = key }
-
-    public enum Key: Sendable { case none, primary, foreign }
-    var primaryKey: Bool { key == .primary }
+    public var columns: [EntityField]
+    public init(id: String, name: String, columns: [EntityField]) { self.id = id; self.name = name; self.columns = columns }
 }
 
 /// A connector between two tables. An end without a column is attached to the table as a whole.
@@ -76,9 +98,9 @@ public enum DesignSQL {
             for (column, name) in zip(table.columns, quoted) {
                 let key = ColumnKey(table.id, column.id)
                 columnNames[key] = name
-                lines.append("  \(name) \(types[key]!)\(column.primaryKey ? " NOT NULL" : "")")
+                lines.append("  \(name) \(types[key]!)\(column.key == .primary ? " NOT NULL" : "")")
             }
-            let primary = zip(table.columns, quoted).filter { $0.0.primaryKey }.map { $0.1 }
+            let primary = zip(table.columns, quoted).filter { $0.0.key == .primary }.map { $0.1 }
             if !primary.isEmpty { lines.append("  PRIMARY KEY (\(primary.joined(separator: ", ")))") }
             statements.append("CREATE TABLE \(names[table.id]!) (\n\(lines.joined(separator: ",\n"))\n);")
         }
@@ -125,7 +147,7 @@ public enum DesignSQL {
             let reversed = fromForeign == nil
             let child = reversed ? (to, column) : (from, column)
             let parent = reversed ? (relation.from, from) : (relation.to, to)
-            let primary = parent.1.columns.filter(\.primaryKey)
+            let primary = parent.1.columns.filter { $0.key == .primary }
             let target = parent.0.column ?? (primary.count == 1 ? primary[0].id : nil)
             let pair = (child: ColumnKey(child.0.id, child.1.id), parent: ColumnKey(parent.1.id, target ?? ""))
             if !pairs.contains(where: { $0.child == pair.child && $0.parent == pair.parent }) { pairs.append(pair) }
@@ -134,7 +156,7 @@ public enum DesignSQL {
         var valid: [ForeignKey] = [], invalid: [SQLWarning] = []
         var done: Set<[String]> = []
         for pair in pairs {
-            let primary = tables[pair.parent.table]!.columns.filter(\.primaryKey).map(\.id)
+            let primary = tables[pair.parent.table]!.columns.filter { $0.key == .primary }.map(\.id)
             if primary == [pair.parent.column] {
                 valid.append(ForeignKey(child: pair.child.table, columns: [pair.child.column], parent: pair.parent.table, references: primary))
                 continue
@@ -152,7 +174,7 @@ public enum DesignSQL {
         return (valid, invalid)
     }
 
-    private static func foreignColumn(_ end: SQLRelation.End, _ table: SQLTable) -> SQLColumn? {
+    private static func foreignColumn(_ end: SQLRelation.End, _ table: SQLTable) -> EntityField? {
         let marked = table.columns.filter { $0.key == .foreign }
         guard let id = end.column else { return marked.count == 1 ? marked[0] : nil }
         return marked.first { $0.id == id }
@@ -164,8 +186,8 @@ public enum DesignSQL {
     private static func columnTypes(_ tables: [SQLTable], _ parents: [ColumnKey: ColumnKey], _ dialect: SQLDialect) -> [ColumnKey: String] {
         var declared: [ColumnKey: (type: String, keyParts: Int)] = [:]
         for table in tables {
-            let parts = table.columns.filter(\.primaryKey).count
-            for column in table.columns { declared[ColumnKey(table.id, column.id)] = (column.type, column.primaryKey ? parts : 0) }
+            let parts = table.columns.filter { $0.key == .primary }.count
+            for column in table.columns { declared[ColumnKey(table.id, column.id)] = (column.type, column.key == .primary ? parts : 0) }
         }
         return Dictionary(uniqueKeysWithValues: declared.keys.map { key in
             let source = declared[parents[key] ?? key]!

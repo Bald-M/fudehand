@@ -806,3 +806,11 @@
 "Zero or One|cardinality" = "零或一";
 "One or Many|cardinality" = "一或多";
 "Zero or Many|cardinality" = "零或多";
+
+"Export SQL…" = "导出 SQL…";
+"Export SQL" = "导出 SQL";
+"Database" = "数据库";
+"SQL preview" = "SQL 预览";
+"Save…" = "保存…";
+"Entity table %@ has no fields and is left out" = "实体表 %@ 没有字段，已略去";
+"The foreign key on %1$@.%2$@ is left out: it must reference the whole primary key of one table" = "已略去 %1$@.%2$@ 上的外键：它必须引用一张表的完整主键";

@@ -2,8 +2,8 @@ import Foundation
 import Testing
 import FudehandCore
 
-private func column(_ name: String, _ type: String = "INT", pk: Bool = false, fk: Bool = false) -> SQLColumn {
-    SQLColumn(id: name, name: name, type: type, key: pk ? .primary : fk ? .foreign : .none)
+private func column(_ name: String, _ type: String = "INT", pk: Bool = false, fk: Bool = false) -> EntityField {
+    EntityField(id: name, key: pk ? .primary : fk ? .foreign : .none, name: name, type: type)
 }
 
 private func sql(_ tables: [SQLTable], _ relations: [SQLRelation] = [], _ dialect: SQLDialect = .postgresql) -> String {
@@ -232,4 +232,53 @@ func unrecognizedTypesBecomeTheDefaultTextType(declared: String) {
     let node = SQLTable(id: "node", name: "node", columns: [column("id", pk: true), column("parent", fk: true)])
     let link = relation(("node", "parent"), ("node", "id"))
     #expect(sql([node], [link, link]).components(separatedBy: "FOREIGN KEY").count == 2)
+}
+
+// MARK: Reading the document
+
+private func table(_ id: String, _ fields: [EntityField]) -> DesignNode {
+    var node = DesignNode(id: id, type: .entityTable, name: id, x: 0, y: 0, width: 240, height: 112)
+    node.table = EntityTable(fields: fields)
+    return node
+}
+
+private func connector(_ id: String, _ start: ConnectorAttachment?, _ end: ConnectorAttachment?) -> DesignNode {
+    var node = DesignNode(id: id, type: .connector, name: id, x: 0, y: 0, width: 1, height: 1)
+    node.connector = DesignConnector(start: ConnectorEnd(attachment: start), end: ConnectorEnd(attachment: end))
+    return node
+}
+
+/// `users` and a frame holding `orders` and `lines`, with relations between them and connectors that are not relations.
+private let diagram: DesignDocument = {
+    var frame = DesignNode(id: "frame", type: .frame, name: "frame", x: 0, y: 0, width: 500, height: 500)
+    frame.children = [table("orders", orders.columns),
+                      table("lines", [column("id", pk: true), column("order_id", fk: true)]),
+                      connector("c2", .field("orders", "id", nil), .field("lines", "order_id", .left))]
+    let note = DesignNode(id: "note", type: .rectangle, name: "note", x: 0, y: 0, width: 10, height: 10)
+    return DesignDocument(nodes: [table("users", users.columns), frame, note,
+                                  connector("c1", .field("users", "id", .right), .field("orders", "user_id", nil)),
+                                  connector("c3", .smart("users"), .fixed("note", Point(x: 0, y: 0))),
+                                  connector("c4", .line("c1", 0.5), .smart("users")), connector("c5", nil, .smart("users"))])
+}()
+
+@Test func readsEveryTableAndRelationInTheDocument() {
+    let schema = SQLSchema(diagram)
+    #expect(schema.tables.map(\.id) == ["users", "orders", "lines"])
+    #expect(schema.tables[0] == SQLTable(id: "users", name: "users", columns: users.columns))
+    #expect(schema.relations == [relation(("orders", "id"), ("lines", "order_id")), relation(("users", "id"), ("orders", "user_id"))])
+}
+
+@Test func readsOnlyTheTablesAmongAndInsideTheGivenLayers() {
+    let inFrame = SQLSchema(diagram, within: ["frame"])
+    #expect(inFrame.tables.map(\.id) == ["orders", "lines"])
+    #expect(inFrame.relations == [relation(("orders", "id"), ("lines", "order_id"))])
+    #expect(SQLSchema(diagram, within: ["lines", "users"]).tables.map(\.id) == ["users", "lines"])
+    #expect(SQLSchema(diagram, within: ["frame", "orders"]).tables.map(\.id) == ["orders", "lines"])
+    #expect(SQLSchema(diagram, within: ["note"]).tables.isEmpty)
+}
+
+@Test func relationAttachedToTheWholeTableHasNoColumn() {
+    var document = diagram
+    document.nodes.append(connector("c6", .smart("users"), .fixed("lines", Point(x: 0, y: 0.5))))
+    #expect(SQLSchema(document).relations.last == relation(("users", nil), ("lines", nil)))
 }

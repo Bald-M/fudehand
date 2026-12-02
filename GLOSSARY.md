@@ -33,6 +33,8 @@ _Avoid_: edge, arrow, link (an interaction is not a connector); MCP connector (b
 
 **Field row (字段行 / 欄位列)**: One row of an entity table, a database field (字段 / 欄位), with three columns: key (键 / 鍵; PK, FK, or empty), field name (字段名 / 欄位名稱), and data type (数据类型 / 資料類型). Each row has an id that stays the same when other rows are added, deleted, or edited.
 
+**SQL export (导出 SQL / 匯出 SQL)**: Writing entity tables as CREATE TABLE and foreign key statements for one database (数据库 / 資料庫): MySQL, PostgreSQL, SQL Server, or Oracle. Fudehand never runs the SQL.
+
 **Icon library (图标库 / 圖示庫)**: A set of icons built into Fudehand, one per target platform: `sf` (SF Symbols, from the system), `material-outlined`, `material-rounded`, `material-sharp` (Material Symbols), `weui` (WeUI), and `lucide` (Lucide).
 
 **Icon picker (图标选择面板 / 圖示選擇面板)**: The popover where a person switches between icon libraries, searches icons by keyword, and chooses one: from the bottom canvas toolbar to insert an icon layer, or from the properties panel to replace the icon of the selected icon layer.

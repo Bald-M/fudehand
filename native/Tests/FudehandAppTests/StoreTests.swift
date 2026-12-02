@@ -1120,6 +1120,61 @@ private func temporaryDirectory() -> URL {
     #expect(await failure(store, .exportHTML("f", directory: file)) == "Not a directory: \(file)")
 }
 
+@MainActor private func entityDiagram() async throws -> FudehandStore {
+    let store = makeStore()
+    let key = ["id": "id", "key": "pk", "name": "id", "type": "bigint"]
+    for node in [
+        ["id": "users", "type": "entity-table", "name": "users", "table": ["fields": [key]]],
+        ["id": "f", "type": "frame", "name": "Orders", "x": 400, "width": 400, "height": 300, "children": [
+            ["id": "orders", "type": "entity-table", "name": "orders",
+             "table": ["fields": [key, ["id": "user", "key": "fk", "name": "user_id", "type": "int"]]]]]],
+        ["id": "r", "type": "rectangle", "name": "Note"],
+        ["id": "c", "type": "connector", "connector": ["start": ["node": "users", "field": "id"], "end": ["node": "orders", "field": "user"]]],
+    ] as [[String: Any]] { _ = try await control(store, .createNode(parent: nil, index: nil, node: JSONObject(node))) }
+    return store
+}
+
+@Test @MainActor func exportsSQLForTheSelectionOrTheWholeDocument() async throws {
+    let store = try await entityDiagram()
+    store.setSelection([])
+    let document = store.editor.document
+    let all = try await control(store, .exportSQL(.mysql, ids: nil))
+    #expect(all["database"] as? String == "mysql")
+    #expect(all["tables"] as? [String] == ["users", "orders"])
+    #expect(all["warnings"] as? [String] == [])
+    let sql = try #require(all["sql"] as? String)
+    #expect(sql.contains("CREATE TABLE `users`"))
+    #expect(sql.contains("ALTER TABLE `orders` ADD FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);"))
+    // A selected table or frame, then a selection without tables; ids override the selection.
+    store.setSelection(["f"])
+    let frame = try await control(store, .exportSQL(.postgresql, ids: nil))
+    #expect(frame["tables"] as? [String] == ["orders"])
+    #expect((frame["sql"] as? String)?.contains("FOREIGN KEY") == false)
+    store.setSelection(["r"])
+    #expect(try await control(store, .exportSQL(.postgresql, ids: nil))["tables"] as? [String] == ["users", "orders"])
+    #expect(try await control(store, .exportSQL(.postgresql, ids: ["users"]))["tables"] as? [String] == ["users"])
+    #expect(store.editor.document == document)
+    // The preview opened by the menu shows the same tables.
+    store.setSelection(["f"])
+    store.openSQLExport()
+    #expect(store.sqlExport?.schema.tables.map(\.id) == ["orders"])
+}
+
+@Test @MainActor func exportSQLReportsWhatItLeavesOutAndRefusesLayersWithoutTables() async throws {
+    let store = try await entityDiagram()
+    _ = try await control(store, .createNode(parent: nil, index: nil, node: JSONObject(["id": "e", "type": "entity-table", "name": "empty", "table": ["fields": []]])))
+    _ = try await control(store, .updateNode("users", changes: JSONObject(["table": ["fields": [["id": "id", "name": "id", "type": "int"]]]])))
+    let result = try await control(store, .exportSQL(.oracle, ids: ["users", "orders", "e"]))
+    #expect(result["warnings"] as? [String] == ["Entity table empty has no fields and is left out",
+                                                "The foreign key on orders.user_id is left out: it must reference the whole primary key of one table"])
+    #expect(await failure(store, .exportSQL(.oracle, ids: ["r"])) == "None of these layers is or contains an entity table")
+    #expect(await failure(store, .exportSQL(.oracle, ids: ["nope"])) == "Layer not found: nope")
+    let empty = makeStore()
+    #expect(await failure(empty, .exportSQL(.oracle, ids: nil)) == "The document has no entity tables")
+    empty.openSQLExport()
+    #expect(empty.sqlExport == nil && !empty.canExportSQL)
+}
+
 @Test @MainActor func focusingSeveralLayersMatchesZoomToSelection() async throws {
     let store = makeStore()
     _ = try await control(store, .createNode(parent: nil, index: nil, node: JSONObject(["id": "a", "type": "frame", "x": 0, "y": 0, "width": 100, "height": 100])))

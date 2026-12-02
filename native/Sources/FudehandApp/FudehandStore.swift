@@ -53,6 +53,8 @@ final class FudehandStore: ObservableObject {
     /// The layers the layers panel shows collapsed; every other layer with child layers is expanded.
     @Published private(set) var collapsedLayers: Set<String> = []
     @Published var alert: String?
+    /// The SQL preview on show; nil while it is closed.
+    @Published var sqlExport: SQLExport?
     /// Where Copy and Cut put layers and Paste reads them; tests use a private pasteboard.
     var pasteboard = NSPasteboard.general
     /// What has been pasted since the last Copy or Cut: the pasteboard's change count then, the next paste's step (see
