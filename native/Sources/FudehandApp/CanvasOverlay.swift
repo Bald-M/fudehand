@@ -8,6 +8,8 @@ final class CanvasOverlay: NSView {
     override var isFlipped: Bool { true }
     private let hoverLayer = CAShapeLayer()
     private let selectionLayer = CAShapeLayer()
+    /// The chosen field row of an entity table.
+    private let fieldRowLayer = CAShapeLayer()
     private let handleLayer = CAShapeLayer()
     private let marqueeLayer = CAShapeLayer()
     private let guideLayer = CAShapeLayer()
@@ -43,7 +45,7 @@ final class CanvasOverlay: NSView {
         marqueeLayer.lineWidth = 1
         guideLayer.lineWidth = 1
         for shape in [connectorHandleLayer, bendHandleLayer, connectionPointLayer] { shape.lineWidth = 1 }
-        for shape in [hoverLayer, selectionLayer, connectionPointLayer, handleLayer, bendHandleLayer, connectorHandleLayer, marqueeLayer, guideLayer] {
+        for shape in [hoverLayer, fieldRowLayer, selectionLayer, connectionPointLayer, handleLayer, bendHandleLayer, connectorHandleLayer, marqueeLayer, guideLayer] {
             shape.fillColor = nil
             shape.actions = DesignRenderer.noActions
             layer?.addSublayer(shape)
@@ -86,7 +88,7 @@ final class CanvasOverlay: NSView {
         super.layout()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for shape in [hoverLayer, selectionLayer, connectionPointLayer, handleLayer, bendHandleLayer, connectorHandleLayer, marqueeLayer, guideLayer, labelHost, layoutGuideHost, markerHost] { shape.frame = bounds }
+        for shape in [hoverLayer, fieldRowLayer, selectionLayer, connectionPointLayer, handleLayer, bendHandleLayer, connectorHandleLayer, marqueeLayer, guideLayer, labelHost, layoutGuideHost, markerHost] { shape.frame = bounds }
         CATransaction.commit()
     }
 
@@ -104,6 +106,7 @@ final class CanvasOverlay: NSView {
             secondary = NSColor.secondaryLabelColor.cgColor
             hoverLayer.strokeColor = accent
             selectionLayer.strokeColor = accent
+            fieldRowLayer.fillColor = accent.copy(alpha: 0.18)
             handleLayer.strokeColor = accent
             handleLayer.fillColor = NSColor.white.cgColor
             connectorHandleLayer.strokeColor = accent
@@ -159,7 +162,7 @@ final class CanvasOverlay: NSView {
     func render(viewport: Viewport, index: DesignIndex, selection: Set<String>, hover: String?,
                 marquee: Rect?, guides: [Guide], handlesFor handleTarget: String?,
                 markers: [(id: String, count: Int, anchor: Point)] = [], expanded: String? = nil,
-                connectionPoints: [Point] = [], connectorHandles: [ConnectorHandle] = [], insertTarget: String? = nil) {
+                connectionPoints: [Point] = [], connectorHandles: [ConnectorHandle] = [], insertTarget: String? = nil, fieldRow: Rect? = nil) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         func outline(_ ids: [String]) -> CGPath {
@@ -193,6 +196,7 @@ final class CanvasOverlay: NSView {
         connectorHandleLayer.path = dots(connectorHandles.filter { !isBend($0) }.map(\.point), 4.5)
         bendHandleLayer.path = dots(connectorHandles.filter(isBend).map(\.point), 3)
         selectionLayer.path = outline(Array(selection))
+        fieldRowLayer.path = fieldRow.map { CGPath(rect: Self.screenRect($0, viewport: viewport), transform: nil) }
         let handles = CGMutablePath()
         if let id = handleTarget, let rect = index.worldRect(id) {
             let size = Self.handleSize

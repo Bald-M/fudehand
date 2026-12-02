@@ -1,7 +1,7 @@
 import Foundation
 
 /// Keeps connectors in step with the document: resolves their ends, routes them, and writes their geometry and bounding boxes. Runs
-/// after layout on every edit. The result depends on the document alone, never on an earlier route (ADR 0016).
+/// after layout on every edit. The result depends on the document alone, never on an earlier route (ADR 0017).
 struct ConnectorSync {
     /// The index paths of the document's connectors, in document order; nil until looked up. They hold until layers are added,
     /// removed, or reordered.

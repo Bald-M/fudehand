@@ -1,6 +1,6 @@
 # Connector layers (#264)
 
-Issue: [#264](https://github.com/Bald-M/fudehand/issues/264). Decision record: [ADR 0016](../../adr/0016-connectors-are-routed-by-the-editor.md).
+Issue: [#264](https://github.com/Bald-M/fudehand/issues/264). Decision record: [ADR 0017](../../adr/0017-connectors-are-routed-by-the-editor.md).
 
 ## Intent
 
@@ -38,7 +38,7 @@ Layer type `connector`, leaf, no fill, corner radius, effects, or children. `x`,
 | `jump` | `none`/`arc`/`gap`; absent = the document's setting |
 | `route` | Read only: the path's points (for `curved`, a cubic Bézier sequence) |
 
-The document gains `connectorStyle` (what a new connector starts with) and `connectorJumps` (default `none`). Format version 12; older files open unchanged.
+The document gains `connectorStyle` (what a new connector starts with) and `connectorJumps` (default `none`). Format version 13; older files open unchanged.
 
 Node coordinates relative to the connector itself make moving, grouping, reparenting, pasting, and mirroring into instances work without touching the points.
 

@@ -1,7 +1,7 @@
 import Foundation
 
-/// Selection colors: every color the selected layers and all their child layers use — fill, stroke, text color, and icon
-/// color — counted once per use and merged by hex value, so one color can be read and replaced across the selection.
+/// Selection colors: every color the selected layers and all their child layers use — fill, stroke, text color, icon color,
+/// and the colors of entity tables — counted once per use and merged by hex value, so one color can be read and replaced across the selection.
 public struct SelectionColor: Equatable, Sendable {
     public var color: DesignColor
     /// How many properties use the color.
@@ -10,7 +10,7 @@ public struct SelectionColor: Equatable, Sendable {
 }
 
 /// The layer properties that hold a selection color.
-public enum ColorProperty: String, Sendable, CaseIterable { case fill, stroke, text, icon }
+public enum ColorProperty: String, Sendable, CaseIterable { case fill, stroke, text, icon, table, tableHeader, tableStripe }
 
 /// One property of one layer that uses a color.
 public struct ColorUse: Hashable, Sendable {
@@ -90,6 +90,9 @@ public enum SelectionColors {
         case .stroke: return node.stroke?.color
         case .text: return node.text?.color
         case .icon: return node.icon?.color
+        case .table: return node.table?.color
+        case .tableHeader: return node.table?.headerFill
+        case .tableStripe: return node.table?.stripeFill
         }
     }
 
@@ -101,6 +104,9 @@ public enum SelectionColors {
         case .stroke: node.stroke?.color = color
         case .text: node.text?.color = color
         case .icon: node.icon?.color = color
+        case .table: node.table?.color = color
+        case .tableHeader: node.table?.headerFill = color
+        case .tableStripe: node.table?.stripeFill = color
         }
         return true
     }

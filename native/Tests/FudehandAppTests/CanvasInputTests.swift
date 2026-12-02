@@ -28,6 +28,9 @@ final class RecordingHost: CanvasHost {
     func canvasCreate(_ type: NodeType, in rect: Rect, clicked: Bool) { store.canvasCreate(type, in: rect, clicked: clicked) }
     func canvasNudge(_ ids: Set<String>, by delta: Point) { store.canvasNudge(ids, by: delta) }
     func canvasDelete(_ ids: Set<String>) { store.canvasDelete(ids) }
+    func canvasSelectField(_ table: String, _ field: String?) { store.canvasSelectField(table, field) }
+    var canvasSelectedField: (table: String, field: String)? { store.canvasSelectedField }
+    func canvasEditCell(_ table: String, _ cell: EntityTable.Cell, _ text: String) { store.canvasEditCell(table, cell, text) }
     func canvasToolChanged(_ tool: CanvasTool) { store.canvasToolChanged(tool) }
     func canvasCommand(_ command: CanvasCommand) { store.canvasCommand(command) }
     func canvasFocus(_ id: String) { store.canvasFocus(id) }

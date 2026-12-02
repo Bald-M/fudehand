@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Core holds every testable rule, without AppKit. English comments, errors, and docs; UI copy through `L` in four tables.
-- Format version 12. Agent parity (ADR 0007). Icon buttons have labels and 16×16 targets.
+- Format version 13. Agent parity (ADR 0007). Icon buttons have labels and 16×16 targets.
 - No visible cost for documents without connectors (`pnpm bench:native`).
 
 ## Review Focus

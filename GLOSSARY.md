@@ -11,9 +11,10 @@ _Avoid_: work (作品), project directory (项目目录) (these refer to the rem
 
 **Project file (工程文件 / 專案檔)**: The file a design document is saved as, with the extension `.fudehand`; its content is public JSON with a format name (`fudehand.design`) and a format version.
 
-**Layer (图层 / 圖層)**: A node in the design document, of type frame, rectangle, ellipse, text, image, icon, group, or connector. Coordinates are relative to the parent layer. An image layer holds PNG, JPEG, or SVG data; SVG is kept as source and drawn sharp at any zoom.
+**Layer (图层 / 圖層)**: A node in the design document, of type frame, rectangle, ellipse, text, image, icon, entity table, group, or connector. Coordinates are relative to the parent layer. An image layer holds PNG, JPEG, or SVG data; SVG is kept as source and drawn sharp at any zoom.
 
-**Connector (连接线 / 連接線)**: A layer that joins two layers with a line and is rerouted whenever they move ([ADR 0016](docs/adr/0016-connectors-are-routed-by-the-editor.md)). Its line runs straight, orthogonal, or curved, and can have markers at its ends and labels along it.
+
+**Connector (连接线 / 連接線)**: A layer that joins two layers with a line and is rerouted whenever they move ([ADR 0017](docs/adr/0017-connectors-are-routed-by-the-editor.md)). Its line runs straight, orthogonal, or curved, and can have markers at its ends and labels along it.
 _Avoid_: edge, arrow, link (an interaction is not a connector); MCP connector (below) is unrelated
 
 **Connector end (连接线端点 / 連接線端點)**: Where a connector starts or ends: *free* at a point, or attached to a layer — *smart* (智能 / 智慧), leaving from the side that faces the other end, or *fixed* (固定 / 固定), at a place in the layer that keeps its proportions — or to a place along another connector.
@@ -25,6 +26,10 @@ _Avoid_: edge, arrow, link (an interaction is not a connector); MCP connector (b
 **Line jump (跳线 / 跳線)**: The arc or gap a connector draws where it crosses one below it; set for the document, and for one connector where it differs.
 
 **Icon layer (图标图层 / 圖示圖層)**: A layer that shows one single-color icon from an icon library. It stores only the icon name and color; its size is the layer's width and height, and it is drawn sharp at any zoom. An icon the library does not have draws as a placeholder.
+
+**Entity table (实体表 / 實體表)**: A layer that shows a database table for an ER diagram: a title bar with the layer's name over field rows. Its height follows its rows; collapsing it (折叠 / 摺疊) shows only the title bar.
+
+**Field row (字段行 / 欄位列)**: One row of an entity table, a database field (字段 / 欄位), with three columns: key (键 / 鍵; PK, FK, or empty), field name (字段名 / 欄位名稱), and data type (数据类型 / 資料類型). Each row has an id that stays the same when other rows are added, deleted, or edited.
 
 **Icon library (图标库 / 圖示庫)**: A set of icons built into Fudehand, one per target platform: `sf` (SF Symbols, from the system), `material-outlined`, `material-rounded`, `material-sharp` (Material Symbols), `weui` (WeUI), and `lucide` (Lucide).
 
@@ -111,7 +116,7 @@ _Avoid_: cache (too vague), rasterization (Core Animation's `shouldRasterize`, w
 
 **Properties panel (属性面板 / 屬性面板)**: The Design (设计) and Prototype (原型) tabs of the right inspector: the Design tab edits the selected layer's position, size, auto layout, appearance, fill, stroke, and text; the Prototype tab its interaction, states, scrolling, and animation.
 
-**Selection colors (选区颜色 / 選取範圍顏色)**: The section of the properties panel listing every color the selected layers and all their child layers use — fills, strokes, text colors, and icon colors — merged by hex value and ordered by how often each is used. Changing one replaces it everywhere in the selection as one undo step. Agents read and replace them with `design_list_colors` and `design_replace_color`.
+**Selection colors (选区颜色 / 選取範圍顏色)**: The section of the properties panel listing every color the selected layers and all their child layers use — fills, strokes, text colors, icon colors, and entity table colors — merged by hex value and ordered by how often each is used. Changing one replaces it everywhere in the selection as one undo step. Agents read and replace them with `design_list_colors` and `design_replace_color`.
 
 **Font library (字体库 / 字體庫)**: The directory `~/Library/Application Support/fudehand/Fonts` holding font files imported with *Import Font…* or `design_import_font`. Its fonts are registered for the App only, not installed on the system, and not stored in project files: a project file opened on a Mac without the font falls back to the system font.
 

@@ -11,6 +11,7 @@ extension NodeType {
         case .text: return "t.square"
         case .image: return "photo"
         case .icon: return "star.square"
+        case .entityTable: return "tablecells"
         case .group: return "rectangle.3.group"
         case .connector: return "point.topleft.down.to.point.bottomright.curvepath"
         }

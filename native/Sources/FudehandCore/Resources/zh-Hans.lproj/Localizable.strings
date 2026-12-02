@@ -677,3 +677,25 @@
 "Use as Default Style" = "设为默认样式";
 "Reset Default Style" = "重置默认样式";
 "New connectors use the document’s default style. Set it from a selected connector." = "新连接线使用文档的默认样式。可从选中的连接线设置。";
+
+"Entity Table" = "实体表";
+"Insert Entity Table" = "插入实体表";
+"Entity" = "普通实体";
+"Entity with Keys" = "带键实体";
+"Entity with Types" = "带类型实体";
+"Entity with Keys and Types" = "多列实体";
+"Collapsed" = "折叠";
+"Show keys" = "显示键";
+"Show types" = "显示类型";
+"Row height" = "行高";
+"Title bar fill" = "标题栏填充";
+"Alternate row fill" = "隔行填充";
+"Field count" = "字段数量";
+"Select field %@" = "选择字段 %@";
+"Key|field" = "键";
+"Field name" = "字段名";
+"Data type" = "数据类型";
+"Insert Above" = "在上方插入";
+"Insert Below" = "在下方插入";
+"Delete Field" = "删除字段";
+"Field cell" = "字段单元格";

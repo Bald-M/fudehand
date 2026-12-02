@@ -171,7 +171,7 @@ private extension CanvasHarness {
     let split = try await control(store, .splitConnector("c", node: "n"))
     #expect((split["ids"] as? [String])?.count == 2 && store.editor.undoName == "Agent: Split Connector")
     let document = try await control(store, .getDocument)
-    #expect(document["connectorJumps"] as? String == "gap" && document["version"] as? Int == 12)
+    #expect(document["connectorJumps"] as? String == "gap" && document["version"] as? Int == DesignDocument.formatVersion)
 }
 
 @Test @MainActor func theContextMenuOpensOnAConnectorOnly() throws {
