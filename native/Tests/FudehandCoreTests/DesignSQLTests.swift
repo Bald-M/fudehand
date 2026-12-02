@@ -41,7 +41,7 @@ private let orders = SQLTable(id: "orders", name: "orders", columns: [
       PRIMARY KEY (`id`)
     );
 
-    ALTER TABLE `orders` ADD FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);
+    ALTER TABLE `orders` ADD CONSTRAINT `orders_fk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);
 
     """)
     #expect(sql([users, orders], [link], .postgresql) == """
@@ -268,6 +268,16 @@ func unrecognizedTypesBecomeTheDefaultTextType(declared: String) {
         let result = DesignSQL.generate(SQLSchema(tables: [orders, lines], relations: [link]), dialect: .mysql)
         #expect(!result.sql.contains("FOREIGN KEY"))
         #expect(result.warnings.count == 1 && !result.warnings.contains(.foreignKeyTarget(table: "orders", column: "user_id")))
+    }
+}
+
+@Test func mysqlForeignKeyNamesAreUniqueAndWithinTheLimit() {
+    let name = String(repeating: "`", count: 64)
+    let child = SQLTable(id: "child", name: name, columns: [column("a", "BIGINT", fk: true), column("b", "BIGINT", fk: true)])
+    let text = sql([users, child], [relation(("users", "id"), ("child", "a")), relation(("users", "id"), ("child", "b"))], .mysql)
+    for number in 1...2 {
+        let expected = String(repeating: "``", count: 59) + "_fk_\(number)"
+        #expect(text.contains("ADD CONSTRAINT `\(expected)` FOREIGN KEY"))
     }
 }
 

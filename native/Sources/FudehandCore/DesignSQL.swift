@@ -119,7 +119,14 @@ public enum DesignSQL {
             }
             let columns = key.columns.map { columnNames[ColumnKey(key.child, $0)]! }.joined(separator: ", ")
             let references = key.references.map { columnNames[ColumnKey(key.parent, $0)]! }.joined(separator: ", ")
-            constraints.append("ALTER TABLE \(names[key.child]!) ADD FOREIGN KEY (\(columns)) REFERENCES \(names[key.parent]!) (\(references));")
+            var constraint = ""
+            if dialect == .mysql {
+                // The name MySQL makes up adds to the table's name and may be too long.
+                let suffix = "_fk_\(constraints.count + 1)"
+                let name = truncate(clean(byID[key.child]!.name, dialect), dialect, reserving: suffix.count) + suffix
+                constraint = "CONSTRAINT \(quote(name, dialect)) "
+            }
+            constraints.append("ALTER TABLE \(names[key.child]!) ADD \(constraint)FOREIGN KEY (\(columns)) REFERENCES \(names[key.parent]!) (\(references));")
         }
         if !constraints.isEmpty { statements.append(constraints.joined(separator: "\n")) }
         return (statements.isEmpty ? "" : statements.joined(separator: "\n\n") + "\n", warnings)

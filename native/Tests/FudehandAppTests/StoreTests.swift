@@ -1147,7 +1147,7 @@ private func temporaryDirectory() -> URL {
     #expect(all["warnings"] as? [String] == [])
     let sql = try #require(all["sql"] as? String)
     #expect(sql.contains("CREATE TABLE `users`"))
-    #expect(sql.contains("ALTER TABLE `orders` ADD FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);"))
+    #expect(sql.contains("ALTER TABLE `orders` ADD CONSTRAINT `orders_fk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);"))
     // A selected table or frame, then a selection without tables; ids override the selection.
     store.setSelection(["f"])
     let frame = try await control(store, .exportSQL(.postgresql, ids: nil))
