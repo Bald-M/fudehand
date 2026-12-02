@@ -201,13 +201,14 @@ public struct DesignInteraction: Equatable, Sendable {
     /// the ones it returns nil for; nil when that leaves it nothing to act on or to wait for.
     func retargeted(_ map: (String) -> String?) -> DesignInteraction? {
         var next = self
-        if case .animationEnd(let layer) = trigger {
+        switch trigger {
+        case .animationEnd(let layer):
             guard let layer = map(layer) else { return nil }
             next.trigger = .animationEnd(layer: layer)
-        }
-        if case .timerEnd(let layer) = trigger {
+        case .timerEnd(let layer):
             guard let layer = map(layer) else { return nil }
             next.trigger = .timerEnd(layer: layer)
+        case .click, .delay: break
         }
         switch action {
         case .toggleVisibility(let targets):

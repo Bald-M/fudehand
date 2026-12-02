@@ -548,9 +548,8 @@ public enum DesignJSON {
         try reader.checkKeys(["timer", "secondsPerTurn"])
         let timer = try reader.string("timer")
         guard !timer.isEmpty else { throw reader.fail("\(reader.name("timer")) must be a non-empty layer id") }
-        let seconds = try reader.number("secondsPerTurn", default: 60, max: TextTimer.maximumSeconds)
-        guard seconds > 0 else { throw reader.fail("\(reader.name("secondsPerTurn")) must be greater than 0") }
-        return TimerRotation(timer: timer, secondsPerTurn: seconds)
+        return TimerRotation(timer: timer, secondsPerTurn: try reader.number("secondsPerTurn", default: 60, min: TimerRotation.minimumSecondsPerTurn,
+                                                                             max: TextTimer.maximumSeconds))
     }
 
     static func layoutGuide(_ reader: Reader) throws -> LayoutGuide {

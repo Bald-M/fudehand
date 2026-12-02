@@ -1,8 +1,8 @@
 import AppKit
 import FudehandCore
 
-/// Plays layer animations and turns clock hands on a renderer's layers, for the prototype window (`sync`) and the animation preview (`start`, which also
-/// runs the subtree's text sequences). Core Animation runs the animations; nothing here touches the design document, and the
+/// Plays layer animations on a renderer's layers, for the prototype window (`sync`, which also turns clock hands) and the
+/// animation preview (`start`, which also runs the subtree's text sequences). Core Animation runs the animations; nothing here touches the design document, and the
 /// editing canvas never uses it, so it stays still.
 @MainActor
 final class LayerAnimationPlayer {

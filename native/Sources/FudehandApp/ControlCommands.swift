@@ -39,6 +39,8 @@ extension FudehandStore {
                 if changes.value["interaction"] != nil || changes.value["timerRotation"] != nil, let node = document.node(id) {
                     var shallow = node
                     shallow.children = []
+                    if changes.value["interaction"] == nil { shallow.interactions = [] }
+                    if changes.value["timerRotation"] == nil { shallow.timerRotation = nil }
                     try Prototype.checkDestinations(of: shallow, in: document)
                 }
             }

@@ -13,7 +13,7 @@ private func message(_ body: () throws -> Void) -> String? {
 private func node(_ json: String) throws -> DesignNode { try DesignJSON.node(from: try JSONSerialization.jsonObject(with: Data(json.utf8))) }
 
 private func decode(frames: String...) throws -> DesignDocument {
-    try decode(#"{"format":"fudehand.design","version":16,"nodes":[\#(frames.joined(separator: ","))]}"#)
+    try decode(#"{"format":"fudehand.design","version":17,"nodes":[\#(frames.joined(separator: ","))]}"#)
 }
 
 private func frame(_ id: String, _ children: String...) -> String {
@@ -122,7 +122,7 @@ private func shown(_ player: PrototypePlayer, _ document: DesignDocument, at now
     func rotation(_ json: String) -> String? { message { _ = try node(#"{"id":"a","type":"rectangle","timerRotation":\#(json)}"#) } }
     #expect(rotation("{}") == "Layer a: missing timerRotation.timer")
     #expect(rotation(#"{"timer":""}"#) == "Layer a: timerRotation.timer must be a non-empty layer id")
-    #expect(rotation(#"{"timer":"t","secondsPerTurn":0}"#) == "Layer a: timerRotation.secondsPerTurn must be greater than 0")
+    #expect(rotation(#"{"timer":"t","secondsPerTurn":0}"#) == "Layer a: timerRotation.secondsPerTurn must not be less than 0.01")
     #expect(rotation(#"{"timer":"t","secondsPerTurn":360000}"#) == "Layer a: timerRotation.secondsPerTurn must not be greater than 359999")
     func interaction(_ json: String) -> String? { message { _ = try node(#"{"id":"a","type":"rectangle","interaction":\#(json)}"#) } }
     #expect(interaction(#"{"action":"start-timer"}"#) == "Layer a: missing interaction.targets")
@@ -234,7 +234,7 @@ private func shown(_ player: PrototypePlayer, _ document: DesignDocument, at now
     #expect(run(&player, to: 7, in: document) == [.toggle] && run(&player, to: 20, in: document).isEmpty)
 }
 
-@Test func aTimerStartedByAnActionWhileItsFrameComesInDoesNotRunBackwards() throws {
+@Test func aTimerWaitsForTheTransitionThatBringsItsFrameIn() throws {
     let document = try decode(frames: frame("home", button("b", y: 0, #"{"action":"navigate","destination":"done","transition":{"type":"dissolve","duration":2}}"#)),
                               frame("done", timer("t", #"{"direction":"up"}"#)))
     var player = started(document)
@@ -260,7 +260,7 @@ private func shown(_ player: PrototypePlayer, _ document: DesignDocument, at now
 }
 
 @Test func aHiddenTimerCanBeStartedByAnAction() throws {
-    let document = try watch(stopwatch, #"{"id":"x","type":"rectangle","y":400}"#)
+    let document = try watch()
     var hidden = document
     try hidden.update("t") { $0.visible = false }
     var player = started(hidden)
@@ -301,6 +301,17 @@ private func shown(_ player: PrototypePlayer, _ document: DesignDocument, at now
     let document = try decode(frames: frame("home", timer("t", #"{"direction":"down","from":30}"#), #"{"id":"hand","type":"rectangle","y":400,"timerRotation":{"timer":"t"}}"#))
     let hand = try #require(started(document).hands(in: document)["hand"])
     #expect(hand.angle(at: 0) == .pi && hand.angle(at: 15) == .pi / 2 && hand.angle(at: 40) == 0)
+}
+
+@Test func aTimerDeletedDuringPlaybackDoesNothingMore() throws {
+    let document = try watch(#"{"direction":"down","from":10}"#, #"{"id":"hand","type":"rectangle","y":400,"timerRotation":{"timer":"t"},"interaction":{"trigger":"timer-end","layer":"t","action":"toggle-visibility","targets":["hand"]}}"#)
+    for change: (inout DesignDocument) throws -> Void in [{ try $0.delete(["t"]) }, { try $0.update("t") { $0.text?.timer = nil } }] {
+        var player = started(document), edited = document
+        try change(&edited)
+        #expect(player.hands(in: edited).isEmpty)
+        #expect(press(&player, "pause", at: 2, in: edited) == nil)
+        #expect(run(&player, to: 10, in: edited).isEmpty)
+    }
 }
 
 @Test func timersAndSequencesPlaySideBySide() throws {

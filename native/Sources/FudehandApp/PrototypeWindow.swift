@@ -163,6 +163,8 @@ final class PrototypeStageView: NSView {
         player?.advance(to: CACurrentMediaTime(), in: document)
         var changed = false
         while let effect = player?.next(in: document) { perform(effect); changed = true }
+        // The next text of a text sequence or timer; an action's own rendering may have come before it.
+        render(shown)
         schedule()
         // The layers under a still pointer may have changed.
         if changed, let window, window.isKeyWindow {
@@ -177,10 +179,7 @@ final class PrototypeStageView: NSView {
         guard let due = player?.nextDue(in: document) else { return }
         timer = Timer.scheduledTimer(withTimeInterval: max(due - CACurrentMediaTime(), 0.01), repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self else { return }
-                self.tick()
-                // The next text of a text sequence or timer.
-                self.render(self.shown)
+                self?.tick()
             }
         }
     }

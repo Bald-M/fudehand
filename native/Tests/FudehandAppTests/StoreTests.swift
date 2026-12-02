@@ -507,6 +507,41 @@ private func temporaryFile() -> URL {
             == "Layer spinner: unsupported field animation.from")
 }
 
+@Test @MainActor func agentSetsTimersAndHands() async throws {
+    let store = makeStore()
+    _ = try await control(store, .createNode(parent: nil, index: nil, node: JSONObject([
+        "id": "screen", "type": "frame", "children": [["id": "time", "type": "text", "text": ["content": "00:00"]], ["id": "hand", "type": "rectangle"],
+                                                       ["id": "button", "type": "rectangle"]],
+    ])))
+    let updated = try await control(store, .updateNode("time", changes: JSONObject(["text": ["timer": ["direction": "down", "from": 60]]])))
+    #expect(((updated["text"] as? [String: Any])?["timer"] as? [String: Any])?["from"] as? Double == 60)
+    #expect(store.editor.document.node("time")?.text?.timer == TextTimer(direction: .down, from: 60))
+    #expect(store.editor.document.node("time")?.text?.content == "00:00")
+    _ = try await control(store, .updateNode("hand", changes: JSONObject(["timerRotation": ["timer": "time", "secondsPerTurn": 3600]])))
+    #expect(store.editor.document.node("hand")?.timerRotation == TimerRotation(timer: "time", secondsPerTurn: 3600))
+    _ = try await control(store, .updateNode("button", changes: JSONObject(["interaction": ["action": "start-timer", "targets": ["time"]]])))
+    #expect(store.editor.document.node("button")?.interactions == [DesignInteraction(.timer(.start, targets: ["time"]))])
+    #expect(await failure(store, .updateNode("hand", changes: JSONObject(["timerRotation": ["timer": "nope"]]))) == "Layer hand: timerRotation.timer nope is not a layer")
+    #expect(await failure(store, .updateNode("time", changes: JSONObject(["text": ["sequence": ["items": ["1"]]]])))
+            == "Layer time: text.timer and text.sequence cannot both be set")
+    // Only the field that changes is checked: what it pointed at may have been deleted since.
+    store.updateNode("hand", "x") { $0.interactions = [DesignInteraction(.navigate(destination: "gone", transition: PrototypeTransition()))] }
+    _ = try await control(store, .updateNode("hand", changes: JSONObject(["timerRotation": ["timer": "time", "secondsPerTurn": 60]])))
+    store.updateNode("hand", "x") { $0.timerRotation?.timer = "gone" }
+    _ = try await control(store, .updateNode("hand", changes: JSONObject(["interaction": NSNull()])))
+    for _ in 0..<4 { store.undo() }
+    // Each is one undo step; null takes a hand off its timer.
+    store.undo()
+    #expect(store.editor.document.node("button")?.interactions.isEmpty == true)
+    _ = try await control(store, .updateNode("hand", changes: JSONObject(["timerRotation": NSNull()])))
+    #expect(store.editor.document.node("hand")?.timerRotation == nil)
+    store.undo()
+    store.undo()
+    #expect(store.editor.document.node("hand")?.timerRotation == nil && store.editor.document.node("time")?.text?.timer != nil)
+    store.undo()
+    #expect(store.editor.document.node("time")?.text?.timer == nil)
+}
+
 @Test @MainActor func playbackStartsFromTheSelectedFrame() async throws {
     let store = makeStore()
     #expect(store.prototypeStart == nil)

@@ -589,7 +589,7 @@ private struct NodeInspector: View {
                 }.pickerStyle(.segmented)
                 overrideReset(["text.align"])
             }
-            // A shape's text is laid out in the shape and has no size or sequence of its own.
+            // A shape's text is laid out in the shape and has no size, sequence, or timer of its own.
             if node.type != .shape { HStack(spacing: InspectorMetrics.gap) {
                 Picker(L("Sizing"), selection: Binding(get: { text.autoResize }, set: { v in update("Change Text Sizing") { $0.text?.autoResize = v } })) {
                     Text(L("Auto width and height")).tag(TextAutoResize.widthAndHeight)
@@ -676,7 +676,7 @@ private struct NodeInspector: View {
                         Text(displayed.index.node(rotation.timer)?.name ?? L("Missing layer")).tag(rotation.timer)
                     }
                 }
-                NumberField(label: L("Seconds per turn"), value: rotation.secondsPerTurn, minimum: 0.01) { seconds in
+                NumberField(label: L("Seconds per turn"), value: rotation.secondsPerTurn, minimum: TimerRotation.minimumSecondsPerTurn) { seconds in
                     update("Change Timer Rotation") { $0.timerRotation?.secondsPerTurn = min(seconds, TextTimer.maximumSeconds) }
                 }
                 Button(L("Remove Timer Rotation")) { update("Remove Timer Rotation") { $0.timerRotation = nil } }
@@ -890,18 +890,18 @@ private struct NodeInspector: View {
 
     /// The layers whose animation an interaction can play or wait for: those in the top-level frame holding this layer, itself
     /// included, that have one.
-    private var animatedLayers: [DesignNode] {
-        guard let top = displayed.index.ancestry(of: node.id).first.flatMap({ displayed.index.node($0) }) else { return [] }
-        var result: [DesignNode] = []
-        DesignDocument(nodes: [top]).forEach { if $0.animation != nil { result.append($0) } }
-        return result
-    }
+    private var animatedLayers: [DesignNode] { layersInFrame { $0.animation != nil } }
 
     /// The text layers with a timer in the top-level frame holding this layer, itself included.
-    private var timerLayers: [DesignNode] {
+    private var timerLayers: [DesignNode] { layersInFrame { $0.text?.timer != nil } }
+
+    /// Those that count down, so that they end.
+    private var countdownLayers: [DesignNode] { layersInFrame { $0.text?.timer?.direction == .down } }
+
+    private func layersInFrame(where matches: (DesignNode) -> Bool) -> [DesignNode] {
         guard let top = displayed.index.ancestry(of: node.id).first.flatMap({ displayed.index.node($0) }) else { return [] }
         var result: [DesignNode] = []
-        DesignDocument(nodes: [top]).forEach { if $0.text?.timer != nil { result.append($0) } }
+        DesignDocument(nodes: [top]).forEach { if matches($0) { result.append($0) } }
         return result
     }
 
@@ -919,7 +919,7 @@ private struct NodeInspector: View {
         switch trigger {
         case "click": return .click
         case "after-delay": return .delay(1)
-        case "timer-end": return timerLayers.first.map { .timerEnd(layer: $0.id) }
+        case "timer-end": return countdownLayers.first.map { .timerEnd(layer: $0.id) }
         default: return animatedLayers.first.map { .animationEnd(layer: $0.id) }
         }
     }
@@ -949,8 +949,8 @@ private struct NodeInspector: View {
                              transition: PrototypeTransition(type: .dissolve))
             }
         case "play-animation": return animatedLayers.first.map { .playAnimation(targets: [$0.id]) }
-        case let name where TimerAction(rawValue: name) != nil: return timerLayers.first.map { .timer(TimerAction(rawValue: name)!, targets: [$0.id]) }
-        default: return toggleCandidates.first.map { .toggleVisibility(targets: [$0.id]) }
+        case "toggle-visibility": return toggleCandidates.first.map { .toggleVisibility(targets: [$0.id]) }
+        default: return TimerAction(rawValue: action).flatMap { what in timerLayers.first.map { .timer(what, targets: [$0.id]) } }
         }
     }
 
@@ -1006,7 +1006,7 @@ private struct NodeInspector: View {
             Text(L("On click")).tag("click")
             Text(L("After delay")).tag("after-delay")
             if !animatedLayers.isEmpty || Self.trigger(interaction.trigger) == "animation-end" { Text(L("Animation ends")).tag("animation-end") }
-            if !timerLayers.isEmpty || Self.trigger(interaction.trigger) == "timer-end" { Text(L("Timer ends")).tag("timer-end") }
+            if !countdownLayers.isEmpty || Self.trigger(interaction.trigger) == "timer-end" { Text(L("Timer ends")).tag("timer-end") }
         }
         switch interaction.trigger {
         case .click: EmptyView()
@@ -1015,7 +1015,7 @@ private struct NodeInspector: View {
         case .animationEnd(let layer):
             layerPicker(layer, animatedLayers) { setTrigger(index, .animationEnd(layer: $0)) }
         case .timerEnd(let layer):
-            layerPicker(layer, timerLayers) { setTrigger(index, .timerEnd(layer: $0)) }
+            layerPicker(layer, countdownLayers) { setTrigger(index, .timerEnd(layer: $0)) }
         }
         Picker(L("Action"), selection: Binding(get: { Self.action(interaction.action) }, set: { action in
             if let next = self.action(for: action) { setAction(index, next) }
@@ -1026,7 +1026,7 @@ private struct NodeInspector: View {
             Text(L("Close Overlay")).tag("close-overlay")
             Text(L("Toggle Visibility")).tag("toggle-visibility")
             if !animatedLayers.isEmpty || Self.action(interaction.action) == "play-animation" { Text(L("Play Animation")).tag("play-animation") }
-            if !timerLayers.isEmpty || isTimer(interaction.action) {
+            if !timerLayers.isEmpty || TimerAction(rawValue: Self.action(interaction.action)) != nil {
                 Text(L("Start Timer")).tag(TimerAction.start.rawValue)
                 Text(L("Pause Timer")).tag(TimerAction.pause.rawValue)
                 Text(L("Resume Timer")).tag(TimerAction.resume.rawValue)
@@ -1054,8 +1054,6 @@ private struct NodeInspector: View {
             update("Remove Interaction") { node in if node.interactions.indices.contains(index) { node.interactions.remove(at: index) } }
         }
     }
-
-    private func isTimer(_ action: InteractionAction) -> Bool { if case .timer = action { true } else { false } }
 
     private func layerPicker(_ layer: String, _ candidates: [DesignNode], _ set: @escaping (String) -> Void) -> some View {
         Picker(L("Layer"), selection: Binding(get: { layer }, set: set)) {

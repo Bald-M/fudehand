@@ -110,11 +110,11 @@ _Avoid_: effect, motion, transition (the move between frames)
 **Text sequence (文字序列 / 文字序列)**: A text layer's list of texts shown one after another at a fixed interval during playback, looping or stopping on the last one — the look of a countdown. It triggers nothing; the layer's own text is what editing shows.
 _Avoid_: timer, countdown (it does not count real time; a *Timer* does)
 
-**Timer (计时器 / 計時器)**: The time a text layer shows during playback instead of its own text, counting up (正计时 / 正數) or down (倒计时 / 倒數) from a start value by the time really elapsed. It starts with its layer or by an interaction, and can be paused, resumed, and reset; a countdown stops at 0 and can trigger an interaction. A layer has a timer or a text sequence, never both ([ADR 0020](docs/adr/0020-prototype-timers.md)).
+**Timer (计时器 / 計時器)**: The time a text layer shows during playback instead of its own text, counting up (正计时 / 正計時) or down (倒计时 / 倒計時) from a start value by the time really elapsed. It starts with its layer or by an interaction, and can be paused, resumed, and reset; a countdown stops at 0 and can trigger an interaction. A layer has a timer or a text sequence, never both ([ADR 0020](docs/adr/0020-prototype-timers.md)).
 _Avoid_: clock, stopwatch (what a design makes with one)
 
-**Timer rotation (随计时器旋转 / 隨計時器旋轉)**: A layer turning about its center with the time a timer shows during playback, like a clock hand, with its own seconds per turn.
-_Avoid_: rotation alone (layers have no rotation), Spin (an animation with its own clock)
+**Timer rotation (随计时器旋转 / 隨計時器旋轉)**: A layer turning about its center with the time a timer shows during playback, like a clock hand (the code calls such a layer a *hand*), with its own seconds per turn.
+_Avoid_: rotation alone (a shape layer's fixed rotation), Spin (an animation with its own clock)
 
 **Prototype window (原型窗口 / 原型視窗)**: The separate window opened by *Play Prototype (播放原型)* that plays the prototype at the frames' actual size; clicks there trigger interactions instead of selecting layers.
 _Avoid_: preview mode, present mode

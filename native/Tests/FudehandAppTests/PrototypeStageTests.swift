@@ -128,7 +128,7 @@ import Testing
 
 @Test @MainActor func clickingRunsAndHoldsATimerAndItsHand() async throws {
     let document = try DesignDocument.decode(Data("""
-    {"format":"fudehand.design","version":16,"nodes":[{"id":"home","type":"frame","width":100,"height":100,"children":[
+    {"format":"fudehand.design","version":17,"nodes":[{"id":"home","type":"frame","width":100,"height":100,"children":[
       {"id":"t","type":"text","x":60,"y":0,"text":{"content":"own","timer":{"direction":"up","format":"mm:ss.SS","start":"interaction"}}},
       {"id":"hand","type":"rectangle","x":60,"y":60,"width":10,"height":10,"timerRotation":{"timer":"t"}},
       {"id":"start","type":"rectangle","width":50,"height":50,"interaction":{"action":"start-timer","targets":["t"]}},
@@ -158,4 +158,23 @@ import Testing
     #expect(text() == held && turn()?.repeatCount == 0 && turn()?.fromValue as? Double != 0)
     window.contentView = nil
     #expect(stage.shown.layer(for: "hand")?.animation(forKey: LayerAnimationPlayer.timerKey) == nil)
+}
+
+@Test @MainActor func aTimerThatEndedBeforeAClickShowsItsEnd() throws {
+    let document = try DesignDocument.decode(Data("""
+    {"format":"fudehand.design","version":17,"nodes":[{"id":"home","type":"frame","width":100,"height":100,"children":[
+      {"id":"t","type":"text","text":{"content":"own","timer":{"direction":"down","from":0.05}}}]}]}
+    """.utf8))
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    let stage = PrototypeStageView()
+    stage.show(document, request: PrototypeRequest(start: "home", token: 1))
+    window.contentView = stage
+    defer { window.contentView = nil }
+    // The main thread is busy past the end, so the click comes before the timer that would draw it.
+    Thread.sleep(forTimeInterval: 0.1)
+    let event = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: NSPoint(x: 90, y: 5), modifierFlags: [], timestamp: 0,
+                                                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    stage.mouseUp(with: event)
+    #expect((stage.shown.contentLayer(for: "t") as? TextLayer)?.attributed.string == "00:00")
 }

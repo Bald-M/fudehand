@@ -62,6 +62,8 @@ public struct TimerRotation: Equatable, Sendable {
     public var timer: String
     public var secondsPerTurn: Double
 
+    public static let minimumSecondsPerTurn = 0.01
+
     public init(timer: String, secondsPerTurn: Double = 60) { self.timer = timer; self.secondsPerTurn = secondsPerTurn }
 
     /// The rotation with its timer replaced by `map`; nil when that returns nil.

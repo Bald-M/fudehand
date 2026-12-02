@@ -465,7 +465,7 @@
 "Follow Timer" = "Follow Timer";
 "Remove Timer Rotation" = "Remove Timer Rotation";
 "Seconds per turn" = "Seconds per turn";
-"During playback, turns about the layer's center with a timer in the same frame, like a clock hand." = "During playback, turns about the layer's center with a timer in the same frame, like a clock hand.";
+"During playback, turns about the layer's center with a timer in the same frame, like a clock hand." = "During playback, turns about the layer's centre with a timer in the same frame, like a clock hand.";
 "During playback, shows a list of texts in turn, such as a countdown." = "During playback, shows a list of texts in turn, such as a countdown.";
 "Animation" = "Animation";
 "Type|animation" = "Type";

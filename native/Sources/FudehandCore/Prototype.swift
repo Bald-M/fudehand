@@ -15,11 +15,10 @@ public enum Prototype {
     public static func checkDestinations(of node: DesignNode, in document: DesignDocument) throws {
         for (index, interaction) in node.interactions.enumerated() {
             let path = node.interactions.count == 1 ? "interaction" : "interaction[\(index)]"
-            if case .animationEnd(let layer) = interaction.trigger, document.node(layer) == nil {
-                throw DesignError("Layer \(node.id): \(path).layer \(layer) is not a layer")
-            }
-            if case .timerEnd(let layer) = interaction.trigger, document.node(layer) == nil {
-                throw DesignError("Layer \(node.id): \(path).layer \(layer) is not a layer")
+            switch interaction.trigger {
+            case .animationEnd(let layer), .timerEnd(let layer):
+                if document.node(layer) == nil { throw DesignError("Layer \(node.id): \(path).layer \(layer) is not a layer") }
+            case .click, .delay: break
             }
             switch interaction.action {
             case .navigate(let destination, _), .openOverlay(let destination, _, _):
@@ -413,7 +412,7 @@ public struct PrototypePlayer: Equatable {
         case .timer(let action, let targets):
             var changed = false
             for id in targets {
-                guard let run = timers[id] ?? newTimer(id, in: document) else { continue }
+                guard document.node(id)?.text?.timer != nil, let run = timers[id] ?? newTimer(id, in: document) else { continue }
                 let next: TimerRun
                 switch action {
                 case .start: next = TimerRun(timer: run.timer, since: now, frame: run.frame)
@@ -477,6 +476,7 @@ public struct PrototypePlayer: Equatable {
                 guard document.node(ended) != nil else { continue }
                 enqueue(.animationEnd(layer: ended), in: document)
             case .timerEnd(let ended):
+                guard document.node(ended)?.text?.timer != nil else { continue }
                 if let run = timers[ended], let duration = run.timer.duration {
                     timers[ended] = TimerRun(timer: run.timer, elapsed: duration, frame: run.frame)
                 }
@@ -546,7 +546,8 @@ public struct PrototypePlayer: Equatable {
         var result: [String: TimerHand] = [:]
         for frame in placed(in: document, includingClosing: true).map(\.frame) {
             DesignDocument(nodes: [frame]).forEach { node in
-                guard let rotation = node.timerRotation, let run = timers[rotation.timer] else { return }
+                guard let rotation = node.timerRotation, document.node(rotation.timer)?.text?.timer != nil,
+                      let run = timers[rotation.timer] else { return }
                 result[node.id] = TimerHand(run: run, secondsPerTurn: rotation.secondsPerTurn)
             }
         }

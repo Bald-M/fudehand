@@ -455,11 +455,11 @@
 "Add Timer" = "加入計時器";
 "Remove Timer" = "移除計時器";
 "Timer" = "計時器";
-"During playback, shows a time that counts up or down." = "播放時顯示正數或倒數的時間。";
+"During playback, shows a time that counts up or down." = "播放時顯示正計時或倒計時的時間。";
 "Direction|timer" = "方向";
-"Count up" = "正數";
-"Count down" = "倒數";
-"Starts at (s)" = "起始時間（秒）";
+"Count up" = "正計時";
+"Count down" = "倒計時";
+"Starts at (s)" = "起始時長（秒）";
 "Format|timer" = "格式";
 "Timer Rotation" = "隨計時器旋轉";
 "Follow Timer" = "跟隨計時器";
