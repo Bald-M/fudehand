@@ -10,6 +10,10 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ## [Unreleased]
 
+### Added
+
+- Connectors: a new layer that joins two layers with a line and is rerouted as they move. Drag from a connection point beside a hovered or selected layer, or use the *Connector* tool (L). Ends are smart, fixed, free, or attached to another connector; the line runs straight, orthogonal (around the other layers of its frame), or curved, with bends, rounded corners, dashes, double lines, end markers, labels, and line jumps, set in the properties panel. Dropping a layer on a connector inserts it into the line. Saved in the project file (format version 12). Agents use `design_create_node` and `design_update_node`, `design_split_connector`, and `design_set_connector_defaults` (#264).
+
 ### Changed
 
 - Large project files open faster and hold the main thread for less of the time: the file is read and checked off the main thread, the text a layout needs is measured in parallel and kept for documents with tens of thousands of texts, and an SVG image placed many times is parsed once and drawn once per size, also after a zoom. A design of more than 6,000 layers is built onto the canvas a part at a time, nearest the view first, so the editor shows at once and the rest fill in without freezing the App. On a 16,000-layer phone design, opening from the launch window drops from about 1.4 s before these changes to about 0.7 s, and the longest freeze from about 2.2 s to about 0.5 s, the time it takes to open the editor window for any document; `pnpm bench:native` now measures opening (#248).

@@ -308,12 +308,16 @@ public struct DesignEditor {
     /// undo or redo brings back) is laid out whole by the next edit, not only where the edit changed it (#228).
     private var measured = 0
     private var documentMeasured = 0
+    private var connectors = ConnectorSync()
     public static let historyLimit = 200
 
     public init(document: DesignDocument = DesignDocument(), measure: @escaping TextMeasure) {
         self.measure = measure
         var laidOut = document
         DesignLayout.apply(to: &laidOut.nodes, measure: measure)
+        var connectors = ConnectorSync()
+        connectors.resolve(&laidOut, restructured: true, measure: measure)
+        self.connectors = connectors
         self.document = laidOut
     }
 
@@ -331,9 +335,10 @@ public struct DesignEditor {
         defer { if let open { gesture = (open, document, documentMeasured) } }
         var next = document
         let result = try change(&next)
-        ComponentSync.reconcile(old: document, new: &next)
+        let restructured = ComponentSync.reconcile(old: document, new: &next)
         next.pruneAnnotations()
         DesignLayout.apply(to: &next.nodes, measure: measure, unchangedFrom: documentMeasured == measured ? document.nodes : [])
+        connectors.resolve(&next, restructured: restructured, measure: measure)
         guard next != document else { return result }
         let now = Date()
         if coalescing == nil || undoStack.last?.coalescing != coalescing || !redoStack.isEmpty
@@ -370,9 +375,10 @@ public struct DesignEditor {
     private mutating func applyLive(_ change: (inout DesignDocument) -> Void, layingOutAll: Bool) {
         var next = document
         change(&next)
-        ComponentSync.reconcile(old: document, new: &next)
+        let restructured = ComponentSync.reconcile(old: document, new: &next)
         next.pruneAnnotations()
         DesignLayout.apply(to: &next.nodes, measure: measure, unchangedFrom: layingOutAll || documentMeasured != measured ? [] : document.nodes)
+        connectors.resolve(&next, restructured: restructured, measure: measure)
         documentMeasured = measured
         guard next != document else { return }
         document = next
@@ -387,6 +393,20 @@ public struct DesignEditor {
         redoStack.removeAll()
     }
 
+    /// The document the gesture in progress started from.
+    public var gestureStart: DesignDocument? { gesture?.start }
+
+    /// Ends the gesture in progress with the document as it was when it started; nothing is recorded.
+    public mutating func cancelGesture() {
+        guard let gesture else { return }
+        self.gesture = nil
+        guard gesture.start != document else { return }
+        document = gesture.start
+        documentMeasured = gesture.measured
+        connectors.reset()
+        revision += 1
+    }
+
     @discardableResult
     public mutating func undo() -> Bool {
         endGesture()
@@ -394,6 +414,7 @@ public struct DesignEditor {
         redoStack.append(Step(name: step.name, before: document, measured: documentMeasured, coalescing: nil))
         document = step.before
         documentMeasured = step.measured
+        connectors.reset()
         revision += 1
         return true
     }
@@ -405,6 +426,7 @@ public struct DesignEditor {
         undoStack.append(Step(name: step.name, before: document, measured: documentMeasured, coalescing: nil))
         document = step.before
         documentMeasured = step.measured
+        connectors.reset()
         revision += 1
         return true
     }
@@ -416,6 +438,7 @@ public struct DesignEditor {
         redoStack.removeAll()
         var laidOut = next
         DesignLayout.apply(to: &laidOut.nodes, measure: measure)
+        connectors.resolve(&laidOut, restructured: true, measure: measure)
         document = laidOut
         documentMeasured = measured
         revision += 1

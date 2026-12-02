@@ -32,6 +32,10 @@ public enum ControlCommand: Equatable, Sendable {
     case addVariant(String)
     /// Switches instances to the variant that has the given values (the others they already have are kept where they can be).
     case switchVariant([String], values: [String: String])
+    /// Inserts a layer into a connector, which is split in two.
+    case splitConnector(String, node: String)
+    /// Sets fields of the document's connector style, its line jumps, or both.
+    case setConnectorDefaults(style: JSONObject?, jumps: ConnectorJump?)
     case moveNode(String, parent: String?, index: Int?)
     case select([String])
     case undo
@@ -387,6 +391,12 @@ public enum ControlProtocol {
             let ids = try strings("ids")
             guard !ids.isEmpty else { throw Message(text: "Invalid argument type: ids") }
             return .switchVariant(ids, values: try stringMap("values", allowEmpty: false))
+        case "split_connector": return .splitConnector(try string("id"), node: try string("node"))
+        case "set_connector_defaults":
+            let style = args["style"] == nil || args["style"] is NSNull ? nil : try jsonObject("style")
+            let jumps = try choice("jumps", ConnectorJump.self)
+            guard style != nil || jumps != nil else { throw Message(text: "Provide style, jumps, or both") }
+            return .setConnectorDefaults(style: style, jumps: jumps)
         case "move_node": return .moveNode(try string("id"), parent: try optionalString("parent"), index: try optionalIndex("index"))
         case "select": return .select(try strings("ids"))
         case "undo": return .undo

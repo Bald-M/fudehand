@@ -16,6 +16,15 @@ final class RecordingHost: CanvasHost {
     func canvasMove(_ origins: [String: Point]) { store.canvasMove(origins) }
     func canvasResize(_ id: String, to rect: Rect) { store.canvasResize(id, to: rect) }
     func canvasEndGesture() { store.canvasEndGesture() }
+    func canvasBeginConnector(_ drag: ConnectorDrag) { store.canvasBeginConnector(drag) }
+    func canvasDragConnector(_ drag: ConnectorDrag, to point: Point, scale: Double, constrained: Bool, freely: Bool) {
+        store.canvasDragConnector(drag, to: point, scale: scale, constrained: constrained, freely: freely)
+    }
+    func canvasEndConnector(_ drag: ConnectorDrag, scale: Double) { store.canvasEndConnector(drag, scale: scale) }
+    func canvasCancelConnector() { store.canvasCancelConnector() }
+    func canvasInsert(_ id: String, into connector: String) { store.canvasInsert(id, into: connector) }
+    func canvasAddLabel(_ connector: String, at point: Point) { store.canvasAddLabel(connector, at: point) }
+    func canvasConnectorMenu(_ id: String, waypoint: Int?, at point: Point) -> NSMenu { store.canvasConnectorMenu(id, waypoint: waypoint, at: point) }
     func canvasCreate(_ type: NodeType, in rect: Rect, clicked: Bool) { store.canvasCreate(type, in: rect, clicked: clicked) }
     func canvasNudge(_ ids: Set<String>, by delta: Point) { store.canvasNudge(ids, by: delta) }
     func canvasDelete(_ ids: Set<String>) { store.canvasDelete(ids) }

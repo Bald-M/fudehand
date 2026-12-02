@@ -6,12 +6,13 @@ public enum DesignJSON {
     static let nodeKeys: Set<String> = ["id", "type", "name", "x", "y", "width", "height", "visible", "locked", "opacity", "fill",
                                         "stroke", "cornerRadius", "clipsContent", "sizing", "text", "image", "icon", "layout", "interaction", "animation",
                                         "scroll", "fixedOnScroll", "states", "versionSnapshot", "layoutGuides", "effects", "children",
-                                        "component", "instance", "source", "overrides", "componentSet", "variant"]
+                                        "component", "instance", "source", "overrides", "componentSet", "variant", "connector"]
     /// The component fields: read from files and the clipboard, but never changed by an update.
     public static let componentKeys: Set<String> = ["component", "instance", "source", "overrides", "componentSet", "variant"]
     /// The nested objects that are merged field by field on update. `interaction`, `animation`, `states`, `effects`, and `text.sequence` are
     /// not among them, nor is the `layoutGuides` array: an update replaces them whole.
-    static let nestedKeys: Set<String> = ["stroke", "sizing", "text", "image", "icon", "layout", "padding", "versionSnapshot"]
+    static let nestedKeys: Set<String> = ["stroke", "sizing", "text", "image", "icon", "layout", "padding", "versionSnapshot",
+                                          "connector", "start", "end"]
 
     /// The upper limit on the absolute value of every numeric field.
     public static let maximumMagnitude = 1_000_000.0
@@ -134,6 +135,8 @@ public enum DesignJSON {
         try unsupported("icon", type == .icon)
         try unsupported("versionSnapshot", type == .image)
         try unsupported("effects", type.hasEffects)
+        try unsupported("connector", type == .connector)
+        try unsupported("fill", type != .connector)
 
         var node = DesignNode(id: id, type: type, name: try reader.string("name", default: type.title),
                               x: try reader.number("x", default: 0), y: try reader.number("y", default: 0),
@@ -186,6 +189,10 @@ public enum DesignJSON {
                 throw reader.fail("icon.name must be <library>/<name> with library one of \(IconLibrary.allCases.map(\.rawValue).joined(separator: ", ")); got \(name)")
             }
             node.icon = DesignIcon(name: name, color: try icon.color("color", default: .black)!)
+        }
+        if type == .connector {
+            guard let connector = try reader.child("connector") else { throw reader.fail("connector layer is missing connector") }
+            node.connector = try self.connector(connector)
         }
         if let layout = try reader.child("layout") {
             try layout.checkKeys(["direction", "spacing", "padding", "align", "crossAlign"])
@@ -532,6 +539,7 @@ public enum DesignJSON {
                                "fit": image.fit.rawValue]
         }
         if let icon = node.icon { object["icon"] = ["name": icon.name, "color": icon.color.hex] }
+        if let connector = node.connector { object["connector"] = connectorObject(connector) }
         if let layout = node.layout {
             object["layout"] = ["direction": layout.direction.rawValue, "spacing": layout.spacing,
                                 "padding": ["top": layout.padding.top, "right": layout.padding.right,
@@ -634,6 +642,12 @@ public enum DesignJSON {
     public static func apply(_ changes: [String: Any], to node: inout DesignNode) throws {
         for key in ["id", "type", "children"] + componentKeys.sorted() where changes[key] != nil {
             throw DesignError("Layer \(node.id): cannot change \(key)")
+        }
+        if node.type == .connector {
+            for key in ["width", "height"] where changes[key] != nil {
+                throw DesignError("Layer \(node.id): \(key) of a connector follows its route; change its ends instead")
+            }
+            if (changes["connector"] as? [String: Any])?["route"] != nil { throw DesignError("Layer \(node.id): cannot change connector.route") }
         }
         var object = self.object(node, includeImageData: true, includeChildren: false)
         merge(changes, into: &object)

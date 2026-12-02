@@ -95,6 +95,8 @@ final class FudehandStore: ObservableObject {
         return index
     }
     private var inGesture = false
+    /// The connector drag in progress: the document it began with, and the id of the connector being drawn.
+    var connectorDrag: (start: DesignIndex, id: String)?
     /// The document was replaced while the editor window was not open: once the canvas appears, fit all at its actual size. The size changes a few times while the window opens,
     /// so this ends only after the size has been stable for a short while.
     private var fitWhenCanvasSized = false
@@ -208,6 +210,18 @@ final class FudehandStore: ObservableObject {
         if dirty != isDirty { isDirty = dirty }
     }
 
+    /// A change within the gesture in progress.
+    func applyLive(_ change: (inout DesignDocument) -> Void) {
+        editor.applyLive(change)
+        changed()
+    }
+
+    /// Ends the gesture in progress with the document as it was when it began.
+    func cancelGesture() {
+        editor.cancelGesture()
+        canvasEndGesture()
+    }
+
     /// One undoable edit.
     func perform(_ name: String, coalescing: String? = nil, _ change: (inout DesignDocument) throws -> Void) throws {
         try editor.perform(name, coalescing: coalescing, change)
@@ -256,7 +270,7 @@ final class FudehandStore: ObservableObject {
         case .frame: node.fill = .white
         case .rectangle, .ellipse: node.fill = try? DesignColor(hex: "#D9D9D9")
         case .text: node.text = DesignText(content: L("Text"), fontSize: 16, autoResize: clicked ? .widthAndHeight : .height)
-        case .image, .icon, .group: break
+        case .image, .icon, .group, .connector: break
         }
         return node
     }
@@ -845,6 +859,7 @@ extension FudehandStore: CanvasHost {
     }
 
     func canvasEndGesture() {
+        connectorDrag = nil
         editor.endGesture()
         inGesture = false
         changed()

@@ -11,6 +11,17 @@ protocol CanvasHost: AnyObject {
     /// The new rectangle of the layer being resized (absolute canvas coordinates).
     func canvasResize(_ id: String, to rect: Rect)
     func canvasEndGesture()
+    /// Drawing or changing a connector; the store works out each state from the document the drag began with.
+    func canvasBeginConnector(_ drag: ConnectorDrag)
+    func canvasDragConnector(_ drag: ConnectorDrag, to point: Point, scale: Double, constrained: Bool, freely: Bool)
+    func canvasEndConnector(_ drag: ConnectorDrag, scale: Double)
+    func canvasCancelConnector()
+    /// Inserts the layer being moved into a connector, as part of the move.
+    func canvasInsert(_ id: String, into connector: String)
+    /// Double-clicking a connector adds a label there (canvas coordinates).
+    func canvasAddLabel(_ connector: String, at point: Point)
+    /// The right-click menu of a connector, or of one of its waypoints.
+    func canvasConnectorMenu(_ id: String, waypoint: Int?, at point: Point) -> NSMenu
     func canvasCreate(_ type: NodeType, in rect: Rect, clicked: Bool)
     func canvasNudge(_ ids: Set<String>, by delta: Point)
     func canvasDelete(_ ids: Set<String>)
@@ -86,6 +97,12 @@ final class FudehandCanvasView: NSView {
     private(set) var hover: String?
     private var marquee: Rect?
     private var guides: [Guide] = []
+    /// The layer whose connection points stay shown while the pointer is on its way to them.
+    private(set) var connecting: String?
+    /// The document when the gesture in progress began.
+    private var gestureIndex = DesignIndex()
+    /// The connector the layer being moved would be inserted into.
+    private(set) var insertTarget: (layer: String, connector: String)?
     /// Set when the current gesture panned, so its end reports the settled viewport.
     private var gesturePanned = false
     var settleWork: DispatchWorkItem?
@@ -258,6 +275,7 @@ final class FudehandCanvasView: NSView {
     /// key-up or mouse-up will not arrive here. An in-progress move or resize keeps its result.
     func releaseHeldInput() {
         spaceHeld = false
+        insertTarget = nil
         endGesture(interaction.cancel())
         if animation == nil { commitPendingZoom() }
     }
@@ -294,6 +312,7 @@ final class FudehandCanvasView: NSView {
             NSAccessibility.post(element: self, notification: .selectedChildrenChanged)
         }
         if let hover, !next.contains(hover) { self.hover = nil; host?.canvasHover(nil) }
+        if let connecting, !next.contains(connecting) { self.connecting = nil }
         refreshOverlay()
     }
 
@@ -398,7 +417,10 @@ final class FudehandCanvasView: NSView {
         case nil: break
         }
         overlay.render(viewport: liveViewport, index: index, selection: selection, hover: hover,
-                       marquee: marquee, guides: guides, handlesFor: handleTarget, markers: markers, expanded: expanded)
+                       marquee: marquee, guides: guides, handlesFor: handleTarget, markers: markers, expanded: expanded,
+                       connectionPoints: connectionSources.flatMap { ConnectorEditing.connectionPoints(of: $0, in: index, scale: liveViewport.scale).map(\.point) },
+                       connectorHandles: selectedConnector.map { ConnectorEditing.handles(of: $0, in: index, scale: liveViewport.scale) } ?? [],
+                       insertTarget: insertTarget?.connector)
         // The popover follows its marker while the canvas pans and zooms; AppKit throws if it is moved while not on screen.
         if let popover = annotationPopover, popover.isShown, let rect = annotationAnchorRect(visible), popover.positioningRect != rect {
             popover.positioningRect = rect
@@ -471,8 +493,26 @@ final class FudehandCanvasView: NSView {
 
     /// The single selected layer that shows resize handles; groups resize with their children and have none.
     var handleTarget: String? {
-        guard selection.count == 1, let id = selection.first, let node = index.node(id), node.type != .group, !node.locked else { return nil }
+        guard selection.count == 1, let id = selection.first, let node = index.node(id), node.type != .group, node.type != .connector,
+              !node.locked else { return nil }
         return id
+    }
+
+    /// The single selected connector, which shows its handles.
+    private var selectedConnector: String? {
+        guard selection.count == 1, let id = selection.first, let node = index.node(id), node.type == .connector, !node.locked else { return nil }
+        return id
+    }
+
+    /// The layers that show connection points: the one hovered last and the one selected.
+    private var connectionSources: [String] {
+        guard tool == .move || tool == .connector, interaction.isIdle else { return [] }
+        let selected = selection.count == 1 ? selection.first : nil
+        return Array(Set([connecting, selected].compactMap { $0 })).filter { index.node($0).map { !$0.locked && $0.visible } ?? false }
+    }
+
+    private func isNear(_ a: Point, _ screen: NSPoint, _ radius: Double) -> Bool {
+        hypot(a.x * liveViewport.scale + liveViewport.x - screen.x, a.y * liveViewport.scale + liveViewport.y - screen.y) <= radius
     }
 
     func worldPoint(_ screen: NSPoint) -> Point {
@@ -483,6 +523,20 @@ final class FudehandCanvasView: NSView {
     func hitTarget(at screen: NSPoint, deep: Bool = false) -> HitTarget {
         for marker in index.annotationMarkers().reversed() where CanvasOverlay.markerRect(marker.anchor, viewport: liveViewport).contains(screen) {
             return .annotation(marker.annotation.id)
+        }
+        if let id = selectedConnector {
+            if let handle = ConnectorEditing.handles(of: id, in: index, scale: liveViewport.scale).first(where: { isNear($0.point, screen, CanvasOverlay.handleHitRadius) }) {
+                return .connectorHandle(id, handle.kind)
+            }
+            if let rect = index.worldRect(id), let frames = index.node(id)?.connector?.geometry.labelFrames {
+                let point = worldPoint(screen)
+                if let label = frames.lastIndex(where: { $0.contains(Point(x: point.x - rect.x, y: point.y - rect.y)) }) { return .connectorLabel(id, label) }
+            }
+        }
+        for id in connectionSources {
+            for place in ConnectorEditing.connectionPoints(of: id, in: index, scale: liveViewport.scale) where isNear(place.point, screen, CanvasOverlay.handleHitRadius) {
+                return .connectionPoint(id, place.anchor)
+            }
         }
         if let id = handleTarget, let rect = index.worldRect(id) {
             for handle in ResizeHandle.allCases {
@@ -495,7 +549,7 @@ final class FudehandCanvasView: NSView {
         for node in document.nodes.reversed() where node.type == .frame && node.visible && !node.locked {
             if CanvasOverlay.labelRect(for: node, viewport: liveViewport).contains(screen) { return .label(node.id) }
         }
-        let path = DesignHitTest.path(at: worldPoint(screen), in: document)
+        let path = DesignHitTest.path(at: worldPoint(screen), in: document, tolerance: 5 / liveViewport.scale)
         return DesignHitTest.selectable(path: path, selection: selection, index: index, deep: deep).map(HitTarget.node) ?? .empty
     }
 
@@ -518,11 +572,15 @@ final class FudehandCanvasView: NSView {
             rects[id] = rect
             parents.insert(parent)
             let parentHasLayout = parent.flatMap { index.node($0)?.layout } != nil
-            if !node.locked, !parentHasLayout { movable.insert(id) }
+            if node.type == .connector {
+                // A connector attached at both ends moves only along with other layers.
+                let free = node.connector.map { $0.start.attachment == nil || $0.end.attachment == nil } ?? false
+                if !node.locked, free || selection.count > 1 { movable.insert(id) }
+            } else if !node.locked, !parentHasLayout { movable.insert(id) }
         }
         for parent in parents {
             let siblings = parent.flatMap { index.node($0)?.children } ?? document.nodes
-            for sibling in siblings where !selection.contains(sibling.id) && sibling.visible {
+            for sibling in siblings where !selection.contains(sibling.id) && sibling.visible && sibling.type != .connector {
                 if let rect = index.worldRect(sibling.id) { snapTargets.append(rect) }
             }
             if let parent, let rect = index.worldRect(parent) { snapTargets.append(rect) }
@@ -572,11 +630,25 @@ final class FudehandCanvasView: NSView {
 
     private func pointerDragged(_ event: NSEvent) {
         noteInput()
-        apply(interaction.pointerDragged(to: screenPoint(event).1, modifiers: modifiers(event), context: interactionContext()))
+        let effects = interaction.pointerDragged(to: screenPoint(event).1, modifiers: modifiers(event), context: interactionContext())
+        apply(effects)
+        updateInsertTarget(effects, freely: event.modifierFlags.contains(.control))
     }
 
     private func pointerUp(_ event: NSEvent) {
         endGesture(interaction.pointerUp(at: screenPoint(event).1, context: interactionContext()))
+    }
+
+    /// Finds the connector the one layer being moved is over.
+    private func updateInsertTarget(_ effects: [InteractionEffect], freely: Bool) {
+        var next: (layer: String, connector: String)?
+        for case .moveNodes(let origins) in effects where origins.count == 1 && !freely {
+            let id = origins.first!.key
+            next = index.worldRect(id).flatMap { ConnectorEditing.insertTarget(for: id, at: $0, in: gestureIndex, scale: liveViewport.scale) }.map { (id, $0) }
+        }
+        guard next?.connector != insertTarget?.connector || next?.layer != insertTarget?.layer else { return }
+        insertTarget = next
+        refreshOverlay()
     }
 
     private func endGesture(_ effects: [InteractionEffect]) {
@@ -613,15 +685,31 @@ final class FudehandCanvasView: NSView {
     override func mouseMoved(with event: NSEvent) {
         if isOverFloatingView(event) { setHover(nil); return }
         if spaceHeld, !gesturePanned { NSCursor.openHand.set() }
+        let screen = screenPoint(event).0
         let next: String?
-        switch hitTarget(at: screenPoint(event).0, deep: event.modifierFlags.contains(.command)) {
+        switch hitTarget(at: screen, deep: event.modifierFlags.contains(.command)) {
         case .node(let id), .label(let id): next = id
+        case .connectionPoint(let id, _): next = id
+        case .connectorHandle(let id, _), .connectorLabel(let id, _): next = id
         case .handle, .empty, .annotation: next = nil
         }
+        updateConnecting(next, at: screen)
         setHover(next)
     }
 
-    override func mouseExited(with event: NSEvent) { setHover(nil) }
+    /// The hovered layer shows its connection points; they stay while the pointer moves out to them, past the layer's edge and
+    /// over the layers it is in.
+    private func updateConnecting(_ hovered: String?, at screen: NSPoint) {
+        if let connecting, hovered != connecting, let rect = index.worldRect(connecting),
+           hovered == nil || index.ancestry(of: connecting).contains(hovered!),
+           CanvasOverlay.screenRect(rect, viewport: liveViewport)
+               .insetBy(dx: -ConnectorEditing.connectionPointOffset - 8, dy: -ConnectorEditing.connectionPointOffset - 8).contains(screen) { return }
+        guard connecting != hovered else { return }
+        connecting = hovered
+        refreshOverlay()
+    }
+
+    override func mouseExited(with event: NSEvent) { setHover(nil); updateConnecting(nil, at: NSPoint(x: -1e9, y: -1e9)) }
 
     private func setHover(_ id: String?) {
         guard hover != id else { return }
@@ -642,13 +730,26 @@ final class FudehandCanvasView: NSView {
             case .select(let next):
                 report(next)
             case .beginGesture(let name):
+                gestureIndex = index
                 host?.canvasBeginGesture(name)
             case .moveNodes(let origins):
                 host?.canvasMove(origins)
             case .resize(let id, let rect):
                 host?.canvasResize(id, to: rect)
             case .endGesture:
+                if let target = insertTarget {
+                    insertTarget = nil
+                    host?.canvasInsert(target.layer, into: target.connector)
+                }
                 host?.canvasEndGesture()
+            case .beginConnector(let drag):
+                host?.canvasBeginConnector(drag)
+            case .dragConnector(let drag, let point, let constrained, let freely):
+                host?.canvasDragConnector(drag, to: point, scale: liveViewport.scale, constrained: constrained, freely: freely)
+            case .endConnector(let drag):
+                host?.canvasEndConnector(drag, scale: liveViewport.scale)
+            case .cancelConnector:
+                host?.canvasCancelConnector()
             case .marquee(let rect):
                 marquee = rect
                 refreshOverlay()
@@ -661,6 +762,7 @@ final class FudehandCanvasView: NSView {
             case .focus(let id):
                 host?.canvasFocus(id)
             case .enter(let id, let point):
+                if index.node(id)?.type == .connector { host?.canvasAddLabel(id, at: point); continue }
                 if let child = DesignHitTest.enter(id, at: point, in: document) { report([child]) }
             case .create(let type, let rect, let clicked):
                 host?.canvasCreate(type, in: rect, clicked: clicked)
@@ -713,7 +815,7 @@ final class FudehandCanvasView: NSView {
 
     // MARK: Keyboard
 
-    static let toolKeys: [String: CanvasTool] = ["v": .move, "h": .hand, "f": .frame, "r": .rectangle, "o": .ellipse, "t": .text,
+    static let toolKeys: [String: CanvasTool] = ["v": .move, "h": .hand, "f": .frame, "r": .rectangle, "o": .ellipse, "t": .text, "l": .connector,
                                                  "c": .annotate]
 
     override func keyDown(with event: NSEvent) {
@@ -729,6 +831,7 @@ final class FudehandCanvasView: NSView {
             switch event.keyCode {
             case 49: action = { self.spaceHeld = true }
             // Esc collapses an expanded annotation first, and otherwise selects the parent layer.
+            case 53 where escapeConnector(): return
             case 53: action = { if self.annotation != nil { self.host?.canvasCollapseAnnotation() } else { self.selectParent() } }
             case 36 where flags.isEmpty: action = { self.selectChildren() }
             case 51, 117:
@@ -756,6 +859,33 @@ final class FudehandCanvasView: NSView {
         }
         commitPendingZoom()
         action()
+    }
+
+    /// Esc while drawing or changing a connector abandons it.
+    private func escapeConnector() -> Bool {
+        guard let effects = interaction.escape() else { return false }
+        apply(effects)
+        refreshOverlay()
+        return true
+    }
+
+    // MARK: Context menu
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard interaction.isIdle, tool == .move || tool == .connector, !isOverFloatingView(event) else { return nil }
+        let screen = screenPoint(event).0
+        let id: String
+        var waypoint: Int?
+        switch hitTarget(at: screen) {
+        case .connectorHandle(let connector, let kind):
+            id = connector
+            if case .waypoint(let number) = kind { waypoint = number }
+        case .connectorLabel(let connector, _): id = connector
+        case .node(let node) where index.node(node)?.type == .connector: id = node
+        default: return nil
+        }
+        if selection != [id] { report([id]) }
+        return host?.canvasConnectorMenu(id, waypoint: waypoint, at: worldPoint(screen))
     }
 
     // MARK: Edit menu
@@ -810,7 +940,7 @@ final class FudehandCanvasView: NSView {
 
     override func resetCursorRects() {
         let cursor: NSCursor
-        if tool == .hand || spaceHeld { cursor = .openHand } else if tool.creates != nil || tool == .annotate { cursor = .crosshair } else { return }
+        if tool == .hand || spaceHeld { cursor = .openHand } else if tool.creates != nil || tool == .annotate || tool == .connector { cursor = .crosshair } else { return }
         // The four strips around the floating toolbar, so the pointer stays an arrow over it.
         let (b, f) = (bounds, floatingFrame)
         for rect in [CGRect(x: b.minX, y: b.minY, width: b.width, height: f.minY - b.minY),
@@ -821,7 +951,7 @@ final class FudehandCanvasView: NSView {
         }
     }
 
-    private var restingCursor: NSCursor { tool == .hand || spaceHeld ? .openHand : tool.creates != nil || tool == .annotate ? .crosshair : .arrow }
+    private var restingCursor: NSCursor { tool == .hand || spaceHeld ? .openHand : tool.creates != nil || tool == .annotate || tool == .connector ? .crosshair : .arrow }
 
     override func keyUp(with event: NSEvent) {
         if window?.firstResponder !== self { super.keyUp(with: event); return }

@@ -11,11 +11,13 @@ extension FudehandStore {
         case .getDocument:
             return ["format": DesignDocument.format, "version": DesignDocument.formatVersion,
                     "nodes": editor.document.nodes.map { DesignJSON.object($0, includeImageData: false) }]
+                .merging(connectorDefaults()) { $1 }
         case .getNode(let id):
             return DesignJSON.object(try requireNode(id), includeImageData: false)
         case .createNode(let parent, let index, let object):
             var existing = editor.document.allIDs()
-            let node = try DesignJSON.node(from: DesignDocument.assigningIDs(Self.iconDefaults(object.value), existing: &existing))
+            let node = try DesignJSON.node(from: DesignDocument.assigningIDs(
+                DesignJSON.fillingConnectorStyle(Self.iconDefaults(object.value), editor.document.connectorStyle), existing: &existing))
             try Self.refuseComponentFields(in: node)
             var icons: [String] = []
             DesignDocument(nodes: [node]).forEach { if let icon = $0.icon { icons.append(icon.name) } }
@@ -23,6 +25,7 @@ extension FudehandStore {
             try perform("Agent: Create Layers") { document in
                 try document.insert(node, parent: parent, index: index)
                 try Prototype.checkDestinations(of: node, in: document)
+                try document.checkConnectors(Set(DesignDocument(nodes: [node]).allIDs()))
             }
             var ids: [String] = []
             DesignDocument(nodes: [node]).forEach { ids.append($0.id) }
@@ -32,6 +35,7 @@ extension FudehandStore {
             if let name = (changes.value["icon"] as? [String: Any])?["name"] as? String { try requireIcon(name) }
             try perform("Agent: Update Layer") { document in
                 try document.update(id) { try DesignJSON.apply(changes.value, to: &$0) }
+                if changes.value["connector"] != nil { try document.checkConnectors([id]) }
                 if changes.value["interaction"] != nil, let node = document.node(id) {
                     var shallow = node
                     shallow.children = []
@@ -82,6 +86,14 @@ extension FudehandStore {
             return DesignJSON.object(try resetOverrides(id, properties: properties.map(Set.init), step: "Agent: Reset Overrides"), includeImageData: false)
         case .detachInstance(let ids):
             return try pastedResult(try detachInstances(Set(ids), step: "Agent: Detach Instance").map(\.id))
+        case .splitConnector(let id, let node):
+            let second = try insert(node, into: id, step: "Agent: Split Connector")
+            return try pastedResult([id, second])
+        case .setConnectorDefaults(let change, let jumps):
+            let previous = connectorDefaults()
+            let style = try change.map { try DesignJSON.connectorStyle($0.value, over: editor.document.connectorStyle) }
+            try setConnectorDefaults(style: style, jumps: jumps, step: "Agent: Change Connector Defaults")
+            return connectorDefaults().merging(["previous": previous]) { $1 }
         case .moveNode(let id, let parent, let index):
             try perform("Agent: Move Layer") { try $0.move(id, parent: parent, index: index) }
             return DesignJSON.object(try requireNode(id), includeImageData: false)
@@ -279,6 +291,11 @@ extension FudehandStore {
         return ["id": node.id, "name": node.name, "frame": snapshot.frame, "frameName": document.node(snapshot.frame)?.name ?? NSNull(),
                 "createdAt": snapshot.timestamp, "note": snapshot.note, "opacity": node.opacity,
                 "bounds": bounds(document.worldRect(node.id)), "frameBounds": bounds(document.worldRect(snapshot.frame))]
+    }
+
+    /// What new connectors start with and how connectors cross those below them.
+    private func connectorDefaults() -> [String: Any] {
+        ["connectorStyle": DesignJSON.connectorStyleObject(editor.document.connectorStyle), "connectorJumps": editor.document.connectorJumps.rawValue]
     }
 
     private func requireNode(_ id: String) throws -> DesignNode {

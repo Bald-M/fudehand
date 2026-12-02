@@ -34,7 +34,7 @@ private func set(_ id: String = "set", properties: String = "[\"State\"]", _ ext
         let document = DesignDocument(nodes: [container])
         let data = try document.encoded()
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(object["version"] as? Int == 11)
+        #expect(object["version"] as? Int == 12)
         let nodes = try #require(object["nodes"] as? [[String: Any]])
         #expect(nodes[0]["componentSet"] as? [String] == ["State", "Size"])
         #expect((nodes[0]["children"] as? [[String: Any]])?[0]["variant"] as? [String: String] == ["State": "Default", "Size": "Small"])
@@ -44,7 +44,7 @@ private func set(_ id: String = "set", properties: String = "[\"State\"]", _ ext
     @Test func version10FileOpens() throws {
         let document = try decode(file(frame("a"), version: 10))
         let object = try #require(JSONSerialization.jsonObject(with: document.encoded()) as? [String: Any])
-        #expect(object["version"] as? Int == 11)
+        #expect(object["version"] as? Int == 12)
     }
 
     @Test func layerWithoutComponentFieldsHasNoBox() throws {
