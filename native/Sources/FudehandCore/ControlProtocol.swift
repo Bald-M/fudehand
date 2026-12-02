@@ -465,7 +465,9 @@ public enum ControlProtocol {
         case "open_recent": return .openRecent(try string("path"), discard: try flag("discard"))
         case "remove_recent": return .removeRecent(try string("path"))
         case "clear_recents": return .clearRecents
-        case "list_templates": return .listTemplates(query: try optionalString("query"))
+        case "list_templates":
+            // As in the launch window's search, an empty query lists every template.
+            return .listTemplates(query: args["query"] as? String == "" ? "" : try optionalString("query"))
         case "new_document_from_template": return .newDocumentFromTemplate(try string("name"), discard: try flag("discard"))
         case "export_html": return .exportHTML(try string("id"), directory: try string("directory"))
         case "list_conversations": return .listConversations

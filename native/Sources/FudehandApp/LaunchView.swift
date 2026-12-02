@@ -125,7 +125,7 @@ struct LaunchView: View {
                             Button { store.newDocument(fromTemplate: template) } label: {
                                 VStack(spacing: 8) {
                                     Image(systemName: "doc.richtext").font(.system(size: 28)).foregroundStyle(.secondary)
-                                    Text(template.title).lineLimit(1)
+                                    Text(template.title).lineLimit(2).multilineTextAlignment(.center)
                                 }
                                 .frame(width: 120, height: 88)
                                 .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))

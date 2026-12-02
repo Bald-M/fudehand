@@ -94,6 +94,7 @@ private func object(_ data: Data) throws -> [String: Any] {
         (#"{"id":32,"command":"clear_recents"}"#, .clearRecents),
         (#"{"id":33,"command":"list_templates"}"#, .listTemplates(query: nil)),
         (#"{"id":33,"command":"list_templates","args":{"query":"mind map"}}"#, .listTemplates(query: "mind map")),
+        (#"{"id":33,"command":"list_templates","args":{"query":""}}"#, .listTemplates(query: "")),
         (#"{"id":34,"command":"new_document_from_template","args":{"name":"Mobile"}}"#, .newDocumentFromTemplate("Mobile", discard: false)),
         (#"{"id":35,"command":"new_document_from_template","args":{"name":"Mobile","discard":true}}"#, .newDocumentFromTemplate("Mobile", discard: true)),
         (#"{"id":36,"command":"export_html","args":{"id":"f","directory":"/tmp/out"}}"#, .exportHTML("f", directory: "/tmp/out")),

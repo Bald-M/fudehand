@@ -8,8 +8,18 @@ import Testing
     ("Basic Flowchart", "流程图"), ("Basic Flowchart", "flowchart"),
     ("Sequence Flow", "时序"), ("Sequence Flow", "swimlane"),
     ("E-commerce ER Model", "ERD"), ("E-commerce ER Model", "数据库"),
+    ("Mind Map", "brainstorm"), ("Mind Map", "心智图"), ("Sequence Flow", "sequence diagram"), ("Sequence Flow", "swim lane"),
+    ("Sequence Flow", "循序圖"), ("E-commerce ER Model", "ER diagram"), ("E-commerce ER Model", "entity relationship diagram"),
+    ("E-commerce ER Model", "ER图"), ("E-commerce ER Model", "ER圖"), ("E-commerce ER Model", "实体关系图"), ("E-commerce ER Model", "ecommerce"),
+    // Found by its description only.
+    ("Concept Map", "core topic"),
 ])
 func templateIsFoundByKeywordsOfEveryLanguage(name: String, query: String) {
+    #expect(TemplateCatalog.matches(name, query: query))
+}
+
+@Test(arguments: ["Mind Map", "Concept Map", "Basic Flowchart", "Sequence Flow", "E-commerce ER Model"], ["diagram", "图表", "圖表"])
+func everyDiagramTemplateIsFoundAsADiagram(name: String, query: String) {
     #expect(TemplateCatalog.matches(name, query: query))
 }
 
