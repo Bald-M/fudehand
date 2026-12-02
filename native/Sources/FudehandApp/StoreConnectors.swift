@@ -97,14 +97,20 @@ extension FudehandStore {
         inspectorTab = .design
     }
 
-    /// Makes an attached end smart, or fixed where it is now.
+    /// Makes an attached end smart, or fixed where it is now; an end on a field row stays on it, fixed at the side it is at.
     func setConnectorEnd(_ id: String, _ end: ConnectorEndpoint, fixed: Bool) {
         guard let connector = index.node(id)?.connector, let box = index.worldRect(id), let attachment = connector.end(end).attachment,
               let rect = index.worldRect(attachment.node) else { return }
         let point = connector.end(end).point
         func fraction(_ value: Double, _ start: Double, _ length: Double) -> Double { length > 0 ? min(max((value - start) / length, 0), 1) : 0.5 }
         let anchor = Point(x: fraction(box.x + point.x, rect.x, rect.width), y: fraction(box.y + point.y, rect.y, rect.height))
-        updateConnector(id, "Change Connector End") { $0[keyPath: end.keyPath].attachment = fixed ? .fixed(attachment.node, anchor) : .smart(attachment.node) }
+        let next: ConnectorAttachment
+        if case .field(let node, let field, _) = attachment {
+            next = .field(node, field, fixed ? (anchor.x < 0.5 ? .left : .right) : nil)
+        } else {
+            next = fixed ? .fixed(attachment.node, anchor) : .smart(attachment.node)
+        }
+        updateConnector(id, "Change Connector End") { $0[keyPath: end.keyPath].attachment = next }
     }
 
     /// Inserts layer `id` into connector `connector` as one undo step, and returns the id of the second connector.

@@ -699,3 +699,9 @@
 "Insert Below" = "在下方插入";
 "Delete Field" = "删除字段";
 "Field cell" = "字段单元格";
+"One|cardinality" = "一";
+"Many|cardinality" = "多";
+"Only One|cardinality" = "仅一";
+"Zero or One|cardinality" = "零或一";
+"One or Many|cardinality" = "一或多";
+"Zero or Many|cardinality" = "零或多";

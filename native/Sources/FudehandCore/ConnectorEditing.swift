@@ -62,14 +62,26 @@ public enum ConnectorEditing {
     public static let connectionPointOffset = 12.0
     /// Layers smaller than this on screen, in points, show no connection points.
     public static let minimumConnectionSize = 24.0
+    /// Field rows lower than this on screen, in points, show no connection points.
+    public static let minimumRowSize = 14.0
 
     /// Where a layer's connection points are in canvas coordinates, with their anchors; none on connectors and small layers.
     public static func connectionPoints(of id: String, in index: DesignIndex, scale: Double) -> [(anchor: Point, point: Point)] {
         guard let node = index.node(id), node.type != .connector, let rect = index.worldRect(id),
               min(rect.width, rect.height) * scale >= minimumConnectionSize else { return [] }
-        return ConnectorSide.allCases.map { side in
-            let middle = ConnectorRouter.middle(of: side, of: rect), reach = connectionPointOffset / scale
-            return (Point(x: side.direction.x / 2 + 0.5, y: side.direction.y / 2 + 0.5),
+        let sides: [(ConnectorSide, Rect)]
+        if let table = node.table, !table.visibleFields.isEmpty {
+            // An entity table has one on each side of every field row, for a connector that joins that field.
+            sides = [(.top, rect), (.bottom, rect)] + (table.rowHeight * scale < minimumRowSize ? [] : table.visibleFields.flatMap { field in
+                let row = table.rowRect(field.id, width: rect.width)!.offsetBy(Point(x: rect.x, y: rect.y))
+                return [(ConnectorSide.left, row), (.right, row)]
+            })
+        } else {
+            sides = ConnectorSide.allCases.map { ($0, rect) }
+        }
+        return sides.map { side, part in
+            let middle = ConnectorRouter.middle(of: side, of: part), reach = connectionPointOffset / scale
+            return (Point(x: side.direction.x / 2 + 0.5, y: rect.height == 0 ? 0.5 : (middle.y - rect.y) / rect.height),
                     Point(x: middle.x + side.direction.x * reach, y: middle.y + side.direction.y * reach))
         }
     }
@@ -113,6 +125,7 @@ public enum ConnectorEditing {
             let local = Point(x: point.x - rect.x, y: point.y - rect.y)
             return .line(id, ConnectorPath.nearest(local, on: ConnectorPath.flattened(connector.geometry.route, connector.routing)).position)
         }
+        if let field = field(at: point, of: node, in: rect, tolerance: tolerance) { return field }
         if min(rect.width, rect.height) > 3 * tolerance {
             for side in ConnectorSide.allCases {
                 let middle = ConnectorRouter.middle(of: side, of: rect)
@@ -135,6 +148,22 @@ public enum ConnectorEditing {
         }
         if let other, node.type.hasChildren, rect.contains(other) { return nil }
         return .smart(id)
+    }
+
+    /// The field row of an entity table an end at `point` joins: at a side when it is within `tolerance` of it, otherwise smart.
+    private static func field(at point: Point, of node: DesignNode, in rect: Rect, tolerance: Double) -> ConnectorAttachment? {
+        guard let table = node.table else { return nil }
+        let local = Point(x: min(max(point.x - rect.x, 0), rect.width), y: min(max(point.y - rect.y, 0), rect.height))
+        guard case .field(let id, _)? = table.cell(at: local, width: rect.width) else { return nil }
+        let side: ConnectorSide? = local.x <= tolerance ? .left : rect.width - local.x <= tolerance ? .right : nil
+        return .field(node.id, id, side)
+    }
+
+    /// What a connector dragged from a connection point starts at: a field row of an entity table, or a fixed place.
+    private static func attachment(to node: DesignNode, anchor: Point, in rect: Rect) -> ConnectorAttachment {
+        if anchor.x == 0 || anchor.x == 1,
+           let field = field(at: Point(x: rect.x + rect.width * anchor.x, y: rect.y + rect.height * anchor.y), of: node, in: rect, tolerance: 0) { return field }
+        return .fixed(node.id, anchor)
     }
 
     /// Whether connector `id` is attached to `target`, directly or through other connectors.
@@ -165,8 +194,8 @@ public enum ConnectorEditing {
         switch drag {
         case .draw(let from): create(newID, from: freely ? nil : drop(at: from, in: start, scale: scale, ignoring: nil, other: nil), at: from)
         case .connect(let node, let anchor):
-            guard let rect = start.worldRect(node) else { return document }
-            create(newID, from: .fixed(node, anchor), at: Point(x: rect.x + rect.width * anchor.x, y: rect.y + rect.height * anchor.y))
+            guard let rect = start.worldRect(node), let layer = start.node(node) else { return document }
+            create(newID, from: attachment(to: layer, anchor: anchor, in: rect), at: Point(x: rect.x + rect.width * anchor.x, y: rect.y + rect.height * anchor.y))
         case .end(let id, let which):
             change(id) { connector, origin in
                 let other = connector.end(which.other).point + origin
@@ -217,7 +246,9 @@ public enum ConnectorEditing {
         func create(_ id: String, from: ConnectorAttachment?, at origin: Point) {
             let place = constrained ? Self.constrained(point, from: origin) : point
             let to = constrained || freely ? nil : drop(at: place, in: start, scale: scale, ignoring: nil, other: origin)
-            let style = start.document.connectorStyle
+            let joined = [from, to].compactMap { $0.flatMap { start.node($0.node) } }
+            let relation = joined.count == 2 && joined.allSatisfy { $0.type == .entityTable }
+            let style = relation ? start.document.connectorStyle.entityRelation : start.document.connectorStyle
             var node = DesignNode(id: id, type: .connector, width: 0, height: 0)
             node.stroke = style.stroke
             node.connector = DesignConnector(start: ConnectorEnd(point: origin, attachment: from), end: ConnectorEnd(point: place, attachment: to), style: style)

@@ -434,9 +434,9 @@ public struct DesignDocument: Equatable, Sendable {
     static let legacyFormat = "ui-atlas.design"
     /// 2 added layer interactions, 3 layer animations and text sequences, 4 scrolling, layer states, overlays, and visibility
     /// toggles, 5 icon layers, 6 version snapshots, 7 annotations, 8 frame layout guides, 9 effects, 10 components, 11 component sets and variants,
-    /// 12 entity tables, 13 connectors; older files open unchanged and are
+    /// 12 entity tables, 13 connectors, 14 connector ends on field rows and cardinalities; older files open unchanged and are
     /// written as the current version.
-    public static let formatVersion = 13
+    public static let formatVersion = 14
     public static let fileExtension = "fudehand"
 
     public var nodes: [DesignNode]

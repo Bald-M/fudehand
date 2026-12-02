@@ -7,18 +7,31 @@ extension DesignJSON {
         let style = ConnectorStyle()
         func end(_ key: String, marker: ConnectorMarker) throws -> ConnectorEnd {
             guard let end = try reader.child(key) else { throw reader.fail("missing \(reader.name(key))") }
-            try end.checkKeys(["x", "y", "node", "anchor", "position", "side", "marker", "markerSize"])
+            try end.checkKeys(["x", "y", "node", "anchor", "position", "field", "side", "marker", "markerSize"])
             var value = ConnectorEnd(point: try point(end, default: 0), marker: try end.choice("marker", default: marker),
                                      markerSize: try end.number("markerSize", default: style.endMarkerSize, min: ConnectorEnd.markerSizes.lowerBound,
                                                                 max: ConnectorEnd.markerSizes.upperBound))
             guard end.value("node") != nil else {
-                for key in ["anchor", "position"] where end.value(key) != nil { throw end.fail("\(end.name(key)) needs \(end.name("node"))") }
+                for key in ["anchor", "position", "field"] where end.value(key) != nil { throw end.fail("\(end.name(key)) needs \(end.name("node"))") }
                 if end.value("side") != nil { value.side = try end.choice("side", default: .right) }
                 return value
             }
             let node = try end.string("node")
             guard !node.isEmpty else { throw end.fail("\(end.name("node")) must be a non-empty layer id") }
-            if end.value("side") != nil { throw end.fail("\(end.name("side")) is only for a free end") }
+            if end.value("field") != nil {
+                guard end.value("anchor") == nil, end.value("position") == nil else { throw end.fail("\(end.path) takes one of anchor, position, and field") }
+                let field = try end.string("field")
+                guard !field.isEmpty else { throw end.fail("\(end.name("field")) must be a non-empty field id") }
+                var side: ConnectorSide?
+                if end.value("side") != nil {
+                    let value: ConnectorSide = try end.choice("side", default: .right)
+                    guard value.isHorizontal else { throw end.fail("\(end.name("side")) of an end on a field must be left or right; got \(value.rawValue)") }
+                    side = value
+                }
+                value.attachment = .field(node, field, side)
+                return value
+            }
+            if end.value("side") != nil { throw end.fail("\(end.name("side")) is only for a free end or an end on a field") }
             switch (try end.child("anchor"), end.value("position")) {
             case (nil, nil): value.attachment = .smart(node)
             case (let anchor?, nil):
@@ -56,8 +69,9 @@ extension DesignJSON {
         for key in ["start", "end"] {
             guard var end = connector[key] as? [String: Any] else { continue }
             func clear(_ names: [String]) { for name in names where end[name] == nil { end[name] = NSNull() } }
-            if end["node"] is NSNull { clear(["anchor", "position"]) } else if end["node"] != nil { clear(["side", "anchor", "position"]) }
-            if end["anchor"] is [String: Any] { clear(["position"]) } else if end["position"] is NSNumber { clear(["anchor"]) }
+            if end["node"] is NSNull { clear(["anchor", "position", "field"]) } else if end["node"] != nil { clear(["side", "anchor", "position", "field"]) }
+            if end["anchor"] is [String: Any] { clear(["position", "field", "side"]) } else if end["position"] is NSNumber { clear(["anchor", "field", "side"]) }
+            else if end["field"] is String { clear(["anchor", "position"]) } else if end["field"] is NSNull { clear(["side"]) }
             connector[key] = end
         }
         changes["connector"] = connector
@@ -103,6 +117,10 @@ extension DesignJSON {
             if let attachment = end.attachment { value["node"] = attachment.node }
             if case .fixed(_, let anchor) = end.attachment { value["anchor"] = object(anchor) }
             if case .line(_, let position) = end.attachment { value["position"] = position }
+            if case .field(_, let field, let side) = end.attachment {
+                value["field"] = field
+                if let side { value["side"] = side.rawValue }
+            }
             return value
         }
         var value: [String: Any] = ["start": end(connector.start), "end": end(connector.end), "routing": connector.routing.rawValue]
@@ -151,12 +169,25 @@ extension DesignJSON {
          "endMarker": style.endMarker.rawValue, "endMarkerSize": style.endMarkerSize]
     }
 
-    /// A layer to create, its connectors filled with the document's connector style where they say nothing.
-    public static func fillingConnectorStyle(_ object: [String: Any], _ style: ConnectorStyle) -> [String: Any] {
+    /// A layer to create, its connectors filled with the document's connector style where they say nothing; between two entity
+    /// tables, those of `document` and those created along, with the style of an entity relation.
+    public static func fillingConnectorStyle(_ object: [String: Any], in document: DesignDocument) -> [String: Any] {
+        var tables = Set<String>()
+        document.forEach { if $0.type == .entityTable { tables.insert($0.id) } }
+        func collect(_ object: [String: Any]) {
+            if object["type"] as? String == NodeType.entityTable.rawValue, let id = object["id"] as? String { tables.insert(id) }
+            for child in object["children"] as? [Any] ?? [] { if let child = child as? [String: Any] { collect(child) } }
+        }
+        collect(object)
+        return fillingConnectorStyle(object, document.connectorStyle, tables: tables)
+    }
+
+    static func fillingConnectorStyle(_ object: [String: Any], _ style: ConnectorStyle, tables: Set<String> = []) -> [String: Any] {
         var object = object
         if object["type"] as? String == NodeType.connector.rawValue, var connector = object["connector"] as? [String: Any] {
             func fill(_ target: inout [String: Any], _ key: String, _ value: Any) { if target[key] == nil || target[key] is NSNull { target[key] = value } }
-            let defaults = connectorStyleObject(style)
+            func joinsTable(_ key: String) -> Bool { ((connector[key] as? [String: Any])?["node"] as? String).map(tables.contains) ?? false }
+            let defaults = connectorStyleObject(joinsTable("start") && joinsTable("end") ? style.entityRelation : style)
             for key in ["routing", "cornerRadius", "dash", "double"] { fill(&connector, key, defaults[key]!) }
             for key in ["start", "end"] {
                 guard var end = connector[key] as? [String: Any] else { continue }
@@ -168,7 +199,7 @@ extension DesignJSON {
             fill(&object, "stroke", defaults["stroke"]!)
         }
         if let children = object["children"] as? [Any] {
-            object["children"] = children.map { ($0 as? [String: Any]).map { fillingConnectorStyle($0, style) } ?? $0 }
+            object["children"] = children.map { ($0 as? [String: Any]).map { fillingConnectorStyle($0, style, tables: tables) } ?? $0 }
         }
         return object
     }

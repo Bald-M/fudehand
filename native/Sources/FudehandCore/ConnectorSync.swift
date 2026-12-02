@@ -79,6 +79,7 @@ struct ConnectorSync {
                 } else if items[attachment.node] != nil {
                     valid = false
                 }
+                if case .field(_, let field, _) = attachment { valid = valid && document[target!].table?.fields.contains { $0.id == field } == true }
                 if !valid { connector.free(end.keyPath) }
             }
             let base = Point(x: item.origin.x + item.node.x, y: item.origin.y + item.node.y)
@@ -86,9 +87,15 @@ struct ConnectorSync {
             /// The rectangle of the layer an end is attached to; nil for free ends and ends on connectors.
             func rect(_ end: ConnectorEndpoint) -> Rect? {
                 switch connector.end(end).attachment {
-                case .smart(let node), .fixed(let node, _): return places[node].map { Self.worldRect($0, in: document) }
+                case .smart(let node), .fixed(let node, _), .field(let node, _, _): return places[node].map { Self.worldRect($0, in: document) }
                 case .line, nil: return nil
                 }
+            }
+            /// The rectangle of the field row an end is attached to.
+            func row(_ node: String, _ field: String) -> Rect {
+                let table = places[node]!, rect = Self.worldRect(table, in: document)
+                let row = document[table].table!.connectionRect(field, width: rect.width)!
+                return Rect(x: rect.x + row.x, y: rect.y + row.y, width: row.width, height: row.height)
             }
             func spot(_ point: Point) -> Rect { Rect(x: point.x, y: point.y, width: 0, height: 0) }
             /// What the other end faces: the nearest waypoint, else this end.
@@ -97,6 +104,9 @@ struct ConnectorSync {
                 case .smart: return rect(end)!
                 case .fixed(_, let anchor): let r = rect(end)!; return spot(Point(x: r.x + r.width * anchor.x, y: r.y + r.height * anchor.y))
                 case .line(let node, let position): return spot(place(node, position).point)
+                case .field(let node, let field, let side):
+                    let row = row(node, field)
+                    return side.map { spot(ConnectorRouter.middle(of: $0, of: row)) } ?? row
                 case nil: return spot(connector.end(end).point + base)
                 }
             }
@@ -119,6 +129,10 @@ struct ConnectorSync {
                     let inside = min(anchor.x, 1 - anchor.x) * target.width > 1 && min(anchor.y, 1 - anchor.y) * target.height > 1
                     return ConnectorRouter.End(point: Point(x: target.x + target.width * anchor.x, y: target.y + target.height * anchor.y),
                                                side: ConnectorRouter.side(nearest: anchor, in: target), rect: inside ? nil : target)
+                case .field(let node, let field, let side):
+                    let row = row(node, field)
+                    let side = side ?? (facing.midX >= row.midX ? .right : .left)
+                    return ConnectorRouter.End(point: ConnectorRouter.middle(of: side, of: row), side: side, rect: rect(end))
                 case .line(let node, let position):
                     let (point, along) = place(node, position)
                     // Across the line it ends on, toward the other end.
@@ -355,7 +369,10 @@ extension DesignDocument {
                 if target.type == .group, DesignDocument(nodes: [target]).allIDs().contains(id) {
                     throw fail("cannot be attached to a group the connector is in: \(attachment.node)")
                 }
-                if case .line = attachment {
+                if case .field(_, let field, _) = attachment {
+                    guard let table = target.table else { throw fail("takes field only when node is an entity table; \(attachment.node) is a \(target.type.rawValue)") }
+                    guard table.fields.contains(where: { $0.id == field }) else { throw fail("is attached to a field that does not exist: \(field)") }
+                } else if case .line = attachment {
                     guard target.type == .connector else { throw fail("takes position only when node is a connector; \(attachment.node) is a \(target.type.rawValue)") }
                 } else if target.type == .connector {
                     throw fail("needs position, because \(attachment.node) is a connector")

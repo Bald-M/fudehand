@@ -17,7 +17,7 @@ extension FudehandStore {
         case .createNode(let parent, let index, let object):
             var existing = editor.document.allIDs()
             let node = try DesignJSON.node(from: DesignDocument.assigningIDs(
-                DesignJSON.fillingConnectorStyle(Self.iconDefaults(object.value), editor.document.connectorStyle), existing: &existing))
+                DesignJSON.fillingConnectorStyle(Self.iconDefaults(object.value), in: editor.document), existing: &existing))
             try Self.refuseComponentFields(in: node)
             var icons: [String] = []
             DesignDocument(nodes: [node]).forEach { if let icon = $0.icon { icons.append(icon.name) } }

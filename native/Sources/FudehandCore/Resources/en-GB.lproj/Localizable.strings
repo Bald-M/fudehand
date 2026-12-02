@@ -699,3 +699,9 @@
 "Insert Below" = "Insert Below";
 "Delete Field" = "Delete Field";
 "Field cell" = "Field cell";
+"One|cardinality" = "One";
+"Many|cardinality" = "Many";
+"Only One|cardinality" = "Only One";
+"Zero or One|cardinality" = "Zero or One";
+"One or Many|cardinality" = "One or Many";
+"Zero or Many|cardinality" = "Zero or Many";
