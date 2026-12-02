@@ -66,7 +66,7 @@ private let prototype = """
     func failure(_ interaction: String) -> String? {
         message { _ = try node(#"{"id":"a","type":"rectangle","interaction":"# + interaction + "}") }
     }
-    #expect(failure(#"{"action":"jump"}"#) == "Layer a: interaction.action must be one of navigate, back, open-overlay, close-overlay, toggle-visibility, play-animation; got jump")
+    #expect(failure(#"{"action":"jump"}"#) == "Layer a: interaction.action must be one of navigate, back, open-overlay, close-overlay, toggle-visibility, play-animation, start-timer, pause-timer, resume-timer, reset-timer; got jump")
     #expect(failure(#"{}"#) == "Layer a: missing interaction.action")
     #expect(failure(#"{"action":"navigate"}"#) == "Layer a: missing interaction.destination")
     #expect(failure(#"{"action":"navigate","destination":""}"#) == "Layer a: interaction.destination must be a non-empty frame id")
@@ -77,7 +77,7 @@ private let prototype = """
             == "Layer a: interaction.transition.duration must not be greater than 10")
     #expect(failure(#"{"action":"navigate","destination":"x","transition":{"easing":"bounce"}}"#)
             == "Layer a: interaction.transition.easing must be one of linear, ease-in, ease-out, ease-in-out; got bounce")
-    #expect(failure(#"{"action":"navigate","destination":"x","trigger":"hover"}"#) == "Layer a: interaction.trigger must be one of click, after-delay, animation-end; got hover")
+    #expect(failure(#"{"action":"navigate","destination":"x","trigger":"hover"}"#) == "Layer a: interaction.trigger must be one of click, after-delay, animation-end, timer-end; got hover")
     #expect(failure(#""back""#) == "Layer a: interaction must be an object or an array of objects")
 }
 

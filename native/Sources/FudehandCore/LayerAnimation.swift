@@ -117,13 +117,15 @@ public struct TextSequence: Hashable, Sendable {
         return node.children.compactMap { nextChange(in: $0, after: now, start: start, shown: shown) }.reduce(own) { min($0 ?? $1, $1) }
     }
 
-    /// `node` as playback shows it at `now`, its sequences started as for `nextChange`: every sequence shows its current item with
-    /// the layer's own text style, and the layout runs again so auto-sized text and auto layout parents fit the new contents.
+    /// `node` as playback shows it at `now`, its sequences started as for `nextChange`: every sequence shows its current item, and
+    /// every layer in `texts` (by id) that text, with the layer's own text style, and the layout runs again so auto-sized text and
+    /// auto layout parents fit the new contents.
     public static func playing(_ node: DesignNode, at now: Double, start: Double = 0, shown: [String: Double] = [:],
-                               measure: TextMeasure) -> DesignNode {
+                               texts: [String: String] = [:], measure: TextMeasure) -> DesignNode {
         func substitute(_ node: inout DesignNode, start: Double) {
             let start = max(start, shown[node.id] ?? start)
             if let sequence = node.text?.sequence { node.text?.content = sequence.items[sequence.index(at: now - start)] }
+            if node.text?.timer != nil, let text = texts[node.id] { node.text?.content = text }
             for index in node.children.indices { substitute(&node.children[index], start: start) }
         }
         var nodes = [node]

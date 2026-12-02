@@ -86,7 +86,7 @@ final class PrototypeStageView: NSView {
     /// Each renderer's layer animations, restarted whenever it brings a frame in.
     private var players: [ObjectIdentifier: LayerAnimationPlayer] = [:]
     private var player: PrototypePlayer?
-    /// Wakes up when a delay, the end of an animation, or a text sequence's next item is due.
+    /// Wakes up when a delay, the end of an animation or timer, or the next text of a text sequence or timer is due.
     private var timer: Timer?
     private var token: Int?
     private var document = DesignDocument()
@@ -146,7 +146,7 @@ final class PrototypeStageView: NSView {
             shown.root.removeAllAnimations()
             restart()
         }
-        // Edits re-render the frame without restarting its animations; text sequences follow them.
+        // Edits re-render the frame without restarting its animations; text sequences and the hands of timers follow them.
         render(shown)
         schedule()
     }
@@ -179,7 +179,7 @@ final class PrototypeStageView: NSView {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.tick()
-                // A text sequence's next item.
+                // The next text of a text sequence or timer.
                 self.render(self.shown)
             }
         }
@@ -213,7 +213,7 @@ final class PrototypeStageView: NSView {
             }
         }
         renderer.sync(player.scene(in: document, styles: styles, sequencesAt: CACurrentMediaTime(), measure: TextMetrics.measure))
-        animations(renderer).sync(player.runs)
+        animations(renderer).sync(player.runs, hands: player.hands(in: document))
     }
 
     private func stagePoint(_ event: NSEvent) -> Point {
@@ -315,7 +315,7 @@ final class PrototypeStageView: NSView {
             hovered = nil
             pressed = nil
             play(step)
-        case .toggle, .play:
+        case .toggle, .play, .timer:
             render(shown)
         case .openOverlay(let overlay):
             render(shown)

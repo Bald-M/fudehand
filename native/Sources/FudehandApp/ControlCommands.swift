@@ -36,7 +36,7 @@ extension FudehandStore {
             try perform("Agent: Update Layer") { document in
                 try document.update(id) { try DesignJSON.apply(changes.value, to: &$0) }
                 if changes.value["connector"] != nil { try document.checkConnectors([id]) }
-                if changes.value["interaction"] != nil, let node = document.node(id) {
+                if changes.value["interaction"] != nil || changes.value["timerRotation"] != nil, let node = document.node(id) {
                     var shallow = node
                     shallow.children = []
                     try Prototype.checkDestinations(of: shallow, in: document)

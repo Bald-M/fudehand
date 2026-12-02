@@ -233,6 +233,7 @@ public struct LayerClipboard: Equatable {
             var next = node
             next.id = renamed[node.id]!
             next.interactions = node.interactions.compactMap { $0.retargeted { renamed[$0] ?? $0 } }
+            if let rotation = node.timerRotation { next.timerRotation = rotation.retargeted { renamed[$0] ?? $0 } }
             if node.type == .connector, var connector = node.connector {
                 for end in ConnectorEndpoint.allCases {
                     guard let attachment = connector.end(end).attachment else { continue }
@@ -270,7 +271,7 @@ public struct LayerClipboard: Equatable {
         }
     }
 
-    /// Removes interactions of the copies (and their layers) that point at frames or layers `document` lacks.
+    /// Removes interactions and timer rotations of the copies (and their layers) that point at frames or layers `document` lacks.
     private func dropUnreachableReferences(of copies: [DesignNode], in document: inout DesignDocument) throws {
         let all = document.allIDs(), pasted = document
         for id in DesignDocument(nodes: copies).allIDs() where all.contains(id) {
@@ -280,6 +281,7 @@ public struct LayerClipboard: Equatable {
                     if case .openOverlay(let destination, _, _) = interaction.action, Prototype.frame(destination, in: pasted) == nil { return nil }
                     return interaction.retargeted { all.contains($0) ? $0 : nil }
                 }
+                if let rotation = node.timerRotation, !all.contains(rotation.timer) { node.timerRotation = nil }
             }
         }
     }

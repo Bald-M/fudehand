@@ -1,7 +1,7 @@
 import AppKit
 import FudehandCore
 
-/// Plays layer animations on a renderer's layers, for the prototype window (`sync`) and the animation preview (`start`, which also
+/// Plays layer animations and turns clock hands on a renderer's layers, for the prototype window (`sync`) and the animation preview (`start`, which also
 /// runs the subtree's text sequences). Core Animation runs the animations; nothing here touches the design document, and the
 /// editing canvas never uses it, so it stays still.
 @MainActor
@@ -10,6 +10,8 @@ final class LayerAnimationPlayer {
     /// The animations on the renderer's layers, and the layers that also got a shimmer mask.
     private var applied: [String: AnimationRun] = [:]
     private var masked: [String: CALayer] = [:]
+    /// The hands turning on the renderer's layers.
+    private var turning: [String: TimerHand] = [:]
     /// The media time the subtree appeared at: the clock of its text sequences.
     private var begin: CFTimeInterval?
     private var subtree: DesignNode?
@@ -18,6 +20,7 @@ final class LayerAnimationPlayer {
     var redraw: () -> Void = {}
 
     static let key = "fudehand.animation"
+    static let timerKey = "fudehand.timer"
 
     init(renderer: DesignRenderer) { self.renderer = renderer }
 
@@ -41,9 +44,9 @@ final class LayerAnimationPlayer {
     }
 
     /// Makes the renderer's layers, already rendered, play `runs`: those that changed start anew, those gone are taken off, and
-    /// those without a start wait in their starting state.
-    func sync(_ runs: [String: AnimationRun]) {
-        guard runs != applied else { return }
+    /// those without a start wait in their starting state. `hands` turn, or stand, with their timers.
+    func sync(_ runs: [String: AnimationRun], hands: [String: TimerHand] = [:]) {
+        guard runs != applied || hands != turning else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         remove(applied.filter { runs[$0.key] != $0.value }.map(\.key))
@@ -57,7 +60,43 @@ final class LayerAnimationPlayer {
             }
             applied[id] = run
         }
+        release(turning.filter { hands[$0.key] != $0.value }.map(\.key))
+        for (id, hand) in hands where turning[id] == nil {
+            guard let layer = renderer.layer(for: id) else { continue }
+            for target in [layer] + renderer.backdrops(for: id) { target.add(Self.turn(hand), forKey: Self.timerKey) }
+            turning[id] = hand
+        }
         CATransaction.commit()
+    }
+
+    /// The rotation of a hand: a steady turn while its timer runs, otherwise the angle it stands at.
+    private static func turn(_ hand: TimerHand) -> CABasicAnimation {
+        let run = hand.run
+        let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+        let start = hand.angle(at: run.since ?? 0)
+        turn.fromValue = start
+        turn.toValue = start
+        turn.duration = 1
+        turn.fillMode = .both
+        turn.isRemovedOnCompletion = false
+        guard let since = run.since else { return turn }
+        turn.beginTime = since
+        if let duration = run.timer.duration {
+            turn.toValue = 0.0
+            turn.duration = duration - run.elapsed
+        } else {
+            turn.toValue = start + 2 * Double.pi
+            turn.duration = hand.secondsPerTurn
+            turn.repeatCount = .infinity
+        }
+        return turn
+    }
+
+    private func release(_ ids: [String]) {
+        for id in ids {
+            for layer in [renderer.layer(for: id)].compactMap({ $0 }) + renderer.backdrops(for: id) { layer.removeAnimation(forKey: Self.timerKey) }
+            turning[id] = nil
+        }
     }
 
     /// How far off, in seconds, an animation waiting for an interaction is set to begin; its backwards fill shows its starting state.
@@ -80,6 +119,7 @@ final class LayerAnimationPlayer {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         remove(Array(applied.keys))
+        release(Array(turning.keys))
         CATransaction.commit()
         // Back to the layers' own contents.
         if wasSequenced { redraw() }

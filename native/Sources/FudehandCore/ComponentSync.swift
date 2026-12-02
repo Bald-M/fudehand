@@ -75,6 +75,9 @@ public enum ComponentSync {
                     if paths.contains("interaction"), layer.interactions == rewritten(source.interactions, ids) {
                         paths.remove("interaction")
                     }
+                    if paths.contains("timerRotation"), layer.timerRotation == rewritten(source.timerRotation, ids) {
+                        paths.remove("timerRotation")
+                    }
                     if paths.contains("connector"), layer.connector?.settings() == source.connector?.settings(renaming: ids) {
                         paths.remove("connector")
                     }
@@ -262,10 +265,11 @@ public enum ComponentSync {
                 for path in paths {
                     guard let property = ComponentProperty.named(path) else { continue }
                     let equal: Bool
-                    if path == "interaction" || path == "connector" {
+                    if path == "interaction" || path == "connector" || path == "timerRotation" {
                         if targetIDs[edit.root] == nil { targetIDs[edit.root] = instanceLayerIDs(document[edit.root]) }
                         let ids = targetIDs[edit.root] ?? [:]
                         equal = path == "interaction" ? layer.interactions == rewritten(source.interactions, ids)
+                            : path == "timerRotation" ? layer.timerRotation == rewritten(source.timerRotation, ids)
                             : layer.connector?.settings() == source.connector?.settings(renaming: ids)
                     } else {
                         equal = property.equal(layer, source)
@@ -446,13 +450,21 @@ public enum ComponentSync {
         interactions.compactMap { $0.retargeted { ids[$0] ?? $0 } }
     }
 
-    /// Points the interactions and connector ends that the instance's layers took from the main component at the instance's own layers.
+    private static func rewritten(_ rotation: TimerRotation?, _ ids: [String: String]) -> TimerRotation? {
+        rotation?.retargeted { ids[$0] ?? $0 }
+    }
+
+    /// Points the interactions, timer rotations, and connector ends that the instance's layers took from the main component at the instance's own layers.
     private static func rewriteTargets(_ root: inout DesignNode) {
         let ids = instanceLayerIDs(root)
         func visit(_ layer: inout DesignNode) {
             if !layer.overrides.contains("interaction"), !layer.interactions.isEmpty {
                 let next = rewritten(layer.interactions, ids)
                 if next != layer.interactions { layer.interactions = next }
+            }
+            if !layer.overrides.contains("timerRotation"), layer.timerRotation != nil {
+                let next = rewritten(layer.timerRotation, ids)
+                if next != layer.timerRotation { layer.timerRotation = next }
             }
             if !layer.overrides.contains("connector"), layer.type == .connector { layer.connector?.renameAttachments(ids) }
             for index in layer.children.indices { visit(&layer.children[index]) }

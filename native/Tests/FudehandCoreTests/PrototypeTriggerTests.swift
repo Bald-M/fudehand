@@ -75,7 +75,7 @@ private func run(_ player: inout PrototypePlayer, to time: Double, in document: 
     func failure(_ interaction: String) -> String? {
         message { _ = try node(#"{"id":"a","type":"rectangle","interaction":\#(interaction)}"#) }
     }
-    #expect(failure(#"{"trigger":"scroll","action":"back"}"#) == "Layer a: interaction.trigger must be one of click, after-delay, animation-end; got scroll")
+    #expect(failure(#"{"trigger":"scroll","action":"back"}"#) == "Layer a: interaction.trigger must be one of click, after-delay, animation-end, timer-end; got scroll")
     #expect(failure(#"{"trigger":"after-delay","action":"back"}"#) == "Layer a: missing interaction.delay")
     #expect(failure(#"{"trigger":"after-delay","delay":3601,"action":"back"}"#) == "Layer a: interaction.delay must not be greater than 3600")
     #expect(failure(#"{"trigger":"animation-end","action":"back"}"#) == "Layer a: missing interaction.layer")

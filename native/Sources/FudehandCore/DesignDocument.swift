@@ -57,6 +57,8 @@ public struct DesignText: Hashable, Sendable {
     public var sequence: TextSequence?
     public var italic: Bool
     public var underline: Bool
+    /// The time prototype playback shows instead of `content`. Never set together with `sequence`.
+    public var timer: TextTimer?
 
     public init(content: String, fontSize: Double = 16, fontWeight: Int = 400, fontFamily: String? = nil,
                 color: DesignColor = .black, align: TextAlign = .left, lineHeight: Double? = nil,
@@ -165,7 +167,7 @@ public struct OverlaySettings: Equatable, Sendable {
 
 /// What an interaction does in a prototype: go to a top-level frame, or back to the frame shown before it; open a top-level
 /// frame as an overlay over the frame on show, or close the topmost overlay; show the hidden and hide the shown among some layers;
-/// or play some layers' animations from the start.
+/// play some layers' animations from the start; or start, pause, resume, or reset some text layers' timers.
 /// Going back replays, in reverse, the transition that arrived at the current frame.
 public enum InteractionAction: Equatable, Sendable {
     case navigate(destination: String, transition: PrototypeTransition)
@@ -174,14 +176,16 @@ public enum InteractionAction: Equatable, Sendable {
     case closeOverlay
     case toggleVisibility(targets: [String])
     case playAnimation(targets: [String])
+    case timer(TimerAction, targets: [String])
 }
 
-/// What sets an interaction off: a click on its layer, a time in seconds after its frame has appeared, or the end of a layer's
-/// animation (one that repeats forever never ends).
+/// What sets an interaction off: a click on its layer, a time in seconds after its frame has appeared, the end of a layer's
+/// animation (one that repeats forever never ends), or a text layer's countdown reaching 0.
 public enum InteractionTrigger: Equatable, Sendable {
     case click
     case delay(Double)
     case animationEnd(layer: String)
+    case timerEnd(layer: String)
 
     public static let maximumDelay = 3600.0
 }
@@ -193,13 +197,17 @@ public struct DesignInteraction: Equatable, Sendable {
     public var action: InteractionAction
     public init(_ action: InteractionAction, trigger: InteractionTrigger = .click) { self.action = action; self.trigger = trigger }
 
-    /// The interaction with the layers it names (its targets, or the layer whose animation ends) replaced by `map`, which drops
+    /// The interaction with the layers it names (its targets, or the layer whose animation or timer ends) replaced by `map`, which drops
     /// the ones it returns nil for; nil when that leaves it nothing to act on or to wait for.
     func retargeted(_ map: (String) -> String?) -> DesignInteraction? {
         var next = self
         if case .animationEnd(let layer) = trigger {
             guard let layer = map(layer) else { return nil }
             next.trigger = .animationEnd(layer: layer)
+        }
+        if case .timerEnd(let layer) = trigger {
+            guard let layer = map(layer) else { return nil }
+            next.trigger = .timerEnd(layer: layer)
         }
         switch action {
         case .toggleVisibility(let targets):
@@ -210,6 +218,10 @@ public struct DesignInteraction: Equatable, Sendable {
             let targets = targets.compactMap(map)
             if targets.isEmpty { return nil }
             next.action = .playAnimation(targets: targets)
+        case .timer(let what, let targets):
+            let targets = targets.compactMap(map)
+            if targets.isEmpty { return nil }
+            next.action = .timer(what, targets: targets)
         case .navigate, .back, .openOverlay, .closeOverlay: break
         }
         return next
@@ -445,6 +457,12 @@ public struct DesignNode: Equatable, Sendable, Identifiable {
         set { componentFields.connector = newValue }
     }
 
+    /// Turns with a text layer's timer in playback. Held out of line like `connector`.
+    public var timerRotation: TimerRotation? {
+        get { componentBox?.fields.timerRotation }
+        set { componentFields.timerRotation = newValue }
+    }
+
     private var componentFields: ComponentFields {
         get { componentBox?.fields ?? ComponentFields() }
         set { componentBox = newValue == ComponentFields() ? nil : ComponentBox(newValue) }
@@ -462,7 +480,7 @@ public struct DesignNode: Equatable, Sendable, Identifiable {
     }
 }
 
-/// A layer's component fields (`DesignNode.component`, `instance`, `source`, `overrides`, `componentSet`, `variant`) and `connector`.
+/// A layer's component fields (`DesignNode.component`, `instance`, `source`, `overrides`, `componentSet`, `variant`), `connector`, and `timerRotation`.
 @usableFromInline struct ComponentFields: Equatable, Sendable {
     @usableFromInline var component = false
     @usableFromInline var instance: String?
@@ -471,6 +489,7 @@ public struct DesignNode: Equatable, Sendable, Identifiable {
     @usableFromInline var componentSet: [String]?
     @usableFromInline var variant: [String: String]?
     var connector: DesignConnector?
+    var timerRotation: TimerRotation?
 }
 
 /// Immutable storage for a layer's component fields; never holds the defaults (the node keeps nil instead), so two nodes are
@@ -489,9 +508,9 @@ public struct DesignDocument: Equatable, Sendable {
     /// 2 added layer interactions, 3 layer animations and text sequences, 4 scrolling, layer states, overlays, and visibility
     /// toggles, 5 icon layers, 6 version snapshots, 7 annotations, 8 frame layout guides, 9 effects, 10 components, 11 component sets and variants,
     /// 12 entity tables, 13 connectors, 14 several interactions per layer, their triggers, and animations an interaction starts, 15 shape
-    /// layers, stroke dashes, and italic and underlined text, 16 connector ends on field rows and cardinalities; older files open unchanged
-    /// and are written as the current version.
-    public static let formatVersion = 16
+    /// layers, stroke dashes, and italic and underlined text, 16 connector ends on field rows and cardinalities,
+    /// 17 timers and layers that turn with them; older files open unchanged and are written as the current version.
+    public static let formatVersion = 17
     public static let fileExtension = "fudehand"
 
     public var nodes: [DesignNode]

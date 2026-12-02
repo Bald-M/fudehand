@@ -6,11 +6,11 @@ public enum DesignJSON {
     static let nodeKeys: Set<String> = ["id", "type", "name", "x", "y", "width", "height", "visible", "locked", "opacity", "fill",
                                         "stroke", "cornerRadius", "clipsContent", "sizing", "text", "image", "icon", "table", "shape", "layout", "interaction", "animation",
                                         "scroll", "fixedOnScroll", "states", "versionSnapshot", "layoutGuides", "effects", "children",
-                                        "component", "instance", "source", "overrides", "componentSet", "variant", "connector"]
+                                        "component", "instance", "source", "overrides", "componentSet", "variant", "connector", "timerRotation"]
     /// The component fields: read from files and the clipboard, but never changed by an update.
     public static let componentKeys: Set<String> = ["component", "instance", "source", "overrides", "componentSet", "variant"]
-    /// The nested objects that are merged field by field on update. `interaction`, `animation`, `states`, `effects`, and `text.sequence` are
-    /// not among them, nor is the `layoutGuides` array: an update replaces them whole.
+    /// The nested objects that are merged field by field on update. `interaction`, `animation`, `states`, `effects`, `timerRotation`, `text.sequence`, and
+    /// `text.timer` are not among them, nor is the `layoutGuides` array: an update replaces them whole.
     static let nestedKeys: Set<String> = ["stroke", "sizing", "text", "image", "icon", "table", "shape", "layout", "padding", "versionSnapshot",
                                           "connector", "start", "end"]
 
@@ -164,9 +164,9 @@ public enum DesignJSON {
         if let text = try reader.child("text") {
             // A shape's text is laid out in the shape, so it has no size of its own.
             if type == .shape {
-                for key in ["autoResize", "sequence"] where text.value(key) != nil { throw reader.fail("shape does not support text.\(key)") }
+                for key in ["autoResize", "sequence", "timer"] where text.value(key) != nil { throw reader.fail("shape does not support text.\(key)") }
             }
-            try text.checkKeys(["content", "fontSize", "fontWeight", "fontFamily", "color", "align", "lineHeight", "autoResize", "sequence", "italic", "underline"])
+            try text.checkKeys(["content", "fontSize", "fontWeight", "fontFamily", "color", "align", "lineHeight", "autoResize", "sequence", "italic", "underline", "timer"])
             let family = try text.string("fontFamily", default: "")
             node.text = DesignText(content: try text.string("content", default: ""),
                                    fontSize: try text.number("fontSize", default: 16, min: 1),
@@ -179,6 +179,8 @@ public enum DesignJSON {
                                    sequence: try text.child("sequence").map(sequence),
                                    italic: try text.bool("italic", default: false),
                                    underline: try text.bool("underline", default: false))
+            node.text?.timer = try text.child("timer").map(timer)
+            if node.text?.timer != nil, node.text?.sequence != nil { throw reader.fail("text.timer and text.sequence cannot both be set") }
         }
         if type == .image {
             guard let image = try reader.child("image") else { throw reader.fail("image layer is missing image") }
@@ -273,6 +275,7 @@ public enum DesignJSON {
         if let animation = try reader.child("animation") {
             node.animation = try self.animation(animation)
         }
+        node.timerRotation = try reader.child("timerRotation").map(timerRotation)
         if let snapshot = try reader.child("versionSnapshot") {
             try snapshot.checkKeys(["frame", "createdAt", "note"])
             let frame = try snapshot.string("frame")
@@ -331,8 +334,8 @@ public enum DesignJSON {
         node.setHeight(node.height)
     }
 
-    static let actions = ["navigate", "back", "open-overlay", "close-overlay", "toggle-visibility", "play-animation"]
-    static let triggers = ["click", "after-delay", "animation-end"]
+    static let actions = ["navigate", "back", "open-overlay", "close-overlay", "toggle-visibility", "play-animation"] + TimerAction.allCases.map(\.rawValue)
+    static let triggers = ["click", "after-delay", "animation-end", "timer-end"]
 
     static func interaction(_ reader: Reader) throws -> DesignInteraction {
         let name = try reader.string("trigger", default: "click")
@@ -341,10 +344,10 @@ public enum DesignJSON {
         case "click": (trigger, keys) = (.click, ["trigger"])
         case "after-delay":
             (trigger, keys) = (.delay(try reader.number("delay", min: 0, max: InteractionTrigger.maximumDelay)), ["trigger", "delay"])
-        case "animation-end":
+        case "animation-end", "timer-end":
             let layer = try reader.string("layer")
             guard !layer.isEmpty else { throw reader.fail("\(reader.name("layer")) must be a non-empty layer id") }
-            (trigger, keys) = (.animationEnd(layer: layer), ["trigger", "layer"])
+            (trigger, keys) = (name == "timer-end" ? .timerEnd(layer: layer) : .animationEnd(layer: layer), ["trigger", "layer"])
         default: throw reader.fail("\(reader.name("trigger")) must be one of \(triggers.joined(separator: ", ")); got \(name)")
         }
         return DesignInteraction(try action(reader, triggerKeys: keys), trigger: trigger)
@@ -387,6 +390,10 @@ public enum DesignJSON {
             try checkKeys(["action", "targets"])
             return .playAnimation(targets: try targets())
         default:
+            if let timer = TimerAction(rawValue: action) {
+                try checkKeys(["action", "targets"])
+                return .timer(timer, targets: try targets())
+            }
             throw reader.fail("\(reader.name("action")) must be one of \(actions.joined(separator: ", ")); got \(action)")
         }
     }
@@ -527,6 +534,25 @@ public enum DesignJSON {
                             loop: try reader.bool("loop", default: false))
     }
 
+    static func timer(_ reader: Reader) throws -> TextTimer {
+        try reader.checkKeys(["direction", "from", "format", "start"])
+        let direction: TimerDirection = try reader.choice("direction", default: .up)
+        guard reader.value("direction") != nil else { throw reader.fail("missing \(reader.name("direction"))") }
+        let from = try reader.number("from", default: 0, min: 0, max: TextTimer.maximumSeconds)
+        guard direction == .up || from > 0 else { throw reader.fail("\(reader.name("from")) must be greater than 0 to count down") }
+        return TextTimer(direction: direction, from: from, format: try reader.choice("format", default: .minutesSeconds),
+                         start: try reader.choice("start", default: .appear))
+    }
+
+    static func timerRotation(_ reader: Reader) throws -> TimerRotation {
+        try reader.checkKeys(["timer", "secondsPerTurn"])
+        let timer = try reader.string("timer")
+        guard !timer.isEmpty else { throw reader.fail("\(reader.name("timer")) must be a non-empty layer id") }
+        let seconds = try reader.number("secondsPerTurn", default: 60, max: TextTimer.maximumSeconds)
+        guard seconds > 0 else { throw reader.fail("\(reader.name("secondsPerTurn")) must be greater than 0") }
+        return TimerRotation(timer: timer, secondsPerTurn: seconds)
+    }
+
     static func layoutGuide(_ reader: Reader) throws -> LayoutGuide {
         guard reader.value("type") != nil else { throw reader.fail("missing \(reader.name("type"))") }
         var guide = LayoutGuide(type: try reader.choice("type", default: .grid))
@@ -612,6 +638,11 @@ public enum DesignJSON {
             if let family = text.fontFamily { value["fontFamily"] = family }
             if let lineHeight = text.lineHeight { value["lineHeight"] = lineHeight }
             if let sequence = text.sequence { value["sequence"] = ["items": sequence.items, "interval": sequence.interval, "loop": sequence.loop] }
+            if let timer = text.timer {
+                var object: [String: Any] = ["direction": timer.direction.rawValue, "from": timer.from, "format": timer.format.rawValue]
+                if timer.start != .appear { object["start"] = timer.start.rawValue }
+                value["timer"] = object
+            }
             object["text"] = value
         }
         if let image = node.image {
@@ -648,11 +679,13 @@ public enum DesignJSON {
             case .closeOverlay: value = ["action": "close-overlay"]
             case .toggleVisibility(let targets): value = ["action": "toggle-visibility", "targets": targets]
             case .playAnimation(let targets): value = ["action": "play-animation", "targets": targets]
+            case .timer(let what, let targets): value = ["action": what.rawValue, "targets": targets]
             }
             switch interaction.trigger {
             case .click: break
             case .delay(let seconds): value["trigger"] = "after-delay"; value["delay"] = seconds
             case .animationEnd(let layer): value["trigger"] = "animation-end"; value["layer"] = layer
+            case .timerEnd(let layer): value["trigger"] = "timer-end"; value["layer"] = layer
             }
             return value
         }
@@ -686,6 +719,7 @@ public enum DesignJSON {
             if animation.start != .appear { value["start"] = animation.start.rawValue }
             object["animation"] = value
         }
+        if let rotation = node.timerRotation { object["timerRotation"] = ["timer": rotation.timer, "secondsPerTurn": rotation.secondsPerTurn] }
         if let snapshot = node.versionSnapshot {
             var value: [String: Any] = ["frame": snapshot.frame, "createdAt": snapshot.timestamp]
             if !snapshot.note.isEmpty { value["note"] = snapshot.note }
