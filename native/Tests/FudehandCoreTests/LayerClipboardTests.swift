@@ -9,9 +9,9 @@ private func document() -> DesignDocument {
     a.effects = [DesignEffect(type: .dropShadow)]
     var inner = DesignNode(id: "inner", type: .frame, x: 100, y: 100, width: 100, height: 100)
     var button = DesignNode(id: "button", type: .rectangle, x: 0, y: 0, width: 20, height: 20)
-    button.interaction = .toggleVisibility(targets: ["dot", "b"])
+    button.interactions = [DesignInteraction(.toggleVisibility(targets: ["dot", "b"]))]
     var dot = DesignNode(id: "dot", type: .ellipse, x: 30, y: 30, width: 10, height: 10)
-    dot.interaction = .navigate(destination: "g", transition: PrototypeTransition())
+    dot.interactions = [DesignInteraction(.navigate(destination: "g", transition: PrototypeTransition()))]
     inner.children = [button, dot]
     frame.children = [a, inner]
     let other = DesignNode(id: "g", type: .frame, x: 600, y: 0, width: 400, height: 400)
@@ -65,8 +65,8 @@ private let everywhere = Rect(x: -10_000, y: -10_000, width: 20_000, height: 20_
     #expect(copy.children.count == 2 && copy.children.allSatisfy { !["button", "dot"].contains($0.id) })
     #expect(doc.allIDs().count == document().allIDs().count + 3)
     // The toggle inside the copy now targets the copied dot; layers outside the copy stay targeted.
-    #expect(copy.children[0].interaction == .toggleVisibility(targets: [copy.children[1].id, "b"]))
-    #expect(copy.children[1].interaction == .navigate(destination: "g", transition: PrototypeTransition()))
+    #expect(copy.children[0].interactions == [DesignInteraction(.toggleVisibility(targets: [copy.children[1].id, "b"]))])
+    #expect(copy.children[1].interactions == [DesignInteraction(.navigate(destination: "g", transition: PrototypeTransition()))])
     // A second paste of the same clipboard moves another step.
     let again = try clip.paste(into: &doc, frame: nil, visible: everywhere, step: 2, related: Set(ids))
     #expect(doc.node(again[0])?.x == 120)
@@ -118,8 +118,22 @@ private let everywhere = Rect(x: -10_000, y: -10_000, width: 20_000, height: 20_
     // The original parent "f" is not in this document: the copy goes to the top level, at its canvas position plus the step.
     #expect(other.parentID(of: ids[0]) == .some(nil))
     #expect(copy.x == 210 && copy.y == 160)
-    #expect(copy.children[0].interaction == .toggleVisibility(targets: [copy.children[1].id]))
-    #expect(copy.children[1].interaction == nil)
+    #expect(copy.children[0].interactions == [DesignInteraction(.toggleVisibility(targets: [copy.children[1].id]))])
+    #expect(copy.children[1].interactions.isEmpty)
+}
+
+@Test func playedAndAwaitedLayersFollowTheCopyOrAreDropped() throws {
+    var doc = document()
+    let list = { (id: String) in [DesignInteraction(.playAnimation(targets: [id])), DesignInteraction(.back, trigger: .animationEnd(layer: id))] }
+    try doc.update("button") { $0.interactions = list("dot") + list("b") }
+    let clip = try LayerClipboard(copying: ["inner"], from: doc)
+    let ids = try clip.paste(into: &doc, frame: nil, visible: everywhere, step: 1, related: [])
+    let copy = try #require(doc.node(ids[0]))
+    #expect(copy.children[0].interactions == list(copy.children[1].id) + list("b"))
+    var other = DesignDocument()
+    let pasted = try clip.paste(into: &other, frame: nil, visible: everywhere, step: 1, related: [])
+    let alone = try #require(other.node(pasted[0]))
+    #expect(alone.children[0].interactions == list(alone.children[1].id))
 }
 
 @Test func pasteTargetIsTheOneSelectedFrameNotCopiedOrPasted() throws {
@@ -165,7 +179,7 @@ private let everywhere = Rect(x: -10_000, y: -10_000, width: 20_000, height: 20_
     #expect(doc.node("inner")?.children.map(\.id) == ["button", "dot", ids[1]])
     #expect(doc.nodes.map(\.id) == ["f", "g", "b", ids[2]])
     #expect(doc.node(ids[0])?.x == 20 && doc.node(ids[0])?.y == 30)
-    #expect(doc.node(ids[1])?.interaction == .navigate(destination: "g", transition: PrototypeTransition()))
+    #expect(doc.node(ids[1])?.interactions == [DesignInteraction(.navigate(destination: "g", transition: PrototypeTransition()))])
 }
 
 // MARK: Components

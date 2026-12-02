@@ -447,7 +447,7 @@ private func temporaryFile() -> URL {
     ])))
     let interaction = try #require(updated["interaction"] as? [String: Any])
     #expect(interaction["destination"] as? String == "detail")
-    #expect(store.editor.document.node("button")?.interaction == .navigate(destination: "detail", transition: PrototypeTransition(type: .dissolve)))
+    #expect(store.editor.document.node("button")?.interactions == [DesignInteraction(.navigate(destination: "detail", transition: PrototypeTransition(type: .dissolve)))])
     #expect(await failure(store, .updateNode("button", changes: JSONObject(["interaction": ["action": "navigate", "destination": "inner"]])))
             == "Layer button: interaction.destination inner is not a top-level frame")
     #expect(await failure(store, .createNode(parent: "home", index: nil, node: JSONObject([
@@ -455,7 +455,7 @@ private func temporaryFile() -> URL {
     ])))?.hasSuffix("interaction.destination missing is not a top-level frame") == true)
     // Undo takes the interaction away like any other edit.
     store.undo()
-    #expect(store.editor.document.node("button")?.interaction == nil)
+    #expect(store.editor.document.node("button")?.interactions.isEmpty == true)
 }
 
 @Test @MainActor func agentSetsInScreenInteractions() async throws {
@@ -473,7 +473,7 @@ private func temporaryFile() -> URL {
     let tab = try #require(store.editor.document.node("tab"))
     #expect(tab.states == LayerStates(pressed: LayerStyle(opacity: 0.5)))
     let scrim = try DesignColor(hex: "#00000066")
-    #expect(tab.interaction == .openOverlay(destination: "menu", overlay: OverlaySettings(position: .bottom, background: scrim), transition: PrototypeTransition()))
+    #expect(tab.interactions == [DesignInteraction(.openOverlay(destination: "menu", overlay: OverlaySettings(position: .bottom, background: scrim), transition: PrototypeTransition()))])
     #expect(store.editor.document.node("home")?.scroll == .vertical && store.editor.document.node("bar")?.fixedOnScroll == true)
     _ = try await control(store, .updateNode("tab", changes: JSONObject(["interaction": ["action": "toggle-visibility", "targets": ["panel"]]])))
     #expect(await failure(store, .updateNode("tab", changes: JSONObject(["interaction": ["action": "toggle-visibility", "targets": ["nope"]]])))

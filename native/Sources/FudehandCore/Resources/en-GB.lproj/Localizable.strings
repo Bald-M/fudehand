@@ -380,7 +380,17 @@
 "Ease In and Out" = "Ease In and Out";
 "Add Interaction" = "Add Interaction";
 "Remove Interaction" = "Remove Interaction";
-"Clicking this layer during playback goes to another frame or back, opens or closes an overlay, or shows and hides layers." = "Clicking this layer during playback goes to another frame or back, opens or closes an overlay, or shows and hides layers.";
+"Trigger" = "Trigger";
+"After delay" = "After delay";
+"Animation ends" = "Animation ends";
+"Layer" = "Layer";
+"Play Animation" = "Play Animation";
+"Plays from the start the animation of:" = "Plays from the start the animation of:";
+"Interactions with the same trigger are performed in this order." = "Interactions with the same trigger are performed in this order.";
+"Starts|animation" = "Starts";
+"When it appears" = "When it appears";
+"By an interaction" = "By an interaction";
+"A click, a delay, or the end of an animation goes to another frame or back, opens or closes an overlay, shows and hides layers, or plays animations." = "A click, a delay, or the end of an animation goes to another frame or back, opens or closes an overlay, shows and hides layers, or plays animations.";
 "Scrolling" = "Scrolling";
 "None|scrolling" = "None";
 "Vertical" = "Vertical";
@@ -432,7 +442,7 @@
 "Preview" = "Preview";
 "Remove Animation" = "Remove Animation";
 "Add Animation" = "Add Animation";
-"Plays when the layer's frame appears during playback: an entrance, or a loop such as a spinner." = "Plays when the layer's frame appears during playback: an entrance, or a loop such as a spinner.";
+"Plays when the layer appears during playback, or when an interaction plays it: an entrance, or a loop such as a spinner." = "Plays when the layer appears during playback, or when an interaction plays it: an entrance, or a loop such as a spinner.";
 "Fade In" = "Fade In";
 "Slide In" = "Slide In";
 "Scale In" = "Scale In";

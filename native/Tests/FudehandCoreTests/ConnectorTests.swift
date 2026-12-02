@@ -518,7 +518,7 @@ func connectorFieldsAreValidated(_ number: Int) throws {
 @Test func playbackClicksPassBesideConnectors() {
     var frame = DesignNode(id: "f", type: .frame, width: 400, height: 400)
     var button = rect("button", 150, 150)
-    button.interaction = .back
+    button.interactions = [DesignInteraction(.back)]
     var diagonal = line("c", nil, nil, .straight)
     diagonal.connector?.end.point = Point(x: 400, y: 400)
     frame.children = [button, diagonal]

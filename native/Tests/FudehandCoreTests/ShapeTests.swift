@@ -156,7 +156,7 @@ private func close(_ a: CGRect, _ b: CGRect) -> Bool {
         let document = DesignDocument(nodes: [node])
         let data = try document.encoded()
         #expect(try DesignDocument.decode(data) == document)
-        #expect(String(decoding: data, as: UTF8.self).contains("\"version\" : 14"))
+        #expect(String(decoding: data, as: UTF8.self).contains("\"version\" : 15"))
     }
 
     @Test func openTextLayersAndStrokesAsBefore() throws {

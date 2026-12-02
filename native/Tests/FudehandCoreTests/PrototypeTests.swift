@@ -39,12 +39,12 @@ private let prototype = """
 @Test func readsAndWritesInteractions() throws {
     let document = try decode(prototype)
     let home = document.nodes[0]
-    #expect(home.children[0].interaction == .navigate(destination: "detail",
-                                                      transition: PrototypeTransition(type: .pushLeft, duration: 0.25, easing: .easeInOut)))
+    #expect(home.children[0].interactions == [DesignInteraction(.navigate(destination: "detail",
+                                                      transition: PrototypeTransition(type: .pushLeft, duration: 0.25, easing: .easeInOut)))])
     // Omitted transition fields take their defaults.
-    #expect(home.children[1].interaction == .navigate(destination: "detail", transition: PrototypeTransition(type: .sheet, duration: 0.3, easing: .easeOut)))
-    #expect(home.children[2].interaction == .navigate(destination: "detail", transition: PrototypeTransition()))
-    #expect(document.nodes[1].children[0].interaction == .back)
+    #expect(home.children[1].interactions == [DesignInteraction(.navigate(destination: "detail", transition: PrototypeTransition(type: .sheet, duration: 0.3, easing: .easeOut)))])
+    #expect(home.children[2].interactions == [DesignInteraction(.navigate(destination: "detail", transition: PrototypeTransition()))])
+    #expect(document.nodes[1].children[0].interactions == [DesignInteraction(.back)])
     #expect(try DesignDocument.decode(try document.encoded()) == document)
     let back = DesignJSON.object(document.nodes[1].children[0], includeImageData: false)
     #expect(back["interaction"] as? [String: String] == ["action": "back"])
@@ -53,7 +53,7 @@ private let prototype = """
 @Test func olderFilesOpenAndAreSavedAsTheCurrentVersion() throws {
     for version in 1..<DesignDocument.formatVersion {
         let old = try decode(#"{"format":"fudehand.design","version":"# + "\(version)" + #","nodes":[{"id":"a","type":"frame"}]}"#)
-        #expect(old.nodes[0].interaction == nil && old.nodes[0].scroll == .none && old.nodes[0].states == nil)
+        #expect(old.nodes[0].interactions.isEmpty && old.nodes[0].scroll == .none && old.nodes[0].states == nil)
         let text = String(decoding: try old.encoded(), as: UTF8.self)
         #expect(text.contains("\"version\" : \(DesignDocument.formatVersion)"))
     }
@@ -66,7 +66,7 @@ private let prototype = """
     func failure(_ interaction: String) -> String? {
         message { _ = try node(#"{"id":"a","type":"rectangle","interaction":"# + interaction + "}") }
     }
-    #expect(failure(#"{"action":"jump"}"#) == "Layer a: interaction.action must be one of navigate, back, open-overlay, close-overlay, toggle-visibility; got jump")
+    #expect(failure(#"{"action":"jump"}"#) == "Layer a: interaction.action must be one of navigate, back, open-overlay, close-overlay, toggle-visibility, play-animation; got jump")
     #expect(failure(#"{}"#) == "Layer a: missing interaction.action")
     #expect(failure(#"{"action":"navigate"}"#) == "Layer a: missing interaction.destination")
     #expect(failure(#"{"action":"navigate","destination":""}"#) == "Layer a: interaction.destination must be a non-empty frame id")
@@ -77,16 +77,16 @@ private let prototype = """
             == "Layer a: interaction.transition.duration must not be greater than 10")
     #expect(failure(#"{"action":"navigate","destination":"x","transition":{"easing":"bounce"}}"#)
             == "Layer a: interaction.transition.easing must be one of linear, ease-in, ease-out, ease-in-out; got bounce")
-    #expect(failure(#"{"action":"navigate","destination":"x","trigger":"hover"}"#) == "Layer a: unsupported field interaction.trigger")
-    #expect(failure(#""back""#) == "Layer a: interaction must be an object")
+    #expect(failure(#"{"action":"navigate","destination":"x","trigger":"hover"}"#) == "Layer a: interaction.trigger must be one of click, after-delay, animation-end; got hover")
+    #expect(failure(#""back""#) == "Layer a: interaction must be an object or an array of objects")
 }
 
 @Test func anUpdateReplacesTheWholeInteraction() throws {
     var card = try decode(prototype).nodes[0].children[0]
     try DesignJSON.apply(["interaction": ["action": "back"]], to: &card)
-    #expect(card.interaction == .back)
+    #expect(card.interactions == [DesignInteraction(.back)])
     try DesignJSON.apply(["interaction": NSNull()], to: &card)
-    #expect(card.interaction == nil)
+    #expect(card.interactions.isEmpty)
 }
 
 // MARK: Playback

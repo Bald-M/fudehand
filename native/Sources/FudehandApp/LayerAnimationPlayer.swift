@@ -1,14 +1,14 @@
 import AppKit
 import FudehandCore
 
-/// Plays the layer animations and text sequences of one subtree on a renderer's layers, for the prototype window and the
-/// animation preview. Core Animation runs the animations; nothing here touches the design document, and the editing canvas never
-/// uses it, so it stays still.
+/// Plays layer animations on a renderer's layers, for the prototype window (`sync`) and the animation preview (`start`, which also
+/// runs the subtree's text sequences). Core Animation runs the animations; nothing here touches the design document, and the
+/// editing canvas never uses it, so it stays still.
 @MainActor
 final class LayerAnimationPlayer {
     private let renderer: DesignRenderer
-    /// Layers that got an animation, and those that also got a shimmer mask.
-    private var animated: [String] = []
+    /// The animations on the renderer's layers, and the layers that also got a shimmer mask.
+    private var applied: [String: AnimationRun] = [:]
     private var masked: [String: CALayer] = [:]
     /// The media time the subtree appeared at: the clock of its text sequences.
     private var begin: CFTimeInterval?
@@ -28,36 +28,47 @@ final class LayerAnimationPlayer {
         return TextSequence.playing(node, at: CACurrentMediaTime() - begin, measure: TextMetrics.measure)
     }
 
-    /// Starts the animations of `node`, already rendered, and its text sequences. They begin after `wait` seconds (the transition
-    /// bringing the frame in); until then entrance layers wait in their starting state.
-    func start(_ node: DesignNode, after wait: Double = 0) {
+    /// Plays the animations of `node`, already rendered, and its text sequences, whatever starts them in the prototype.
+    func start(_ node: DesignNode) {
         stop()
         let now = CACurrentMediaTime()
-        begin = now + wait
+        begin = now
         subtree = node
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        for (id, animation) in LayerAnimation.animated(in: node) {
-            guard let layer = renderer.layer(for: id) else { continue }
-            if let mask = Self.add(animation, to: layer, at: now + wait + animation.delay) { masked[id] = mask }
-            // A background blur moves and fades with its layer; a shimmer's mask would replace the blur's shape, so it is left out.
-            if animation.type != .shimmer {
-                for backdrop in renderer.backdrops(for: id) { Self.add(animation, to: backdrop, at: now + wait + animation.delay) }
-            }
-            animated.append(id)
-        }
-        CATransaction.commit()
+        sync(Dictionary(uniqueKeysWithValues: LayerAnimation.animated(in: node).map {
+            ($0.id, AnimationRun(animation: $0.animation, start: now, frame: node.id))
+        }))
         schedule()
     }
 
-    /// The subtree was edited while playing: text sequences follow the new items and intervals from now on. Animations keep
-    /// running as they started; they pick up edits the next time the subtree appears.
-    func update(_ node: DesignNode) {
-        guard begin != nil else { return }
-        subtree = node
-        timer?.invalidate()
-        timer = nil
-        schedule()
+    /// Makes the renderer's layers, already rendered, play `runs`: those that changed start anew, those gone are taken off, and
+    /// those without a start wait in their starting state.
+    func sync(_ runs: [String: AnimationRun]) {
+        guard runs != applied else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        remove(applied.filter { runs[$0.key] != $0.value }.map(\.key))
+        for (id, run) in runs where applied[id] == nil {
+            guard let layer = renderer.layer(for: id) else { continue }
+            let start = run.start.map { $0 + run.animation.delay } ?? CACurrentMediaTime() + Self.waiting
+            if let mask = Self.add(run.animation, to: layer, at: start) { masked[id] = mask }
+            // A background blur moves and fades with its layer; a shimmer's mask would replace the blur's shape, so it is left out.
+            if run.animation.type != .shimmer {
+                for backdrop in renderer.backdrops(for: id) { Self.add(run.animation, to: backdrop, at: start) }
+            }
+            applied[id] = run
+        }
+        CATransaction.commit()
+    }
+
+    /// How far off, in seconds, an animation waiting for an interaction is set to begin; its backwards fill shows its starting state.
+    private static let waiting: CFTimeInterval = 1e7
+
+    private func remove(_ ids: [String]) {
+        for id in ids {
+            for layer in [renderer.layer(for: id)].compactMap({ $0 }) + renderer.backdrops(for: id) { layer.removeAnimation(forKey: Self.key) }
+            if let mask = masked.removeValue(forKey: id), renderer.layer(for: id)?.mask === mask { renderer.layer(for: id)?.mask = nil }
+            applied[id] = nil
+        }
     }
 
     func stop() {
@@ -68,13 +79,8 @@ final class LayerAnimationPlayer {
         subtree = nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for id in animated {
-            for layer in [renderer.layer(for: id)].compactMap({ $0 }) + renderer.backdrops(for: id) { layer.removeAnimation(forKey: Self.key) }
-        }
-        for (id, mask) in masked where renderer.layer(for: id)?.mask === mask { renderer.layer(for: id)?.mask = nil }
+        remove(Array(applied.keys))
         CATransaction.commit()
-        animated = []
-        masked = [:]
         // Back to the layers' own contents.
         if wasSequenced { redraw() }
     }

@@ -184,14 +184,15 @@ public enum ComponentVariants {
             carry(old, onto: &switched, renamed: &renamed, in: next)
             switched.x = old.x
             switched.y = old.y
-            // makeInstance pointed toggle targets at the fresh ids, and matched layers took back their old ids; targets that
-            // carried overrides name on unmatched (removed) layers are dropped.
+            // makeInstance pointed interactions at the fresh ids, and matched layers took back their old ids; unmatched (removed)
+            // layers that carried overrides name are dropped.
             let removed = DesignDocument(nodes: [old]).allIDs().subtracting(DesignDocument(nodes: [switched]).allIDs())
             func retarget(_ layer: inout DesignNode) {
-                if case .toggleVisibility(let targets) = layer.interaction,
-                   targets.contains(where: { renamed[$0] != nil || removed.contains($0) }) {
-                    let next = targets.map { renamed[$0] ?? $0 }.filter { !removed.contains($0) }
-                    layer.interaction = next.isEmpty ? nil : .toggleVisibility(targets: next)
+                layer.interactions = layer.interactions.compactMap { interaction in
+                    interaction.retargeted { id in
+                        let id = renamed[id] ?? id
+                        return removed.contains(id) ? nil : id
+                    }
                 }
                 if layer.type == .connector { layer.connector?.renameAttachments(renamed) }
                 for index in layer.children.indices { retarget(&layer.children[index]) }
@@ -304,7 +305,7 @@ public enum ComponentVariants {
         return variant.id
     }
 
-    /// Copies of `nodes` and their layers with ids `existing` lacks (added to it). Toggle targets and connector ends inside them, and instances in
+    /// Copies of `nodes` and their layers with ids `existing` lacks (added to it). Layers their interactions name, connector ends inside them, and instances in
     /// them of main components among them, follow the copies.
     static func freshCopies(_ nodes: [DesignNode], existing: inout Set<String>) -> [DesignNode] {
         var renamed: [String: String] = [:]
@@ -318,9 +319,7 @@ public enum ComponentVariants {
             next.id = renamed[layer.id]!
             next.instance = layer.instance.map { renamed[$0] ?? $0 }
             next.source = layer.source.map { renamed[$0] ?? $0 }
-            if case .toggleVisibility(let targets) = layer.interaction {
-                next.interaction = .toggleVisibility(targets: targets.map { renamed[$0] ?? $0 })
-            }
+            next.interactions = layer.interactions.compactMap { $0.retargeted { renamed[$0] ?? $0 } }
             if layer.type == .connector { next.connector?.renameAttachments(renamed) }
             next.children = layer.children.map(copy)
             return next
