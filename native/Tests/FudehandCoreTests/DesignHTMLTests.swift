@@ -270,3 +270,16 @@ private func rect(_ id: String, _ extra: [String: Any] = [:]) -> [String: Any] {
     #expect(rule(result, "t").contains("position: relative"))
     #expect(result.html.contains(">Hello</div>"))
 }
+
+@Test func connectorsBecomeSVG() throws {
+    var frame = DesignNode(id: "f", type: .frame, width: 400, height: 100)
+    var line = DesignNode(id: "c", type: .connector)
+    line.stroke = DesignStroke(color: .black, width: 2)
+    line.connector = DesignConnector(start: ConnectorEnd(point: Point(x: 10, y: 20)), end: ConnectorEnd(point: Point(x: 110, y: 20), marker: .arrow))
+    line.connector?.labels = [ConnectorLabel(text: "a < b")]
+    frame.children = [line]
+    let laidOut = DesignEditor(document: DesignDocument(nodes: [frame]), measure: fakeMeasure).document
+    let html = try DesignHTML.export(laidOut.node("f")!).html
+    #expect(html.contains("<path d=\"M0 0 L90 0\" fill=\"none\" stroke=\"#000000\" stroke-width=\"2\" mask=\"url(#connector-mask)\"/>"))
+    #expect(html.contains("left: 10px") && html.contains("a &lt; b") && html.contains("overflow: visible"))
+}

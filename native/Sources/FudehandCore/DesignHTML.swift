@@ -97,6 +97,8 @@ public enum DesignHTML {
                              "mask: url(\(path)) center / contain no-repeat", "-webkit-mask: url(\(path)) center / contain no-repeat"]
                 rules.insert(".\(name)::before { \(glyph.map { $0 + ";" }.joined(separator: " ")) }", at: ruleIndex + 1)
                 tag = #"\#(indent)<span \#(open) role="img" aria-label="\#(escape(node.name))"></span>"#
+            case .connector:
+                tag = "\(indent)<svg \(open) role=\"img\" aria-label=\"\(escape(node.name))\">\(svg(node, maskID: "\(name)-mask"))</svg>"
             case .entityTable:
                 let table = node.table ?? EntityTable()
                 let rule = node.stroke.flatMap { $0.width > 0 ? "\(Self.px($0.width)) solid \(Self.color($0.color))" : nil }
@@ -140,6 +142,8 @@ public enum DesignHTML {
             switch context {
             case .root: return ["position: relative"]
             case .absolute: return ["position: absolute", "left: \(Self.px(node.x))", "top: \(Self.px(node.y))"]
+            // Auto layout leaves connectors where their ends are.
+            case .flow where node.type == .connector: return ["position: absolute", "left: \(Self.px(node.x))", "top: \(Self.px(node.y))"]
             case .flow: return node.type.hasChildren ? ["position: relative"] : []
             }
         }
@@ -147,6 +151,10 @@ public enum DesignHTML {
         func size(_ node: DesignNode, context: Context) -> [String] {
             var css: [String] = []
             var keepWidth = true, keepHeight = true
+            if node.type == .connector {
+                // Browsers draw nothing of an SVG without a size, as a straight line has.
+                return ["width: \(Self.px(max(node.width, 1)))", "height: \(Self.px(max(node.height, 1)))", "overflow: visible"]
+            }
             if case .flow = context, node.type == .group { css.append("flex-shrink: 0") }
             if case .flow(let layout) = context, node.type != .group {
                 let horizontal = layout.direction == .horizontal
@@ -185,6 +193,7 @@ public enum DesignHTML {
             if let fill = node.fill { css.append("background: \(Self.color(fill))") }
             if node.type == .ellipse { css.append("border-radius: 50%") }
             else if node.type.hasCornerRadius, node.cornerRadius > 0 { css.append("border-radius: \(Self.px(node.cornerRadius))") }
+            if node.type == .connector { return node.opacity < 1 ? ["opacity: \(Self.number(node.opacity))"] : [] }
             // The canvas draws strokes inside the bounds and above the children, which an inset outline matches without moving them.
             if let stroke = node.stroke, stroke.width > 0 {
                 css += ["outline: \(Self.px(stroke.width)) solid \(Self.color(stroke.color))", "outline-offset: -\(Self.px(stroke.width))"]
@@ -192,6 +201,49 @@ public enum DesignHTML {
             if node.opacity < 1 { css.append("opacity: \(Self.number(node.opacity))") }
             if node.type == .image || (node.type == .frame && node.clipsContent) { css.append("overflow: hidden") }
             return css
+        }
+
+        /// A connector's line, markers, and labels; the line is left out under labels on it.
+        func svg(_ node: DesignNode, maskID: String) -> String {
+            guard let connector = node.connector else { return "" }
+            let stroke = node.stroke ?? DesignStroke(color: .black, width: 0)
+            let drawing = ConnectorPath.drawing(connector, strokeWidth: stroke.width)
+            func number(_ value: Double) -> String { Self.number(value) }
+            func data(_ elements: [PathElement]) -> String {
+                func p(_ point: Point) -> String { "\(number(point.x)) \(number(point.y))" }
+                return elements.map { element in
+                    switch element {
+                    case .move(let a): return "M\(p(a))"
+                    case .line(let a): return "L\(p(a))"
+                    case .cubic(let a, let b, let c): return "C\(p(a)) \(p(b)) \(p(c))"
+                    case .close: return "Z"
+                    }
+                }.joined(separator: " ")
+            }
+            var parts: [String] = []
+            let covered = zip(connector.labels, connector.geometry.labelFrames).filter { $0.0.placement == .center }.map(\.1)
+            if !covered.isEmpty, let area = node.paintBounds {
+                let holes = covered.map { "<rect x=\"\(number($0.x))\" y=\"\(number($0.y))\" width=\"\(number($0.width))\" height=\"\(number($0.height))\" fill=\"black\"/>" }
+                let box = "x=\"\(number(area.x))\" y=\"\(number(area.y))\" width=\"\(number(area.width))\" height=\"\(number(area.height))\""
+                parts.append("<mask id=\"\(maskID)\" maskUnits=\"userSpaceOnUse\" \(box)><rect \(box) fill=\"white\"/>\(holes.joined())</mask>")
+            }
+            let color = Self.color(stroke.color)
+            let mask = covered.isEmpty ? "" : " mask=\"url(#\(maskID))\""
+            if stroke.width > 0 {
+                let dash = connector.dash.isEmpty ? "" : " stroke-dasharray=\"\(connector.dash.map(number).joined(separator: " "))\""
+                parts.append("<path d=\"\(data(drawing.lines))\" fill=\"none\" stroke=\"\(color)\" stroke-width=\"\(number(stroke.width))\"\(dash)\(mask)/>")
+                for marker in drawing.markers {
+                    parts.append("<path d=\"\(data(marker.elements))\" fill=\"\(marker.filled ? color : "none")\" stroke=\"\(color)\" stroke-width=\"\(number(stroke.width))\" stroke-linejoin=\"miter\"/>")
+                }
+            }
+            for (label, frame) in zip(connector.labels, connector.geometry.labelFrames) {
+                let lines = label.text.split(separator: "\n", omittingEmptySubsequences: false)
+                let height = frame.height / Double(lines.count)
+                for (index, line) in lines.enumerated() {
+                    parts.append("<text x=\"\(number(frame.midX))\" y=\"\(number(frame.y + height * (Double(index) + 0.5)))\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"-apple-system, BlinkMacSystemFont, sans-serif\" font-size=\"\(number(label.fontSize))\" fill=\"\(Self.color(label.color))\">\(DesignHTML.escape(String(line)))</text>")
+                }
+            }
+            return parts.joined()
         }
 
         func flex(_ layout: AutoLayout) -> [String] {

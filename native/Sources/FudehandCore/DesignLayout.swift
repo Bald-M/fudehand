@@ -91,7 +91,7 @@ public enum DesignLayout {
             if let table = node.table { node.height = table.height }
         case .frame:
             guard let layout = node.layout else { return }
-            let visible = node.children.filter(\.visible)
+            let visible = node.children.filter { $0.visible && $0.type != .connector }
             let horizontal = layout.direction == .horizontal
             let primary = visible.map { horizontal ? $0.width : $0.height }
             let cross = visible.map { horizontal ? $0.height : $0.width }
@@ -115,7 +115,8 @@ public enum DesignLayout {
             let padding = layout.padding
             let innerPrimary = horizontal ? node.width - padding.left - padding.right : node.height - padding.top - padding.bottom
             let innerCross = horizontal ? node.height - padding.top - padding.bottom : node.width - padding.left - padding.right
-            let indices = node.children.indices.filter { node.children[$0].visible }
+            // Connectors stay where their ends are.
+            let indices = node.children.indices.filter { node.children[$0].visible && node.children[$0].type != .connector }
             // A group's size always equals the union of its child layers, so it ignores fill and stretch (#60). So does the height
             // of an entity table, which follows its rows.
             func sized(_ child: DesignNode, vertically: Bool) -> Bool { child.type != .group && !(vertically && child.type == .entityTable) }

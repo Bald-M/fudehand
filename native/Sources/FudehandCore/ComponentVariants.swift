@@ -193,6 +193,7 @@ public enum ComponentVariants {
                     let next = targets.map { renamed[$0] ?? $0 }.filter { !removed.contains($0) }
                     layer.interaction = next.isEmpty ? nil : .toggleVisibility(targets: next)
                 }
+                if layer.type == .connector { layer.connector?.renameAttachments(renamed) }
                 for index in layer.children.indices { retarget(&layer.children[index]) }
             }
             retarget(&switched)
@@ -301,7 +302,7 @@ public enum ComponentVariants {
         return variant.id
     }
 
-    /// Copies of `nodes` and their layers with ids `existing` lacks (added to it). Toggle targets inside them, and instances in
+    /// Copies of `nodes` and their layers with ids `existing` lacks (added to it). Toggle targets and connector ends inside them, and instances in
     /// them of main components among them, follow the copies.
     static func freshCopies(_ nodes: [DesignNode], existing: inout Set<String>) -> [DesignNode] {
         var renamed: [String: String] = [:]
@@ -318,6 +319,7 @@ public enum ComponentVariants {
             if case .toggleVisibility(let targets) = layer.interaction {
                 next.interaction = .toggleVisibility(targets: targets.map { renamed[$0] ?? $0 })
             }
+            if layer.type == .connector { next.connector?.renameAttachments(renamed) }
             next.children = layer.children.map(copy)
             return next
         }

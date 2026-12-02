@@ -9,13 +9,16 @@ public enum ComponentSync {
     @TaskLocal static var syncCount: SyncCounter?
 
     /// Records overrides for edited instance layers, then rebuilds instances whose main component (or own subtree) changed.
-    public static func reconcile(old: DesignDocument, new: inout DesignDocument) {
+    /// Returns whether the edit added, removed, or reordered layers.
+    @discardableResult
+    public static func reconcile(old: DesignDocument, new: inout DesignDocument) -> Bool {
         var changes = Changes()
         changes.visit(new.nodes, old: old.nodes, path: [], root: nil, instanceOf: nil)
         if !changes.edits.isEmpty { recordOverrides(changes.edits, in: &new) }
-        if changes.components.isEmpty && changes.instances.isEmpty { return }
+        if changes.components.isEmpty && changes.instances.isEmpty { return changes.restructured }
         var ids = FreshIDs(document: new)
         syncInstances(in: &new, changedComponents: changes.components, changedInstances: changes.instances, ids: &ids)
+        return changes.restructured
     }
 
     /// Builds instance layers for `component` with fresh ids (used by create-instance and paste).
@@ -71,6 +74,9 @@ public enum ComponentSync {
                     var paths = ComponentProperty.changed(source, layer)
                     if paths.contains("interaction"), layer.interaction == rewritten(source.interaction, ids) {
                         paths.remove("interaction")
+                    }
+                    if paths.contains("connector"), layer.connector?.settings() == source.connector?.settings(renaming: ids) {
+                        paths.remove("connector")
                     }
                     if isRoot { paths.subtract(rootOwned) }
                     layer.overrides = paths
@@ -199,20 +205,25 @@ public enum ComponentSync {
         var instances: [[Int]] = []
         /// Edited layers inside instances, whose overrides are recorded afterwards.
         var edits: [Edit] = []
+        /// Whether any list of layers holds other layers, or another order, than before.
+        var restructured = false
 
         /// `root` and `instanceOf` are the outermost instance root above `new` and its main component.
         mutating func visit(_ new: [DesignNode], old: [DesignNode], path: [Int], root: [Int]?, instanceOf: String?) {
             if new == old { return }
+            if new.count != old.count { restructured = true }
             var oldByID: [String: DesignNode]?
             for (index, node) in new.enumerated() {
                 let previous: DesignNode?
                 if index < old.count, old[index].id == node.id {
                     previous = old[index]
                 } else {
+                    restructured = true
                     if oldByID == nil { oldByID = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }) }
                     previous = oldByID?[node.id]
                 }
                 if let previous, previous == node { continue }
+                if let previous, previous.type != node.type { restructured = true }
                 let isRoot = instanceOf == nil && node.instance != nil
                 if node.component || isRoot {
                     let moved = previous.map { ComponentSync.differsOnlyInPosition($0, node) } ?? false
@@ -251,9 +262,11 @@ public enum ComponentSync {
                 for path in paths {
                     guard let property = ComponentProperty.named(path) else { continue }
                     let equal: Bool
-                    if path == "interaction" {
+                    if path == "interaction" || path == "connector" {
                         if targetIDs[edit.root] == nil { targetIDs[edit.root] = instanceLayerIDs(document[edit.root]) }
-                        equal = layer.interaction == rewritten(source.interaction, targetIDs[edit.root] ?? [:])
+                        let ids = targetIDs[edit.root] ?? [:]
+                        equal = path == "interaction" ? layer.interaction == rewritten(source.interaction, ids)
+                            : layer.connector?.settings() == source.connector?.settings(renaming: ids)
                     } else {
                         equal = property.equal(layer, source)
                     }
@@ -382,6 +395,8 @@ public enum ComponentSync {
     private static func syncLayer(_ layer: inout DesignNode, from source: DesignNode, isRoot: Bool, newID: () -> String) {
         for group in propertyGroups {
             if isRoot && rootOwned.contains(group.whole.path) { continue }
+            // An overridden connector's points are relative to its own corner.
+            if layer.type == .connector, layer.overrides.contains("connector"), ["x", "y", "width", "height"].contains(group.whole.path) { continue }
             if layer.overrides.contains(group.whole.path) { continue }
             if group.fields.contains(where: { layer.overrides.contains($0.path) }) {
                 for field in group.fields where !layer.overrides.contains(field.path) { field.copy(from: source, to: &layer) }
@@ -432,7 +447,7 @@ public enum ComponentSync {
         return .toggleVisibility(targets: targets.map { ids[$0] ?? $0 })
     }
 
-    /// Points the toggle targets that the instance's layers took from the main component at the instance's own layers.
+    /// Points the toggle targets and connector ends that the instance's layers took from the main component at the instance's own layers.
     private static func rewriteTargets(_ root: inout DesignNode) {
         let ids = instanceLayerIDs(root)
         func visit(_ layer: inout DesignNode) {
@@ -440,6 +455,7 @@ public enum ComponentSync {
                 let next = rewritten(layer.interaction, ids)
                 if next != layer.interaction { layer.interaction = next }
             }
+            if !layer.overrides.contains("connector"), layer.type == .connector { layer.connector?.renameAttachments(ids) }
             for index in layer.children.indices { visit(&layer.children[index]) }
         }
         visit(&root)

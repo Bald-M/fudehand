@@ -13,6 +13,7 @@ extension NodeType {
         case .icon: return "star.square"
         case .entityTable: return "tablecells"
         case .group: return "rectangle.3.group"
+        case .connector: return "point.topleft.down.to.point.bottomright.curvepath"
         }
     }
 }

@@ -4,11 +4,16 @@ import Foundation
 public enum DesignHitTest {
     /// The id path, from the top level to the deepest level, of the topmost visible, unlocked layer under a point in canvas coordinates. Locked or hidden layers and their children are skipped;
     /// children outside a frame that clips its content cannot be hit.
-    public static func path(at point: Point, in document: DesignDocument) -> [String] {
+    /// A connector is hit on its line (within `tolerance`) and its labels. `ignored` is never hit.
+    public static func path(at point: Point, in document: DesignDocument, tolerance: Double = 4, ignoring ignored: String? = nil) -> [String] {
         func search(_ nodes: [DesignNode], origin: Point) -> [String]? {
             // Indexing reads the fields in place, where `for node in` would copy every layer it passes.
-            for i in nodes.indices.reversed() where nodes[i].visible && !nodes[i].locked {
+            for i in nodes.indices.reversed() where nodes[i].visible && !nodes[i].locked && nodes[i].id != ignored {
                 let rect = Rect(x: origin.x + nodes[i].x, y: origin.y + nodes[i].y, width: nodes[i].width, height: nodes[i].height)
+                if nodes[i].type == .connector {
+                    if hits(nodes[i], at: Point(x: point.x - rect.x, y: point.y - rect.y), tolerance) { return [nodes[i].id] }
+                    continue
+                }
                 let inside = point.x >= rect.minX && point.x <= rect.maxX && point.y >= rect.minY && point.y <= rect.maxY
                 let clips = nodes[i].type == .frame && nodes[i].clipsContent
                 if !clips || inside, let deeper = search(nodes[i].children, origin: Point(x: rect.x, y: rect.y)) {
@@ -20,6 +25,15 @@ public enum DesignHitTest {
             return nil
         }
         return search(document.nodes, origin: Point(x: 0, y: 0)) ?? []
+    }
+
+    static func hits(_ node: DesignNode, at point: Point, _ tolerance: Double) -> Bool {
+        guard let connector = node.connector else { return false }
+        if connector.geometry.labelFrames.contains(where: { $0.contains(point) }) { return true }
+        let reach = max(tolerance, (node.stroke?.width ?? 0) * (connector.isDouble ? 1.5 : 0.5))
+        // Cheap first: most connectors are nowhere near.
+        guard point.x >= -reach, point.y >= -reach, point.x <= node.width + reach, point.y <= node.height + reach else { return false }
+        return ConnectorPath.nearest(point, on: ConnectorPath.flattened(connector.geometry.route, connector.routing)).distance <= reach
     }
 
     /// Decides which level of the hit path to select given the current selection: inside a top-level frame its children are selected directly; siblings of a selected layer can be hit directly;

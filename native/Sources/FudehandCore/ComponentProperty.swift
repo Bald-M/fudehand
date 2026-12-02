@@ -108,7 +108,7 @@ public struct ComponentProperty: Sendable {
             plain("interaction", \DesignNode.interaction), plain("scroll", \DesignNode.scroll),
             plain("fixedOnScroll", \DesignNode.fixedOnScroll), plain("states", \DesignNode.states),
             plain("animation", \DesignNode.animation), plain("effects", \DesignNode.effects),
-            plain("layoutGuides", \DesignNode.layoutGuides),
+            plain("layoutGuides", \DesignNode.layoutGuides), plain("connector", \DesignNode.connector),
         ]
         table += optionalObject("stroke", \DesignNode.stroke, fields: [
             optionalField("stroke", "color", \DesignNode.stroke, \DesignStroke.color),

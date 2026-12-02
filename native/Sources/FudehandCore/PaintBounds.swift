@@ -14,6 +14,10 @@ extension DesignNode {
                 maxY = max(maxY, child.y + painted.maxY)
             }
         }
+        if let connector = connector, let painted = ConnectorPath.paintBounds(connector, strokeWidth: stroke?.width ?? 0) {
+            minX = min(minX, painted.minX); minY = min(minY, painted.minY)
+            maxX = max(maxX, painted.maxX); maxY = max(maxY, painted.maxY)
+        }
         var reach = 0.0
         for effect in effects where effect.visible {
             switch effect.type {

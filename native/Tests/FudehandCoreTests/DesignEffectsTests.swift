@@ -47,7 +47,7 @@ private func message(_ object: [String: Any]) -> String? {
     #expect(message(["effects": [["type": "background-blur", "radius": 251]]]) == "Layer n: effects[0].radius must not be greater than 250")
     #expect(message(["effects": [["type": "drop-shadow", "color": "red"]]])?.hasPrefix("Layer n: effects[0].color Color must be") == true)
     #expect(message(["type": "group", "effects": [["type": "layer-blur"]]]) == "Layer n: group does not support effects")
-    for type in NodeType.allCases where type != .group {
+    for type in NodeType.allCases where type != .group && type != .connector {
         #expect(type.hasEffects)
     }
 }
