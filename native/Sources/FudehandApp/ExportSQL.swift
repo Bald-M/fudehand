@@ -80,7 +80,7 @@ struct ExportSQLSheet: View {
             .onChange(of: dialect) { copied = false }
             ScrollView([.horizontal, .vertical]) {
                 Text(result.sql).font(.system(.body, design: .monospaced)).textSelection(.enabled).fixedSize()
-                    .padding(10).frame(minWidth: 600, minHeight: 320, alignment: .topLeading)
+                    .padding(10).frame(minWidth: 580, minHeight: 300, alignment: .topLeading)
             }
             .frame(height: 320)
             .background(Color(nsColor: .textBackgroundColor))
