@@ -10,8 +10,16 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ## [Unreleased]
 
+## [0.0.6] - 2026-12-02
+
+### Summary
+
+Reuse a design with components, instances, and variants, and draw diagrams: connectors, a library of 48 shapes, entity tables with Crow's Foot relations, *Export SQL…* for four databases, and five diagram templates. Prototypes gain delayed and animation-end triggers, several interactions per layer, *Play Animation*, progress and move animations, image sequences, and timers. *Find* (⌘F) goes from match to match on the canvas, and project files show the Fudehand icon in Finder. Large designs, and designs with many glass layers, open, pan, and select without long freezes. Project files are now format version 19; older files still open, and earlier versions of Fudehand cannot open files saved by this one.
+
 ### Added
 
+- Components: *Edit → Create Component* (⌥⌘K) makes a layer a main component, the bottom toolbar's *Insert Component* places instances of it anywhere in the document, and editing the main component changes every instance in the same undo step. An instance keeps its own overrides (text, colors, visibility, size, and more), which *Reset Override* and *Reset All Overrides* take back, and *Detach Instance* (⌥⌘B) turns it into ordinary layers. *Edit → Combine as Variants* puts main components into a component set whose variants differ in variant properties; an instance switches variants in the properties panel and keeps the overrides that still apply. Agents use `design_create_component`, `design_create_instance`, `design_list_components`, `design_reset_overrides`, `design_detach_instance`, `design_combine_as_variants`, `design_set_variant_properties`, `design_set_variant`, `design_add_variant`, and `design_switch_variant` (project file format versions 10 and 11, #256).
+- *Edit → Find* (⌘F) opens a find bar that finds layers by their text or name, ignoring case and accents, and shows the number of matches. Return or ⌘G and ⇧Return or ⇧⌘G step through the matches, selecting each layer and bringing it into view. Agents use `design_find_nodes` (#257).
 - *Progress* animation for prototypes: grows a frame, rectangle, ellipse, image, icon, shape, or entity table from its left, right, top, or bottom edge between a *Start* and an *End* percentage, keeping its corners, and stays where it ends — for progress bars such as a download or the steps of an onboarding flow. Agents set it with `animation` (`type` `progress`, `from`, `startRatio`, `endRatio`). Project files are now format version 18; older files still open (#270).
 - Diagram templates: *Mind Map*, *Concept Map*, *Basic Flowchart*, *Sequence Flow*, and *E-commerce ER Model* in the launch window, built from connectors, shapes, and entity tables. The Templates section gains a search field that matches names, descriptions, and keywords in every UI language, and shows each template's description as a tooltip; Agents pass `query` to `app_list_templates`, which returns `description` (#268).
 - Text layers can be timers that count up or down during prototype playback (*Inspector → Design → Text → Add Timer*), controlled by the new *Start Timer*, *Pause Timer*, *Resume Timer*, and *Reset Timer* actions and the *Timer ends* trigger, and any layer can turn with one like a clock hand (*Inspector → Prototype → Timer Rotation → Follow Timer*). The project file format moves to version 19 (#272).
@@ -26,10 +34,14 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ### Changed
 
+- Entering the editor from the launch window no longer holds the main thread in one go: opening a small document drops from about 0.4 s to about 0.2 s, a 16,000-layer one from about 0.7 s to about 0.5 s, and the longest freeze from about 0.5 s to about 0.2 s (#252).
 - Large project files open faster and hold the main thread for less of the time: the file is read and checked off the main thread, the text a layout needs is measured in parallel and kept for documents with tens of thousands of texts, and an SVG image placed many times is parsed once and drawn once per size, also after a zoom. A design of more than 6,000 layers is built onto the canvas a part at a time, nearest the view first, so the editor shows at once and the rest fill in without freezing the App. On a 16,000-layer phone design, opening from the launch window drops from about 1.4 s before these changes to about 0.7 s, and the longest freeze from about 2.2 s to about 0.5 s, the time it takes to open the editor window for any document; `pnpm bench:native` now measures opening (#248).
 
 ### Fixed
 
+- Panning a design with many glass layers or blurs stays smooth: while the view moves, top-level layers with effects show as bitmaps drawn beforehand, and layers out of view are not composited. `pnpm bench:native` now measures the GPU time per pan frame (#241).
+- Opening or zooming a large design no longer freezes the App for seconds while those bitmaps are drawn: they are rendered off the main thread, pause during input, and stay within a memory limit (#243).
+- Selecting and hovering layers in a design with many glass layers no longer lag when zoomed out: the bitmaps also stand in at rest. Glows and glass spread slightly wider in a bitmap than in the live layer (#245).
 - Animations and text sequences play in prototype overlays and in layers that *Toggle Visibility* shows (#269).
 - Rebuilding Fudehand while it is running no longer overwrites the signed App in place, which could cause macOS to terminate it unexpectedly (#262).
 - Project files (`.fudehand`) show the Fudehand document icon in Finder instead of a blank page with their JSON text as the thumbnail, so they are easy to tell apart and double-click open in Fudehand (#254).
@@ -244,7 +256,8 @@ The first release of ui-atlas: a native macOS AI design tool that runs locally. 
 - After the rename, the app bundle is `dist/ui-atlas.app`, the control channel lives at `~/Library/Application Support/ui-atlas/control.sock`, and the Keychain service name is `ui-atlas.agent`. A chat panel API key saved in the Keychain before the rename must be entered again (#45).
 - See the [README](README.md) for Codex approval settings for MCP tool calls (#33); see [ADR 0003](docs/adr/0003-agent-mcp.md) for the design of MCP, the control channel, and the chat panel (#27).
 
-[Unreleased]: https://github.com/Bald-M/fudehand/compare/v0.0.5...HEAD
+[Unreleased]: https://github.com/Bald-M/fudehand/compare/v0.0.6...HEAD
+[0.0.6]: https://github.com/Bald-M/fudehand/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/Bald-M/fudehand/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/Bald-M/fudehand/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/Bald-M/ui-atlas/compare/v0.0.2...v0.0.3
