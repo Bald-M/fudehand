@@ -109,7 +109,11 @@ public struct ComponentProperty: Sendable {
             plain("fixedOnScroll", \DesignNode.fixedOnScroll), plain("states", \DesignNode.states),
             plain("animation", \DesignNode.animation), plain("effects", \DesignNode.effects),
             plain("layoutGuides", \DesignNode.layoutGuides), plain("connector", \DesignNode.connector),
-            plain("timerRotation", \DesignNode.timerRotation),
+            // Not through a key path: instance sync copies every property on each drag event, and one to this computed property
+            // made it a tenth slower.
+            ComponentProperty(path: "timerRotation", group: nil, isWholeObject: false, isPresent: { _ in true },
+                              isEqual: { $0.timerRotation == $1.timerRotation },
+                              assign: { if $1.timerRotation != $0.timerRotation { $1.timerRotation = $0.timerRotation } }),
         ]
         table += optionalObject("stroke", \DesignNode.stroke, fields: [
             optionalField("stroke", "color", \DesignNode.stroke, \DesignStroke.color),
