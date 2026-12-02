@@ -225,7 +225,7 @@ private let redSVG = Data(##"<svg xmlns="http://www.w3.org/2000/svg" width="48" 
 @Test @MainActor func snapshotIncludesSVGContentUpright() throws {
     // Red on top, blue below, so an upside-down raster fails.
     var node = svgImage()
-    node.image?.data = Data(##"<svg xmlns="http://www.w3.org/2000/svg" width="48" height="24"><rect width="48" height="12" fill="#FF0000"/><rect y="12" width="48" height="12" fill="#0000FF"/></svg>"##.utf8)
+    node.image = DesignImage(data: Data(##"<svg xmlns="http://www.w3.org/2000/svg" width="48" height="24"><rect width="48" height="12" fill="#FF0000"/><rect y="12" width="48" height="12" fill="#0000FF"/></svg>"##.utf8))
     let image = try #require(NSBitmapImageRep(data: try DesignRenderer.snapshotPNG(node, scale: 4)))
     #expect(image.pixelsWide == 192 && image.pixelsHigh == 96)
     // Compare the stored bytes: colorAt reports sRGB data as calibrated RGB, so converting it would shift saturated colors.

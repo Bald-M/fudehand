@@ -401,7 +401,10 @@ private struct NodeInspector: View {
                     Text(L("Stretch")).tag(ImageFit.stretch)
                 }
                 // A version snapshot's picture is what the frame looked like; replacing it would contradict its record.
-                if node.versionSnapshot == nil { Button(L("Replace Image…")) { replaceImage() } }
+                if node.versionSnapshot == nil {
+                    Button(L("Replace Image…")) { replaceImage() }
+                    ImageSequenceEditor(store: store, node: node, image: image)
+                }
             }
         }
         if let icon = node.icon {
@@ -676,6 +679,16 @@ private struct NodeInspector: View {
                     }
                     NumberField(label: L("Distance"), value: animation.distance, minimum: 0) { v in change { $0.distance = min(v, LayerAnimation.maximumDistance) } }
                 }
+                if animation.type == .move {
+                    Picker(L("Direction"), selection: Binding(get: { animation.direction }, set: { v in change { $0.direction = v } })) {
+                        Text(L("Left|move")).tag(MoveDirection.left)
+                        Text(L("Right|move")).tag(MoveDirection.right)
+                        Text(L("Up|move")).tag(MoveDirection.up)
+                        Text(L("Down|move")).tag(MoveDirection.down)
+                    }
+                    NumberField(label: L("Distance"), value: animation.distance, minimum: 0) { v in change { $0.distance = min(v, LayerAnimation.maximumDistance) } }
+                    Toggle(L("Back and forth"), isOn: Binding(get: { animation.alternate }, set: { v in change { $0.alternate = v } }))
+                }
                 if animation.type == .pulse {
                     Picker(L("Pulses"), selection: Binding(get: { animation.property }, set: { p in change { $0.property = p } })) {
                         Text(L("Scale|pulse")).tag(PulseProperty.scale)
@@ -706,7 +719,7 @@ private struct NodeInspector: View {
             } else {
                 HStack {
                     Button(L("Add Animation")) { update("Add Animation") { $0.animation = LayerAnimation(type: .fadeIn) } }
-                    if TextSequence.hasSequences(in: node) {
+                    if TextSequence.hasSequences(in: node) || !ImageSequence.runs(in: node, start: 0).isEmpty {
                         Button(L("Preview")) { previewing = true }
                             .popover(isPresented: $previewing, arrowEdge: .bottom) { AnimationPreview(node: node) }
                     }
@@ -725,6 +738,7 @@ private struct NodeInspector: View {
         case .spin: return L("Spin")
         case .pulse: return L("Pulse")
         case .shimmer: return L("Shimmer")
+        case .move: return L("Move|animation")
         }
     }
 
@@ -1120,9 +1134,9 @@ private struct NodeInspector: View {
 
     private func replaceImage() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.png, .jpeg, .svg]
+        panel.allowedContentTypes = [.png, .jpeg, .svg, .gif]
         guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url), DesignRenderer.imageSize(data) != nil else { return }
-        update("Replace Image") { $0.image?.data = data }
+        store.replaceImage(node.id, with: data)
     }
 }
 
