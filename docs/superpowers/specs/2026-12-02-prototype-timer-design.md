@@ -34,7 +34,7 @@ Counting to a real date, showing the current time, lap lists, background timing,
 - **`text.timer`** — direction (up or down), start duration, format (`mm:ss`, `hh:mm:ss`, `mm:ss.SS`), and whether it starts on appear. It and `text.sequence` both replace the text, so a layer has at most one of them. Editing shows the layer's own text.
 - **Actions** — in #269's action list: start (always from the start duration), pause, resume, reset.
 - **Clock** — the value comes from elapsed media time minus paused time, never from counting timer ticks. While paused it does not grow.
-- **Rounding** — `mm:ss` and `hh:mm:ss` countdowns round up, so 25:00 shows for a full second and 00:00 appears exactly at 0.
+- **Rounding** — countdowns round up in every format, so 25:00 shows for a full second and 00:00 appears exactly at 0.
 - **End** — a countdown reaching 0 stops and triggers #269's end actions once.
 - **`timerRotation`** — the timer's layer id and seconds per turn, on any layer; it turns about the layer's center. An off-center hand sits in a frame concentric with the dial.
 - **Ids** — the references join the places that already rewrite `toggle-visibility` targets: `ComponentSync`, `LayerClipboard`, `ComponentVariants`.

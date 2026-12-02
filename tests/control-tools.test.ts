@@ -92,6 +92,25 @@ describe('design tools', () => {
     await fake.close()
   })
 
+  it('describes timers and clock hands and forwards them to the App unchanged', async () => {
+    const byName = (name: string) => (tools as { name: string, description: string }[]).find(tool => tool.name === name)!
+    for (const field of ['text.timer', 'timerRotation', 'secondsPerTurn', 'start-timer', 'pause-timer', 'resume-timer', 'reset-timer', 'timer-end', 'mm:ss.SS'])
+      expect(byName('design_create_node').description).toContain(field)
+    expect(byName('design_update_node').description).toContain('text.timer')
+    const fake = await app(echo)
+    const changes = {
+      text: { timer: { direction: 'down', from: 1500, format: 'mm:ss', start: 'interaction' } },
+      timerRotation: { timer: 't', secondsPerTurn: 3600 },
+      interaction: [
+        { action: 'start-timer', targets: ['t'] },
+        { trigger: 'timer-end', layer: 't', action: 'navigate', destination: 'rest' },
+      ],
+    }
+    await callTool('design_update_node', { id: 'a', changes }, { root: '/repo', socketPath: fake.socketPath })
+    expect(fake.received.map(({ command, args }) => ({ command, args }))).toEqual([{ command: 'update_node', args: { id: 'a', changes } }])
+    await fake.close()
+  })
+
   it('describes triggers and started animations and forwards them to the App unchanged', async () => {
     const byName = (name: string) => (tools as { name: string, description: string }[]).find(tool => tool.name === name)!
     for (const field of ['trigger', 'after-delay', 'animation-end', 'play-animation', 'start appear/interaction'])
