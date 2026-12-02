@@ -435,7 +435,7 @@ public enum ComponentSync {
     // MARK: References inside a component
 
     /// The instance's layer ids by the id of the main component layer each mirrors.
-    private static func instanceLayerIDs(_ root: DesignNode) -> [String: String] {
+    static func instanceLayerIDs(_ root: DesignNode) -> [String: String] {
         var result: [String: String] = [:]
         func add(_ layer: DesignNode) {
             if let source = layer.source { result[source] = layer.id }

@@ -216,16 +216,28 @@ public struct LayerClipboard: Equatable {
         }
         var taken = existing.union(kept)
         var renamed: [String: String] = [:]
-        DesignDocument(nodes: nodes).forEach { node in
-            if kept.contains(node.id) { renamed[node.id] = node.id; return }
-            let id = DesignDocument.newID(existing: taken)
-            taken.insert(id)
-            renamed[node.id] = id
+        /// The instances copied main components become, made before the copying so that everything copied can point at their layers.
+        var instances: [String: DesignNode] = [:]
+        func rename(_ node: DesignNode) {
+            if node.component, asInstance.contains(node.id) {
+                let instance = ComponentSync.makeInstance(of: document.node(node.id)!, existing: &taken)
+                instances[node.id] = instance
+                renamed.merge(ComponentSync.instanceLayerIDs(instance)) { $1 }
+                return
+            }
+            if kept.contains(node.id) {
+                renamed[node.id] = node.id
+            } else {
+                let id = DesignDocument.newID(existing: taken)
+                taken.insert(id)
+                renamed[node.id] = id
+            }
+            node.children.forEach(rename)
         }
+        nodes.forEach(rename)
         /// `relink` is true inside an instance whose main component is copied with it under a new id.
         func copy(_ node: DesignNode, inInstance: Bool, relink: Bool) -> DesignNode {
-            if node.component, asInstance.contains(node.id) {
-                var instance = ComponentSync.makeInstance(of: document.node(node.id)!, existing: &taken)
+            if var instance = instances[node.id] {
                 instance.x = node.x
                 instance.y = node.y
                 return instance

@@ -241,6 +241,48 @@ private func mainComponents(_ document: DesignDocument) -> [String] {
     #expect(doc.allIDs().count == doc.nodeCount)
 }
 
+@Test(arguments: [true, false], [true, false])
+func referencesToACopiedMainComponentFollowItsInstance(mainFirst: Bool, duplicate: Bool) throws {
+    var doc = componentDocument()
+    try doc.update("t") { $0.text?.timer = TextTimer(direction: .up) }
+    var button = DesignNode(id: "button", type: .rectangle, x: 0, y: 200, width: 20, height: 20)
+    let list = { (main: String, label: String) in [
+        DesignInteraction(.toggleVisibility(targets: [main, label])),
+        DesignInteraction(.playAnimation(targets: [main])),
+        DesignInteraction(.timer(.start, targets: [label])),
+        DesignInteraction(.back, trigger: .animationEnd(layer: label)),
+    ] }
+    button.interactions = list("m", "t")
+    button.timerRotation = TimerRotation(timer: "t")
+    let side = DesignNode(id: "side", type: .rectangle, x: 250, y: 20, width: 20, height: 20)
+    var line = DesignNode(id: "line", type: .connector, width: 0, height: 0)
+    line.connector = DesignConnector(start: ConnectorEnd(attachment: .smart("m")), end: ConnectorEnd(attachment: .smart("side")))
+    var inner = line
+    inner.id = "inner"
+    inner.connector = DesignConnector(start: ConnectorEnd(attachment: .smart("side")), end: ConnectorEnd(attachment: .smart("t")))
+    let others = [button, side, line, inner]
+    try doc.update("box") { $0.children = mainFirst ? $0.children + others : others + $0.children }
+
+    // The container, and the layers selected by themselves.
+    for ids in [["box"], ["m", "button", "side", "line", "inner"]] as [Set<String>] {
+        var copied = doc
+        let clip = try LayerClipboard(data: LayerClipboard(copying: ids, from: copied).data())
+        let roots = duplicate ? try clip.duplicate(in: &copied)
+            : try clip.paste(into: &copied, frame: nil, visible: everywhere, step: 1, related: [])
+        let layers = ids == ["box"] ? try #require(copied.node(roots[0])).children : roots.compactMap(copied.node)
+        try #require(layers.count == 5)
+        let main = try #require(layers.first { $0.instance == "m" })
+        let at = mainFirst ? 1 : 0
+        #expect(layers[at].interactions == list(main.id, main.children[0].id))
+        #expect(layers[at].timerRotation == TimerRotation(timer: main.children[0].id))
+        #expect(layers[at + 2].connector?.start.attachment == .smart(main.id))
+        #expect(layers[at + 2].connector?.end.attachment == .smart(layers[at + 1].id))
+        #expect(layers[at + 3].connector?.start.attachment == .smart(layers[at + 1].id))
+        #expect(layers[at + 3].connector?.end.attachment == .smart(main.children[0].id))
+        #expect(copied.allIDs().count == copied.nodeCount)
+    }
+}
+
 @Test func pasteIntoOtherDocumentKeepsMainComponent() throws {
     let clip = try LayerClipboard(copying: ["m", "i"], from: componentDocument())
     var other = DesignDocument()
