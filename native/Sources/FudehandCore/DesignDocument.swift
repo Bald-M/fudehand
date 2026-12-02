@@ -505,8 +505,8 @@ public struct DesignDocument: Equatable, Sendable {
     /// toggles, 5 icon layers, 6 version snapshots, 7 annotations, 8 frame layout guides, 9 effects, 10 components, 11 component sets and variants,
     /// 12 entity tables, 13 connectors, 14 several interactions per layer, their triggers, and animations an interaction starts, 15 shape
     /// layers, stroke dashes, and italic and underlined text, 16 connector ends on field rows and cardinalities,
-    /// 17 image sequences and the move animation; older files open unchanged and are written as the current version.
-    public static let formatVersion = 17
+    /// 17 image sequences and the move animation, 18 progress animations; older files open unchanged and are written as the current version.
+    public static let formatVersion = 18
     public static let fileExtension = "fudehand"
 
     public var nodes: [DesignNode]

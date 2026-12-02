@@ -664,19 +664,22 @@ private struct NodeInspector: View {
                     change { var next = LayerAnimation(type: type); next.delay = $0.delay; next.start = $0.start; $0 = next }
                 })) {
                     SwiftUI.Section(L("Entrance")) { ForEach(AnimationType.allCases.filter(\.isEntrance), id: \.self) { Text(Self.animationName($0)).tag($0) } }
-                    SwiftUI.Section(L("Loop|animation")) { ForEach(AnimationType.allCases.filter { !$0.isEntrance }, id: \.self) { Text(Self.animationName($0)).tag($0) } }
+                    SwiftUI.Section(L("Loop|animation")) { ForEach(AnimationType.allCases.filter { !$0.isEntrance && $0 != .progress }, id: \.self) { Text(Self.animationName($0)).tag($0) } }
+                    if AnimationType.progress.supports(node.type) { Divider(); Text(Self.animationName(.progress)).tag(AnimationType.progress) }
                 }
                 Picker(L("Starts|animation"), selection: Binding(get: { animation.start }, set: { start in change { $0.start = start } })) {
                     Text(L("When it appears")).tag(AnimationStart.appear)
                     Text(L("By an interaction")).tag(AnimationStart.interaction)
                 }
-                if animation.type == .slideIn {
+                if animation.type == .slideIn || animation.type == .progress {
                     Picker(L("From|slide in"), selection: Binding(get: { animation.from }, set: { edge in change { $0.from = edge } })) {
                         Text(L("Left|edge")).tag(AnimationEdge.left)
                         Text(L("Right|edge")).tag(AnimationEdge.right)
                         Text(L("Top|edge")).tag(AnimationEdge.top)
                         Text(L("Bottom|edge")).tag(AnimationEdge.bottom)
                     }
+                }
+                if animation.type == .slideIn {
                     NumberField(label: L("Distance"), value: animation.distance, minimum: 0) { v in change { $0.distance = min(v, LayerAnimation.maximumDistance) } }
                 }
                 if animation.type == .move {
@@ -694,6 +697,10 @@ private struct NodeInspector: View {
                         Text(L("Scale|pulse")).tag(PulseProperty.scale)
                         Text(L("Opacity")).tag(PulseProperty.opacity)
                     }
+                }
+                if animation.type == .progress {
+                    NumberField(label: L("Start|progress"), value: animation.startRatio, minimum: 0, percent: true) { v in change { $0.startRatio = min(v, 1) } }
+                    NumberField(label: L("End|progress"), value: animation.endRatio, minimum: 0, percent: true) { v in change { $0.endRatio = min(v, 1) } }
                 }
                 NumberField(label: L("Duration (s)"), value: animation.duration, minimum: 0.01) { v in change { $0.duration = min(v, LayerAnimation.maximumDuration) } }
                 NumberField(label: L("Delay (s)"), value: animation.delay, minimum: 0) { v in change { $0.delay = min(v, LayerAnimation.maximumDelay) } }
@@ -724,7 +731,7 @@ private struct NodeInspector: View {
                             .popover(isPresented: $previewing, arrowEdge: .bottom) { AnimationPreview(node: node) }
                     }
                 }
-                Text(L("Plays when the layer appears during playback, or when an interaction plays it: an entrance, or a loop such as a spinner."))
+                Text(L("Plays when the layer appears during playback, or when an interaction plays it: an entrance, a loop such as a spinner, or a progress bar."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -739,6 +746,7 @@ private struct NodeInspector: View {
         case .pulse: return L("Pulse")
         case .shimmer: return L("Shimmer")
         case .move: return L("Move|animation")
+        case .progress: return L("Progress")
         }
     }
 

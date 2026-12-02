@@ -554,6 +554,24 @@ import Testing
         #expect(try DesignDocument.decode(document.encoded()) == document)
     }
 
+    /// Text layers refuse a progress animation, so carrying it onto one would make a file that cannot be opened again.
+    @Test func switchDropsAProgressAnimationTheNewTypeRefuses() throws {
+        var label = DesignNode(id: "label", type: .text, name: "Bar")
+        label.text = DesignText(content: "Done")
+        var document = DesignDocument(nodes: [componentSet("s", ["Kind"], [
+            variant("bar", ["Kind": "Bar"], [DesignNode(id: "fill", type: .rectangle, name: "Bar")]),
+            variant("text", ["Kind": "Text"], [label]),
+        ])])
+        instantiate("bar", as: "i", in: &document)
+        let bar = try #require(document.node("i")).children[0].id
+        try edit(&document) { try $0.update(bar) { $0.animation = LayerAnimation(type: .progress) } }
+        #expect(document.node(bar)?.overrides == ["animation"])
+        try switchVariant(["i"], ["Kind": "Text"], in: &document)
+        let node = try #require(document.node(bar))
+        #expect(node.type == .text && node.animation == nil && node.overrides.isEmpty)
+        #expect(try DesignDocument.decode(document.encoded()) == document)
+    }
+
     @Test func switchMapsCarriedToggleTargets() throws {
         var document = switchFixture()
         instantiate("v1", as: "i", in: &document)

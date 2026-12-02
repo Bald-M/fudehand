@@ -465,13 +465,16 @@
 "Preview" = "預覽";
 "Remove Animation" = "移除動畫";
 "Add Animation" = "加入動畫";
-"Plays when the layer appears during playback, or when an interaction plays it: an entrance, or a loop such as a spinner." = "播放時在圖層出現後開始，或由互動啟動：進場動畫，或載入圈這類循環動畫。";
+"Plays when the layer appears during playback, or when an interaction plays it: an entrance, a loop such as a spinner, or a progress bar." = "播放時在圖層出現後開始，或由互動啟動：進場動畫、載入圈這類循環動畫，或進度條。";
 "Fade In" = "淡入";
 "Slide In" = "滑入";
 "Scale In" = "縮放進入";
 "Spin" = "旋轉";
 "Pulse" = "脈衝";
 "Shimmer" = "流光";
+"Progress" = "進度";
+"Start|progress" = "起始";
+"End|progress" = "結束";
 "Replay" = "重新播放";
 "Animation preview" = "動畫預覽";
 "Insert Icon" = "插入圖示";

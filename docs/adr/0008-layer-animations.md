@@ -1,6 +1,6 @@
 # Layer Animations Are Playback-Only Fields Played by Core Animation
 
-2026-11-19 (#151). Prototype frames can now move on their own: a layer can have an entrance or loop animation, and a text layer a text sequence that looks like a countdown. Both play only in the prototype window and the properties panel's preview.
+2026-11-19 (#151). A further type, Progress, is in [ADR 0021](0021-progress-animation-is-a-mask.md). Prototype frames can now move on their own: a layer can have an entrance or loop animation, and a text layer a text sequence that looks like a countdown. Both play only in the prototype window and the properties panel's preview.
 
 ## Decisions
 

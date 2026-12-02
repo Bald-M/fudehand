@@ -279,6 +279,9 @@ public enum DesignJSON {
         }
         if let animation = try reader.child("animation") {
             node.animation = try self.animation(animation)
+            if let animation = node.animation, !animation.type.supports(type) {
+                throw reader.fail("\(type.rawValue) does not support \(animation.type.rawValue) animations")
+            }
         }
         if let snapshot = try reader.child("versionSnapshot") {
             try snapshot.checkKeys(["frame", "createdAt", "note"])
@@ -415,6 +418,7 @@ public enum DesignJSON {
         if type == .slideIn { keys.formUnion(["from", "distance"]) }
         if type == .pulse { keys.insert("property") }
         if type == .move { keys.formUnion(["direction", "distance", "alternate"]) }
+        if type == .progress { keys.formUnion(["from", "startRatio", "endRatio"]) }
         try reader.checkKeys(keys)
         var animation = LayerAnimation(type: type)
         animation.from = try reader.choice("from", default: animation.from)
@@ -422,6 +426,8 @@ public enum DesignJSON {
         animation.direction = try reader.choice("direction", default: animation.direction)
         animation.alternate = try reader.bool("alternate", default: animation.alternate)
         animation.property = try reader.choice("property", default: animation.property)
+        animation.startRatio = try reader.number("startRatio", default: animation.startRatio, min: 0, max: 1)
+        animation.endRatio = try reader.number("endRatio", default: animation.endRatio, min: 0, max: 1)
         animation.duration = try reader.number("duration", default: animation.duration, max: LayerAnimation.maximumDuration)
         guard animation.duration > 0 else { throw reader.fail("\(reader.name("duration")) must be greater than 0") }
         animation.delay = try reader.number("delay", default: 0, min: 0, max: LayerAnimation.maximumDelay)
@@ -743,6 +749,11 @@ public enum DesignJSON {
                                         "easing": animation.easing.rawValue, "repeat": animation.repeatCount.map { $0 as Any } ?? "infinite"]
             if animation.type == .slideIn { value["from"] = animation.from.rawValue; value["distance"] = animation.distance }
             if animation.type == .pulse { value["property"] = animation.property.rawValue }
+            if animation.type == .progress {
+                value["from"] = animation.from.rawValue
+                value["startRatio"] = animation.startRatio
+                value["endRatio"] = animation.endRatio
+            }
             if animation.start != .appear { value["start"] = animation.start.rawValue }
             if animation.type == .move {
                 value["direction"] = animation.direction.rawValue; value["distance"] = animation.distance; value["alternate"] = animation.alternate

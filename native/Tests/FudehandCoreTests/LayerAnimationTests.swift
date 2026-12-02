@@ -66,7 +66,7 @@ private func text(_ id: String, _ content: String, sequence: String? = nil) -> S
     func failure(_ json: String) -> String? { message { _ = try animation(json) } }
     #expect(failure(#"{}"#) == "Layer a: missing animation.type")
     #expect(failure(#"{"type":"bounce"}"#)
-            == "Layer a: animation.type must be one of fade-in, slide-in, scale-in, spin, pulse, shimmer, move; got bounce")
+            == "Layer a: animation.type must be one of fade-in, slide-in, scale-in, spin, pulse, shimmer, move, progress; got bounce")
     #expect(failure(#"{"type":"fade-in","from":"left"}"#) == "Layer a: unsupported field animation.from")
     #expect(failure(#"{"type":"spin","property":"scale"}"#) == "Layer a: unsupported field animation.property")
     #expect(failure(#"{"type":"slide-in","from":"center"}"#) == "Layer a: animation.from must be one of left, right, top, bottom; got center")
@@ -166,4 +166,70 @@ private func text(_ id: String, _ content: String, sequence: String? = nil) -> S
     var hidden = frame
     hidden.children[2].visible = false
     #expect(!TextSequence.hasSequences(in: hidden))
+}
+
+@Test func readsWritesAndValidatesProgressAnimations() throws {
+    let plain = LayerAnimation(type: .progress)
+    #expect(plain.from == .left && plain.startRatio == 0 && plain.endRatio == 1)
+    #expect(plain.duration == 1 && plain.delay == 0 && plain.easing == .linear && plain.repeatCount == 1)
+    #expect(try animation(#"{"type":"progress"}"#) == plain)
+    #expect(!AnimationType.progress.isEntrance)
+
+    let step = try #require(try animation(#"{"type":"progress","from":"bottom","startRatio":0.4,"endRatio":0.6,"duration":0.5}"#))
+    #expect(step.from == .bottom && step.startRatio == 0.4 && step.endRatio == 0.6)
+    var layer = DesignNode(id: "a", type: .rectangle)
+    layer.animation = step
+    let written = try #require(DesignJSON.object(layer, includeImageData: true)["animation"] as? [String: Any])
+    #expect(written["from"] as? String == "bottom" && written["startRatio"] as? Double == 0.4 && written["endRatio"] as? Double == 0.6)
+    #expect(written["distance"] == nil && written["property"] == nil)
+    #expect(try DesignJSON.node(from: DesignJSON.object(layer, includeImageData: true)).animation == step)
+
+    func failure(_ json: String) -> String? { message { _ = try animation(json) } }
+    #expect(failure(#"{"type":"progress","startRatio":-0.1}"#) == "Layer a: animation.startRatio must not be negative")
+    #expect(failure(#"{"type":"progress","endRatio":1.1}"#) == "Layer a: animation.endRatio must not be greater than 1")
+    #expect(failure(#"{"type":"progress","distance":10}"#) == "Layer a: unsupported field animation.distance")
+    #expect(failure(#"{"type":"fade-in","endRatio":1}"#) == "Layer a: unsupported field animation.endRatio")
+}
+
+@Test func onlySizedLayersTakeAProgress() throws {
+    let refused = NodeType.allCases.filter { !AnimationType.progress.supports($0) }
+    #expect(Set(refused) == [.text, .group, .connector])
+    #expect(NodeType.allCases.allSatisfy { AnimationType.fadeIn.supports($0) })
+    #expect(message { _ = try node(#"{"id":"t","type":"text","text":{"content":"x"},"animation":{"type":"progress"}}"#) }
+            == "Layer t: text does not support progress animations")
+    #expect(message { _ = try node(#"{"id":"g","type":"group","animation":{"type":"progress"}}"#) }
+            == "Layer g: group does not support progress animations")
+    var text = try node(#"{"id":"t","type":"text","text":{"content":"x"}}"#)
+    #expect(message { try DesignJSON.apply(["animation": ["type": "progress"]], to: &text) } == "Layer t: text does not support progress animations")
+}
+
+@Test func aProgressGrowsFromItsEdge() {
+    var progress = LayerAnimation(type: .progress)
+    let size = Size(width: 200, height: 40)
+    let expected: [(AnimationEdge, Rect)] = [
+        (.left, Rect(x: 0, y: 0, width: 50, height: 40)), (.right, Rect(x: 150, y: 0, width: 50, height: 40)),
+        (.top, Rect(x: 0, y: 0, width: 200, height: 10)), (.bottom, Rect(x: 0, y: 30, width: 200, height: 10)),
+    ]
+    for (edge, rect) in expected {
+        progress.from = edge
+        #expect(progress.progressRect(0.25, of: size) == rect)
+        #expect(progress.progressRect(1, of: size) == Rect(x: 0, y: 0, width: 200, height: 40))
+    }
+}
+
+/// The corners are the layer's own, as small as they must be while the part shown is shorter than two of them: the ratio at which
+/// they reach full size is a key frame, so both the rectangle and its corners are linear between key frames.
+@Test func aProgressKeepsItsCorners() {
+    var progress = LayerAnimation(type: .progress)
+    let size = Size(width: 200, height: 40)
+    #expect(progress.progressFrames(of: size, cornerRadius: 10).map(\.time) == [0, 0.1, 1])
+    #expect(progress.progressFrames(of: size, cornerRadius: 10).map(\.cornerRadius) == [0, 10, 10])
+    #expect(progress.progressFrames(of: size, cornerRadius: 10).map(\.rect.width) == [0, 20, 200])
+    // A corner radius is at most half the short side.
+    #expect(progress.progressFrames(of: size, cornerRadius: 999).map(\.cornerRadius) == [0, 20, 20])
+    #expect(progress.progressFrames(of: size, cornerRadius: 0).map(\.time) == [0, 1])
+    progress.startRatio = 0.4
+    progress.endRatio = 0.6
+    #expect(progress.progressFrames(of: size, cornerRadius: 10).map(\.time) == [0, 1])
+    #expect(progress.progressFrames(of: size, cornerRadius: 10).map(\.cornerRadius) == [10, 10])
 }
