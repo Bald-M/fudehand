@@ -262,6 +262,15 @@ func unrecognizedTypesBecomeTheDefaultTextType(declared: String) {
     #expect(result.warnings == [.ambiguousRelation("orders", "lines")])
 }
 
+@Test func relationBetweenWholeTablesIsAmbiguousHoweverManyForeignKeyFieldsTheyHave() {
+    let lines = SQLTable(id: "lines", name: "lines", columns: [column("id", pk: true), column("order_id", fk: true), column("product_id", fk: true)])
+    for link in [relation(("orders", nil), ("lines", nil)), relation(("lines", nil), ("orders", nil))] {
+        let result = DesignSQL.generate(SQLSchema(tables: [orders, lines], relations: [link]), dialect: .mysql)
+        #expect(!result.sql.contains("FOREIGN KEY"))
+        #expect(result.warnings.count == 1 && !result.warnings.contains(.foreignKeyTarget(table: "orders", column: "user_id")))
+    }
+}
+
 @Test func shortBinaryPrimaryKeysStayBinary() {
     #expect(type("BINARY(16)", .mysql, pk: true) == "VARBINARY(16)")
     #expect(type("BINARY(16)", .sqlserver, pk: true) == "VARBINARY(16)")

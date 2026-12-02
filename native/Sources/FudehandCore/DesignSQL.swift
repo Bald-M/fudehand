@@ -70,7 +70,7 @@ public enum SQLWarning: Equatable, Sendable {
     case foreignKeyTarget(table: String, column: String)
     /// A foreign key whose column already has the type of another column it references.
     case foreignKeyType(table: String, column: String)
-    /// A connector between two whole tables that could each hold the foreign key.
+    /// A connector between two whole tables that both have FK fields, so either could hold the foreign key.
     case ambiguousRelation(String, String)
 }
 
@@ -149,11 +149,13 @@ public enum DesignSQL {
         for relation in relations {
             guard let from = tables[relation.from.table], let to = tables[relation.to.table] else { continue }
             var fromForeign = foreignColumn(relation.from, from), toForeign = foreignColumn(relation.to, to)
+            if relation.from.column == nil, relation.to.column == nil, from.id != to.id,
+               [from, to].allSatisfy({ $0.columns.contains { $0.key == .foreign } }) {
+                invalid.append(.ambiguousRelation(from.name, to.name))
+                continue
+            }
             if fromForeign != nil, toForeign != nil {
                 switch (relation.from.column, relation.to.column) {
-                case (nil, nil) where from.id != to.id:
-                    invalid.append(.ambiguousRelation(from.name, to.name))
-                    continue
                 case (nil, _?): fromForeign = nil
                 case (_?, nil): toForeign = nil
                 default: break
