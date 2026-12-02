@@ -129,6 +129,50 @@ private func ends(_ editor: DesignEditor) -> (Point, Point) {
     #expect(free.end.attachment == nil && free.end.marker == .arrow)
 }
 
+@Test func connectionPointsStayInRangeOnFractionalGeometry() throws {
+    var rectangle = DesignNode(id: "r", type: .rectangle, x: 3.7, y: -903.3, width: 200.1, height: 194.6)
+    rectangle.fill = .white
+    var u = table("u", x: 300.3)
+    u.y = -903.3
+    u.table?.rowHeight = 48.65
+    let document = DesignEditor(document: DesignDocument(nodes: [rectangle, u]), measure: measure).document
+    let index = DesignIndex(document)
+    for id in ["r", "u"] {
+        for place in ConnectorEditing.connectionPoints(of: id, in: index, scale: 1) {
+            #expect((0...1).contains(place.anchor.x) && (0...1).contains(place.anchor.y))
+        }
+    }
+    let bottom = try #require(ConnectorEditing.connectionPoints(of: "r", in: index, scale: 1).first { $0.anchor.y > 0.9 })
+    let drawn = ConnectorEditing.applying(.connect("r", anchor: bottom.anchor), at: point(500, 500), to: index, scale: 1, constrained: false,
+                                          freely: true, newID: "n")
+    #expect(try DesignDocument.decode(drawn.encoded()).node("n") != nil)
+}
+
+@Test func endsDropOnRowsOfGroupedTables() {
+    var group = DesignNode(id: "g", type: .group, width: 200, height: 112)
+    group.children = [table("u", x: 0)]
+    let index = DesignIndex(DesignDocument(nodes: [group]))
+    #expect(ConnectorEditing.drop(at: point(100, 42), in: index, scale: 1, ignoring: nil, other: nil) == .field("u", "f1", nil))
+    // Too narrow on screen to tell the sides from the middle.
+    #expect(ConnectorEditing.drop(at: point(100, 42), in: index, scale: 0.1, ignoring: nil, other: nil) == .field("u", "f1", nil))
+}
+
+@Test func stackedTablesLeaveFromTheSameSide() throws {
+    var e = editor()
+    for x in [0.0, 1, -1] {
+        try e.perform("Stack") { try $0.update("o") { $0.x = x; $0.y = 300 } }
+        #expect(ends(e) == (point(200, 42), point(200 + x, 370)))
+    }
+}
+
+@Test func relationsKeepADefaultStyleWithCardinalities() {
+    var style = ConnectorStyle()
+    #expect(style.entityRelation.startMarker == .one && style.entityRelation.endMarker == .many)
+    style.endMarker = .zeroOrMany
+    style.routing = .curved
+    #expect(style.entityRelation == style)
+}
+
 @Test func createdRelationsTakeTheEntityStyle() {
     let document = DesignDocument(nodes: [table("u", x: 0), table("o", x: 400), DesignNode(id: "r", type: .rectangle)])
     func marker(_ end: String, _ target: String) -> String? {

@@ -81,7 +81,9 @@ public enum ConnectorEditing {
         }
         return sides.map { side, part in
             let middle = ConnectorRouter.middle(of: side, of: part), reach = connectionPointOffset / scale
-            return (Point(x: side.direction.x / 2 + 0.5, y: rect.height == 0 ? 0.5 : (middle.y - rect.y) / rect.height),
+            // A layer's own sides are at exactly 0, 0.5, or 1: dividing could leave the range a fixed place may have.
+            let across = part == rect ? side.direction.y / 2 + 0.5 : min(max((middle.y - rect.y) / rect.height, 0), 1)
+            return (Point(x: side.direction.x / 2 + 0.5, y: across),
                     Point(x: middle.x + side.direction.x * reach, y: middle.y + side.direction.y * reach))
         }
     }
@@ -118,6 +120,9 @@ public enum ConnectorEditing {
     public static func drop(at point: Point, in index: DesignIndex, scale: Double, ignoring: String?, other: Point?) -> ConnectorAttachment? {
         let tolerance = snapDistance / scale
         let path = DesignHitTest.path(at: point, in: index.document, tolerance: 4 / scale, ignoring: ignoring)
+        // A field row takes the end wherever its table is, also in a group or a nested frame.
+        if let id = path.last, let node = index.node(id), let rect = index.worldRect(id),
+           let field = field(at: point, of: node, in: rect, tolerance: tolerance) { return field }
         guard let id = DesignHitTest.selectable(path: path, selection: [], index: index, deep: false), let node = index.node(id),
               let rect = index.worldRect(id) else { return nil }
         if let connector = node.connector {
@@ -125,7 +130,6 @@ public enum ConnectorEditing {
             let local = Point(x: point.x - rect.x, y: point.y - rect.y)
             return .line(id, ConnectorPath.nearest(local, on: ConnectorPath.flattened(connector.geometry.route, connector.routing)).position)
         }
-        if let field = field(at: point, of: node, in: rect, tolerance: tolerance) { return field }
         if min(rect.width, rect.height) > 3 * tolerance {
             for side in ConnectorSide.allCases {
                 let middle = ConnectorRouter.middle(of: side, of: rect)
@@ -155,7 +159,7 @@ public enum ConnectorEditing {
         guard let table = node.table else { return nil }
         let local = Point(x: min(max(point.x - rect.x, 0), rect.width), y: min(max(point.y - rect.y, 0), rect.height))
         guard case .field(let id, _)? = table.cell(at: local, width: rect.width) else { return nil }
-        let side: ConnectorSide? = local.x <= tolerance ? .left : rect.width - local.x <= tolerance ? .right : nil
+        let side: ConnectorSide? = tolerance > 0 && rect.width <= 3 * tolerance ? nil : local.x <= tolerance ? .left : rect.width - local.x <= tolerance ? .right : nil
         return .field(node.id, id, side)
     }
 

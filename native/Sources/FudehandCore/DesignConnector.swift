@@ -196,8 +196,10 @@ public struct ConnectorStyle: Equatable, Sendable {
     public var endMarkerSize = 10.0
     public init() {}
 
-    /// What a connector between two entity tables starts with: one to many, in Crow's Foot notation.
+    /// What a connector between two entity tables starts with: this style when it has cardinalities, otherwise one to many, in
+    /// Crow's Foot notation.
     public var entityRelation: ConnectorStyle {
+        if ConnectorMarker.cardinalities.contains(startMarker) || ConnectorMarker.cardinalities.contains(endMarker) { return self }
         var style = self
         style.routing = .orthogonal
         style.startMarker = .one; style.startMarkerSize = 14

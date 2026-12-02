@@ -140,7 +140,7 @@ public enum ConnectorPath {
         case .one: return stem(to: 0) + bar(0.5)
         case .many: return foot(apex: 1)
         case .onlyOne: return stem(to: 0) + bar(0.4) + bar(0.75)
-        case .zeroOrOne: return stem(to: 0.8) + ring(0.8) + stem(from: 0.4, to: 0) + bar(0.2)
+        case .zeroOrOne: return ring(0.8) + stem(from: 0.6, to: 0) + bar(0.3)
         case .oneOrMany: return stem(to: 0.65) + foot(apex: 0.65) + bar(0.85)
         case .zeroOrMany: return foot(apex: 0.6) + ring(0.8)
         case .arrow, .hollowArrow: return polygon([at(0, 0), at(size, size * 0.45), at(size, -size * 0.45)])

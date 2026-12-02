@@ -131,7 +131,8 @@ struct ConnectorSync {
                                                side: ConnectorRouter.side(nearest: anchor, in: target), rect: inside ? nil : target)
                 case .field(let node, let field, let side):
                     let row = row(node, field)
-                    let side = side ?? (facing.midX >= row.midX ? .right : .left)
+                    // Both ends leave on the right while neither table is beside the other, so stacked tables keep one route.
+                    let side = side ?? (facing.maxX < row.minX ? .left : .right)
                     return ConnectorRouter.End(point: ConnectorRouter.middle(of: side, of: row), side: side, rect: rect(end))
                 case .line(let node, let position):
                     let (point, along) = place(node, position)
