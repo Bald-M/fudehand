@@ -806,3 +806,19 @@
 "Zero or One|cardinality" = "零或一";
 "One or Many|cardinality" = "一或多";
 "Zero or Many|cardinality" = "零或多";
+
+"Image Sequence" = "圖片序列";
+"Add Images…" = "加入圖片…";
+"Remove Image Sequence" = "移除圖片序列";
+"Remove image %d" = "移除第 %d 張圖片";
+"Image %d" = "第 %d 張圖片";
+"Duration of image %d (ms)" = "第 %d 張圖片的時長（毫秒）";
+"ms|milliseconds" = "毫秒";
+"During playback, shows several images in turn, from image files or an animated GIF." = "播放時依次顯示多張圖片，可來自圖片檔案或動態 GIF。";
+"An image sequence holds up to %d images, %d MB, and %d megapixels in total." = "一個圖片序列最多包含 %d 張圖片，合計不超過 %d MB 和 %d 百萬像素。";
+"Move|animation" = "移動";
+"Left|move" = "向左";
+"Right|move" = "向右";
+"Up|move" = "向上";
+"Down|move" = "向下";
+"Back and forth" = "往返";

@@ -126,7 +126,7 @@ public struct ComponentProperty: Sendable {
             text("sequence", \DesignText.sequence), text("italic", \DesignText.italic), text("underline", \DesignText.underline),
         ])
         table += optionalObject("image", \DesignNode.image, fields: [
-            optionalField("image", "data", \DesignNode.image, \DesignImage.data),
+            optionalField("image", "data", \DesignNode.image, \DesignImage.picture),
             optionalField("image", "fit", \DesignNode.image, \DesignImage.fit),
         ])
         table += optionalObject("icon", \DesignNode.icon, fields: [

@@ -28,6 +28,9 @@ private func text(_ id: String, _ content: String, sequence: String? = nil) -> S
     let pulse = LayerAnimation(type: .pulse)
     #expect(pulse.easing == .easeInOut && pulse.property == .scale && pulse.repeatCount == nil)
     #expect(LayerAnimation(type: .shimmer).duration == 1.5)
+    let move = LayerAnimation(type: .move)
+    #expect(move.direction == .right && move.distance == 100 && move.alternate)
+    #expect(move.duration == 2 && move.easing == .easeInOut && move.repeatCount == nil && !move.type.isEntrance)
     let slide = LayerAnimation(type: .slideIn)
     #expect(slide.from == .bottom && slide.distance == 40)
     #expect(AnimationType.allCases.filter(\.isEntrance) == [.fadeIn, .slideIn, .scaleIn])
@@ -39,6 +42,9 @@ private func text(_ id: String, _ content: String, sequence: String? = nil) -> S
     let pulse = try #require(try animation(#"{"type":"pulse","property":"opacity","repeat":"infinite"}"#))
     #expect(pulse.property == .opacity && pulse.repeatCount == nil)
 
+    let move = try #require(try animation(#"{"type":"move","direction":"up","distance":240,"alternate":false,"duration":4,"easing":"linear","repeat":1}"#))
+    #expect(move.direction == .up && move.distance == 240 && !move.alternate && move.duration == 4 && move.easing == .linear && move.repeatCount == 1)
+
     var layer = DesignNode(id: "a", type: .rectangle)
     layer.animation = slide
     let written = try #require(DesignJSON.object(layer, includeImageData: true)["animation"] as? [String: Any])
@@ -47,6 +53,11 @@ private func text(_ id: String, _ content: String, sequence: String? = nil) -> S
     layer.animation = pulse
     let loop = try #require(DesignJSON.object(layer, includeImageData: true)["animation"] as? [String: Any])
     #expect(loop["repeat"] as? String == "infinite" && loop["property"] as? String == "opacity" && loop["from"] == nil)
+    layer.animation = move
+    let moved = try #require(DesignJSON.object(layer, includeImageData: true)["animation"] as? [String: Any])
+    #expect(moved["direction"] as? String == "up" && moved["distance"] as? Double == 240 && moved["alternate"] as? Bool == false && moved["from"] == nil)
+    #expect(try DesignJSON.node(from: DesignJSON.object(layer, includeImageData: true)).animation == move)
+    layer.animation = pulse
     // Written fields read back to the same animation.
     #expect(try DesignJSON.node(from: DesignJSON.object(layer, includeImageData: true)).animation == pulse)
 }
@@ -55,7 +66,7 @@ private func text(_ id: String, _ content: String, sequence: String? = nil) -> S
     func failure(_ json: String) -> String? { message { _ = try animation(json) } }
     #expect(failure(#"{}"#) == "Layer a: missing animation.type")
     #expect(failure(#"{"type":"bounce"}"#)
-            == "Layer a: animation.type must be one of fade-in, slide-in, scale-in, spin, pulse, shimmer; got bounce")
+            == "Layer a: animation.type must be one of fade-in, slide-in, scale-in, spin, pulse, shimmer, move; got bounce")
     #expect(failure(#"{"type":"fade-in","from":"left"}"#) == "Layer a: unsupported field animation.from")
     #expect(failure(#"{"type":"spin","property":"scale"}"#) == "Layer a: unsupported field animation.property")
     #expect(failure(#"{"type":"slide-in","from":"center"}"#) == "Layer a: animation.from must be one of left, right, top, bottom; got center")
@@ -66,6 +77,11 @@ private func text(_ id: String, _ content: String, sequence: String? = nil) -> S
     #expect(failure(#"{"type":"spin","repeat":0}"#) == "Layer a: animation.repeat must be an integer from 1 to 1000 or \"infinite\"")
     #expect(failure(#"{"type":"spin","repeat":1.5}"#) == "Layer a: animation.repeat must be an integer from 1 to 1000 or \"infinite\"")
     #expect(failure(#"{"type":"spin","repeat":"forever"}"#) == "Layer a: animation.repeat must be an integer from 1 to 1000 or \"infinite\"")
+    #expect(failure(#"{"type":"move","direction":"left-up"}"#) == "Layer a: animation.direction must be one of left, right, up, down; got left-up")
+    #expect(failure(#"{"type":"move","distance":10001}"#) == "Layer a: animation.distance must not be greater than 10000")
+    #expect(failure(#"{"type":"move","alternate":1}"#) == "Layer a: animation.alternate must be true or false")
+    #expect(failure(#"{"type":"move","from":"left"}"#) == "Layer a: unsupported field animation.from")
+    #expect(failure(#"{"type":"slide-in","alternate":true}"#) == "Layer a: unsupported field animation.alternate")
     #expect(failure(#"{"type":"spin","trigger":"click"}"#) == "Layer a: unsupported field animation.trigger")
     #expect(failure(#""spin""#) == "Layer a: animation must be an object")
 }
