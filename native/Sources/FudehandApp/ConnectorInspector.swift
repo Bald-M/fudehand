@@ -79,6 +79,13 @@ struct ConnectorSection<Reset: View>: View {
                     Text(L("Circle|marker")).tag(ConnectorMarker.circle)
                     Text(L("Square|marker")).tag(ConnectorMarker.square)
                     Text(L("Diamond|marker")).tag(ConnectorMarker.diamond)
+                    Divider()
+                    Text(L("One|cardinality")).tag(ConnectorMarker.one)
+                    Text(L("Many|cardinality")).tag(ConnectorMarker.many)
+                    Text(L("Only One|cardinality")).tag(ConnectorMarker.onlyOne)
+                    Text(L("Zero or One|cardinality")).tag(ConnectorMarker.zeroOrOne)
+                    Text(L("One or Many|cardinality")).tag(ConnectorMarker.oneOrMany)
+                    Text(L("Zero or Many|cardinality")).tag(ConnectorMarker.zeroOrMany)
                 }
                 .labelsHidden()
                 NumberField(label: L("Marker size"), symbol: "arrow.up.left.and.arrow.down.right", value: end.markerSize, minimum: 1) { v in
@@ -87,7 +94,7 @@ struct ConnectorSection<Reset: View>: View {
                 .disabled(end.marker == .none)
             }
             if let attachment = end.attachment {
-                LabeledContent(L("Attached to")) { Text(store.documentIndex.node(attachment.node)?.name ?? L("Deleted")).lineLimit(1) }
+                LabeledContent(L("Attached to")) { Text(attachedName(attachment)).lineLimit(1) }
                 if attachment.isOnLayer {
                     Picker(L("Attachment"), selection: Binding(get: { attachment.isFixed }, set: { store.setConnectorEnd(id, which, fixed: $0) })) {
                         Text(L("Smart")).tag(false)
@@ -97,6 +104,13 @@ struct ConnectorSection<Reset: View>: View {
                 }
             }
         }
+    }
+
+    /// The layer an end is attached to, with the field when it is on a field row.
+    private func attachedName(_ attachment: ConnectorAttachment) -> String {
+        guard let node = store.documentIndex.node(attachment.node) else { return L("Deleted") }
+        guard case .field(_, let field, _) = attachment, let name = node.table?.text(field, .name) else { return node.name }
+        return "\(node.name).\(name)"
     }
 
     private func labelRow(_ number: Int, _ label: ConnectorLabel) -> some View {
@@ -166,7 +180,12 @@ private struct JumpOptions<Tag: Hashable>: View {
 }
 
 private extension ConnectorAttachment {
-    var isFixed: Bool { if case .fixed = self { return true } else { return false } }
+    var isFixed: Bool {
+        switch self {
+        case .fixed, .field(_, _, .some): return true
+        default: return false
+        }
+    }
     var isOnLayer: Bool { if case .line = self { return false } else { return true } }
 }
 

@@ -107,7 +107,7 @@ public enum ConnectorPath {
             guard let from = ordered.dropFirst().first(where: { hypot($0.x - tip.x, $0.y - tip.y) > 1e-6 }) else { continue }
             let size = hypot(tip.x - from.x, tip.y - from.y)
             let d = Point(x: (tip.x - from.x) / size, y: (tip.y - from.y) / size)
-            markers.append((marker(end.marker, size: end.markerSize, at: tip, direction: d), end.marker != .hollowArrow))
+            markers.append((marker(end.marker, size: end.markerSize, at: tip, direction: d), end.marker != .hollowArrow && !ConnectorMarker.cardinalities.contains(end.marker)))
             // The line stops at the marker's back, so it does not show through a hollow one.
             let trim = connector.routing == .curved ? min(end.markerSize, size) : min(end.markerSize, max(size - 1e-3, 0))
             let base = Point(x: tip.x - d.x * trim, y: tip.y - d.y * trim)
@@ -124,8 +124,25 @@ public enum ConnectorPath {
         /// `back` along the line from the tip, `across` to its left.
         func at(_ back: Double, _ across: Double) -> Point { Point(x: tip.x - d.x * back + d.y * across, y: tip.y - d.y * back - d.x * across) }
         func polygon(_ points: [Point]) -> [PathElement] { [.move(points[0])] + points.dropFirst().map { .line($0) } + [.close] }
+        /// Parts of the Crow's Foot symbols, placed as fractions of the size back from the tip.
+        func stem(from: Double = 1, to: Double) -> [PathElement] { [.move(at(size * from, 0)), .line(at(size * to, 0))] }
+        func bar(_ back: Double) -> [PathElement] { [.move(at(size * back, size * 0.4)), .line(at(size * back, -size * 0.4))] }
+        func foot(apex: Double) -> [PathElement] {
+            [.move(at(0, size * 0.4)), .line(at(size * apex, 0)), .line(at(0, -size * 0.4))] + stem(from: apex, to: 0)
+        }
+        func ring(_ center: Double) -> [PathElement] {
+            let r = size * 0.2, c = size * center, k = r * 0.5522847498
+            return [.move(at(c - r, 0)), .cubic(at(c - r, k), at(c - k, r), at(c, r)), .cubic(at(c + k, r), at(c + r, k), at(c + r, 0)),
+                    .cubic(at(c + r, -k), at(c + k, -r), at(c, -r)), .cubic(at(c - k, -r), at(c - r, -k), at(c - r, 0)), .close]
+        }
         switch marker {
         case .none: return []
+        case .one: return stem(to: 0) + bar(0.5)
+        case .many: return foot(apex: 1)
+        case .onlyOne: return stem(to: 0) + bar(0.4) + bar(0.75)
+        case .zeroOrOne: return ring(0.8) + stem(from: 0.6, to: 0) + bar(0.3)
+        case .oneOrMany: return stem(to: 0.65) + foot(apex: 0.65) + bar(0.85)
+        case .zeroOrMany: return foot(apex: 0.6) + ring(0.8)
         case .arrow, .hollowArrow: return polygon([at(0, 0), at(size, size * 0.45), at(size, -size * 0.45)])
         case .square: return polygon([at(0, size / 2), at(0, -size / 2), at(size, -size / 2), at(size, size / 2)])
         case .diamond: return polygon([at(0, 0), at(size / 2, size * 0.35), at(size, 0), at(size / 2, -size * 0.35)])

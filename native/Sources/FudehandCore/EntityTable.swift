@@ -106,6 +106,13 @@ public struct EntityTable: Equatable, Sendable {
         return Rect(x: 0, y: rowHeight * Double(index + 1), width: width, height: rowHeight)
     }
 
+    /// The part of the table a connector end on a field row is attached to: the row, or the title bar while collapsed; nil when there
+    /// is no such field.
+    public func connectionRect(_ field: String, width: Double) -> Rect? {
+        guard fields.contains(where: { $0.id == field }) else { return nil }
+        return rowRect(field, width: width) ?? Rect(x: 0, y: 0, width: width, height: rowHeight)
+    }
+
     public func rect(_ cell: Cell, width: Double) -> Rect? {
         switch cell {
         case .title: return Rect(x: 0, y: 0, width: width, height: rowHeight)

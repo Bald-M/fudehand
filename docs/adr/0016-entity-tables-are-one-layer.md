@@ -12,6 +12,8 @@ An entity table is a layer of type `entity-table` with a `table` object; its fie
 
 There is no tool per row: Agents send `table.fields` whole through `design_update_node`, as with `effects` and `layoutGuides`, and keep the ids of the rows that stay.
 
+A connector end on a row is a fourth kind of attachment beside smart, fixed, and line (ADR 0017): layer id, row id, and optionally the left or right side. `ConnectorSync` resolves it on every edit like the others, and frees the end when the row is gone.
+
 ## Consequences
 
 - Rows cannot be selected, styled, or moved as layers; the canvas edits their cells in place.

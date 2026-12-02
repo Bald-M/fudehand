@@ -1,7 +1,13 @@
 import Foundation
 
 public enum ConnectorRouting: String, Sendable, CaseIterable { case straight, orthogonal, curved }
-public enum ConnectorMarker: String, Sendable, CaseIterable { case none, arrow, hollowArrow = "hollow-arrow", circle, square, diamond }
+public enum ConnectorMarker: String, Sendable, CaseIterable { case none, arrow, hollowArrow = "hollow-arrow", circle, square, diamond
+    /// Crow's Foot cardinalities.
+    case one = "er-one", many = "er-many", onlyOne = "er-only-one", zeroOrOne = "er-zero-or-one", oneOrMany = "er-one-or-many",
+         zeroOrMany = "er-zero-or-many"
+    /// The six cardinalities, in menu order.
+    public static let cardinalities: [ConnectorMarker] = [.one, .many, .onlyOne, .zeroOrOne, .oneOrMany, .zeroOrMany]
+}
 /// How a connector crosses one drawn below it.
 public enum ConnectorJump: String, Sendable, CaseIterable { case none, arc, gap }
 /// Where a label sits: on the line, or to one side of it as seen along the line from start to end.
@@ -33,10 +39,12 @@ public enum ConnectorAttachment: Equatable, Sendable {
     case fixed(String, Point)
     /// A place along another connector, as a fraction of its length.
     case line(String, Double)
+    /// A field row of an entity table, by the row's id, at its left or right side; nil takes the side facing the other end.
+    case field(String, String, ConnectorSide?)
 
     public var node: String {
         switch self {
-        case .smart(let id), .fixed(let id, _), .line(let id, _): return id
+        case .smart(let id), .fixed(let id, _), .line(let id, _), .field(let id, _, _): return id
         }
     }
 
@@ -45,6 +53,7 @@ public enum ConnectorAttachment: Equatable, Sendable {
         case .smart: return .smart(id)
         case .fixed(_, let anchor): return .fixed(id, anchor)
         case .line(_, let position): return .line(id, position)
+        case .field(_, let field, let side): return .field(id, field, side)
         }
     }
 }
@@ -186,6 +195,17 @@ public struct ConnectorStyle: Equatable, Sendable {
     public var endMarker = ConnectorMarker.arrow
     public var endMarkerSize = 10.0
     public init() {}
+
+    /// What a connector between two entity tables starts with: this style when it has cardinalities, otherwise one to many, in
+    /// Crow's Foot notation.
+    public var entityRelation: ConnectorStyle {
+        if ConnectorMarker.cardinalities.contains(startMarker) || ConnectorMarker.cardinalities.contains(endMarker) { return self }
+        var style = self
+        style.routing = .orthogonal
+        style.startMarker = .one; style.startMarkerSize = 14
+        style.endMarker = .many; style.endMarkerSize = 14
+        return style
+    }
 
     /// The style of an existing connector layer; nil when it is not one.
     public init?(of node: DesignNode) {

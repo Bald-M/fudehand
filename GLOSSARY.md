@@ -17,7 +17,9 @@ _Avoid_: work (作品), project directory (项目目录) (these refer to the rem
 **Connector (连接线 / 連接線)**: A layer that joins two layers with a line and is rerouted whenever they move ([ADR 0017](docs/adr/0017-connectors-are-routed-by-the-editor.md)). Its line runs straight, orthogonal, or curved, and can have markers at its ends and labels along it.
 _Avoid_: edge, arrow, link (an interaction is not a connector); MCP connector (below) is unrelated
 
-**Connector end (连接线端点 / 連接線端點)**: Where a connector starts or ends: *free* at a point, or attached to a layer — *smart* (智能 / 智慧), leaving from the side that faces the other end, or *fixed* (固定 / 固定), at a place in the layer that keeps its proportions — or to a place along another connector.
+**Connector end (连接线端点 / 連接線端點)**: Where a connector starts or ends: *free* at a point, or attached to a layer — *smart* (智能 / 智慧), leaving from the side that faces the other end, or *fixed* (固定 / 固定), at a place in the layer that keeps its proportions — to a field row of an entity table, or to a place along another connector.
+
+**Cardinality (基数 / 基數)**: The Crow's Foot marker at an end of a connector between entity tables: one (一 / 一), many (多 / 多), only one (仅一 / 僅一), zero or one (零或一 / 零或一), one or many (一或多 / 一或多), or zero or many (零或多 / 零或多). The two ends are set separately.
 
 **Waypoint (折点 / 折點)**: A point a person (or an Agent) put on a connector's line, which its route passes through. *Reset Line* (重置线条 / 重設線條) removes them all.
 
