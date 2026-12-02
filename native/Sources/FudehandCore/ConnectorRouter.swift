@@ -143,13 +143,18 @@ public enum ConnectorRouter {
 
         var best: (points: [Point], cost: Double)?
         var plain: (points: [Point], cost: Double)?
-        for middle in candidates(s, e, targets: targets) {
-            let points = full(middle)
-            guard hasNoReversal(points) else { continue }
-            let cost = self.cost(points) + (hits(points, targets) ? Self.crossingCost : 0)
-            if plain == nil || cost < plain!.cost - 1e-6 { plain = (points, cost) }
-            if cost < Self.crossingCost, best == nil || cost < best!.cost - 1e-6, !hits(points, around) { best = (points, cost) }
+        func consider(_ middles: [[Point]]) {
+            for middle in middles {
+                let points = full(middle)
+                guard hasNoReversal(points) else { continue }
+                let cost = self.cost(points) + (hits(points, targets) ? Self.crossingCost : 0)
+                if plain == nil || cost < plain!.cost - 1e-6 { plain = (points, cost) }
+                if cost < Self.crossingCost, best == nil || cost < best!.cost - 1e-6, !hits(points, around) { best = (points, cost) }
+            }
         }
+        consider(candidates(s, e, targets: targets, detours: false))
+        // Paths around both targets, only when nothing simpler stays clear of them.
+        if plain == nil || plain!.cost >= Self.crossingCost { consider(candidates(s, e, targets: targets, detours: true)) }
         let simplest = plain ?? (full([Point(x: e.x, y: s.y)]), Self.crossingCost)
         let elbow = tidied(simplest.points)
         // A blocked elbow, or only a long way around: search among the layers in the way.
@@ -177,8 +182,9 @@ public enum ConnectorRouter {
         return gap >= 0 ? gap : nil
     }
 
-    /// The corners between two stubs for every path with up to three bends, through the middle and around the targets.
-    private static func candidates(_ s: Point, _ e: Point, targets: [Rect]) -> [[Point]] {
+    /// The corners between two stubs for the simple paths, through the middle and around the targets; with `detours`, for those
+    /// with one bend more.
+    private static func candidates(_ s: Point, _ e: Point, targets: [Rect], detours: Bool) -> [[Point]] {
         // Of equally good paths the first is taken: one that turns in the middle.
         var result: [[Point]] = []
         var xs = [(s.x + e.x) / 2], ys = [(s.y + e.y) / 2]
@@ -186,16 +192,19 @@ public enum ConnectorRouter {
         xs += [bounds.minX - stub, bounds.maxX + stub]
         ys += [bounds.minY - stub, bounds.maxY + stub]
         for rect in targets { xs += [rect.minX - stub, rect.maxX + stub]; ys += [rect.minY - stub, rect.maxY + stub] }
+        if detours {
+            for x in xs { for y in ys {
+                result.append([Point(x: x, y: s.y), Point(x: x, y: y), Point(x: e.x, y: y)])
+                result.append([Point(x: s.x, y: y), Point(x: x, y: y), Point(x: x, y: e.y)])
+            } }
+            return result
+        }
         result.append([Point(x: xs[0], y: s.y), Point(x: xs[0], y: e.y)])
         result.append([Point(x: s.x, y: ys[0]), Point(x: e.x, y: ys[0])])
         result.append([Point(x: e.x, y: s.y)])
         result.append([Point(x: s.x, y: e.y)])
         result += xs.map { [Point(x: $0, y: s.y), Point(x: $0, y: e.y)] }
         result += ys.map { [Point(x: s.x, y: $0), Point(x: e.x, y: $0)] }
-        for x in xs { for y in ys {
-            result.append([Point(x: x, y: s.y), Point(x: x, y: y), Point(x: e.x, y: y)])
-            result.append([Point(x: s.x, y: y), Point(x: x, y: y), Point(x: x, y: e.y)])
-        } }
         return result
     }
 
@@ -224,11 +233,13 @@ public enum ConnectorRouter {
 
     /// Whether an orthogonal path passes through the inside of any rectangle.
     static func hits(_ points: [Point], _ rects: [Rect]) -> Bool {
-        for index in 1..<points.count {
-            let a = points[index - 1], b = points[index]
-            let left = min(a.x, b.x), right = max(a.x, b.x), top = min(a.y, b.y), bottom = max(a.y, b.y)
-            for rect in rects where right > rect.minX + 1e-6 && left < rect.maxX - 1e-6 && bottom > rect.minY + 1e-6 && top < rect.maxY - 1e-6 { return true }
-        }
+        for index in 1..<points.count where hits(points[index - 1], points[index], rects) { return true }
+        return false
+    }
+
+    private static func hits(_ a: Point, _ b: Point, _ rects: [Rect]) -> Bool {
+        let left = min(a.x, b.x), right = max(a.x, b.x), top = min(a.y, b.y), bottom = max(a.y, b.y)
+        for rect in rects where right > rect.minX + 1e-6 && left < rect.maxX - 1e-6 && bottom > rect.minY + 1e-6 && top < rect.maxY - 1e-6 { return true }
         return false
     }
 
@@ -272,7 +283,7 @@ public enum ConnectorRouter {
                 let nx = x + steps[next].0, ny = y + steps[next].1
                 guard nx >= 0, ny >= 0, nx < columns, ny < ys.count else { continue }
                 let a = Point(x: xs[x], y: ys[y]), b = Point(x: xs[nx], y: ys[ny])
-                if hits([a, b], around) { continue }
+                if hits(a, b, around) { continue }
                 let total = spent + abs(b.x - a.x) + abs(b.y - a.y) + (next == d ? 0 : bendCost)
                 let key = state(nx, ny, next)
                 if total < costs[key] - 1e-9 {
