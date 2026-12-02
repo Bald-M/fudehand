@@ -19,6 +19,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 - Entity tables for ER diagrams: the bottom toolbar's *Insert Entity Table* offers four presets of a new layer with a title bar and field rows (key, name, data type). Double-click a cell to edit it, move with Tab and Return, insert and delete rows, collapse the table, and set its columns, row height, and colors in the properties panel; Agents use `design_create_node` and `design_update_node` with `table`. The format version becomes 12 (#266).
 - Relations between entity tables: a connector end can join a field row and stays with it as the table moves, is resized, or changes its rows; connectors between two entity tables start as one-to-many, and either end can show any of the six Crow's Foot cardinalities. Agents set `connector.start.field` and the `er-*` markers. The format version becomes 16 (#266).
 - *File → Export SQL…* writes the selected entity tables (or all in the document) as CREATE TABLE statements with primary and foreign keys for MySQL, PostgreSQL, SQL Server, or Oracle, to copy or save as a file. Data types are mapped to the database and never copied as written, and names are quoted and escaped. Agents use the new `design_export_sql` tool (#267).
+- GitHub Actions runs the Node checks, the Swift tests, and the release build and packaging on every pull request and push to `main`, and a pushed `vX.Y.Z` tag builds `Fudehand-X.Y.Z.dmg` into a draft GitHub Release.
 
 ### Changed
 

@@ -107,7 +107,8 @@ private let red = [255, 0, 0], white = [255, 255, 255]
         var node = shape(.process, width: 100, height: 20, rotation: 90)
         node.effects = [DesignEffect(type: .dropShadow, color: .black, x: 30, y: 0, radius: 0)]
         let image = try snapshot(node)
-        #expect(pixel(image, 130, 20) == [0, 0, 0] && pixel(image, 130, 100) == [0, 0, 0] && pixel(image, 160, 60) == white)
+        // Some GPUs (CI runners) draw a black shadow one step off black.
+        #expect(pixel(image, 130, 20).allSatisfy { $0 <= 1 } && pixel(image, 130, 100).allSatisfy { $0 <= 1 } && pixel(image, 160, 60) == white)
     }
 
     @Test func zoomingRedrawsTheText() throws {

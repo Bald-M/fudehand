@@ -47,10 +47,15 @@ final class RecordingHost: CanvasHost {
     func canvasCanRestructure(_ ids: Set<String>) -> Bool { store.canvasCanRestructure(ids) }
 }
 
+/// A window on a 2× display, so tests do not depend on the display of the machine they run on (CI runners have a 1× one).
+private final class RetinaWindow: NSWindow {
+    override var backingScaleFactor: CGFloat { 2 }
+}
+
 /// Top-level frame a (0,0 400×300, containing card 20,20 100×50) and rectangle b (600,0 300×300); viewport (0, 100) at 100%, with the frame's name label visible on screen.
 @MainActor
 final class CanvasHarness {
-    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700), styleMask: [.titled], backing: .buffered, defer: true)
+    let window: NSWindow = RetinaWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700), styleMask: [.titled], backing: .buffered, defer: true)
     let canvas: FudehandCanvasView
     let store = FudehandStore(defaults: UserDefaults(suiteName: "fudehand-tests-\(UUID().uuidString)")!)
     let host: RecordingHost
