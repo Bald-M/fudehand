@@ -8,7 +8,8 @@ struct LaunchView: View {
     @State private var selection: String?
     /// The recent entries and whether each file exists; checked again when the entries change, the window appears, or any window becomes the key window.
     @State private var entries: [RecentDocuments.Entry] = []
-    private var templates: [FudehandStore.Template] { store.templates }
+    @State private var templateQuery = ""
+    private var templates: [FudehandStore.Template] { store.templates(matching: templateQuery) }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -99,9 +100,17 @@ struct LaunchView: View {
 
     private var templateSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(L("Templates")).font(.headline)
+            HStack {
+                Text(L("Templates")).font(.headline)
+                Spacer()
+                if !store.templates.isEmpty {
+                    TextField(L("Search Templates"), text: $templateQuery)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 180)
+                }
+            }
             if templates.isEmpty {
-                placeholder(L("No templates"), systemImage: "square.grid.2x2")
+                placeholder(store.templates.isEmpty ? L("No templates") : L("No matching templates"), systemImage: "square.grid.2x2")
                     .frame(height: 96)
             } else {
                 ScrollView(.horizontal) {
@@ -117,7 +126,7 @@ struct LaunchView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .help(L("Create an untitled design document from “%@”", template.title))
+                            .help(template.description ?? L("Create an untitled design document from “%@”", template.title))
                         }
                     }
                 }

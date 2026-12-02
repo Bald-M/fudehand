@@ -20,6 +20,20 @@ uses only the values on this page, so update both together.
 Use Pine in one place per area; everything else stays neutral. Ink on Canvas, Muted on Surface, and Surface on Pine all meet
 WCAG AA for body text.
 
+### Branch colors
+
+Diagram templates only (mind maps and other branching diagrams), to tell branches apart: one color per branch, on its connectors
+and card outlines. Text stays Ink, or Surface on a filled shape.
+
+| Name | Hex |
+| --- | --- |
+| Pine | `#1F6B57` |
+| Blue | `#2B62A8` |
+| Amber | `#9A5B13` |
+| Rose | `#A83A5B` |
+| Violet | `#6A4A9C` |
+| Teal | `#1F6F80` |
+
 ## Type
 
 One family, **Avenir Next** (bundled with macOS), in three weights: 400 Regular for body, 500 Medium for labels and buttons,

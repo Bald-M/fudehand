@@ -1037,10 +1037,14 @@ private func colorList(_ result: [String: Any]) -> [String] {
     let original = try Data(contentsOf: templateURL)
     let store = FudehandStore(defaults: UserDefaults(suiteName: "fudehand-tests-\(UUID().uuidString)")!, templateDirectory: directory)
 
-    let listed = try #require(try await control(store, .listTemplates)["templates"] as? [[String: Any]])
+    let listed = try #require(try await control(store, .listTemplates(query: nil))["templates"] as? [[String: Any]])
     #expect(listed.map { $0["name"] as? String } == ["Desktop", "Mobile"])
     // The title is what the launch window shows; a template without a string-table entry shows its file name.
     #expect(listed.map { $0["title"] as? String } == ["Desktop", "Mobile"])
+    #expect(listed.allSatisfy { $0["description"] is NSNull })
+    let found = try #require(try await control(store, .listTemplates(query: "mob"))["templates"] as? [[String: Any]])
+    #expect(found.map { $0["name"] as? String } == ["Mobile"])
+    #expect((try await control(store, .listTemplates(query: "思维导图"))["templates"] as? [Any])?.isEmpty == true)
     #expect(await failure(store, .newDocumentFromTemplate("Tablet", discard: false)) == "Template not found: Tablet; available: Desktop, Mobile")
 
     _ = try await control(store, .createNode(parent: nil, index: nil, node: JSONObject(["id": "r", "type": "rectangle"])))

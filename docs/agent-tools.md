@@ -113,7 +113,7 @@ Every feature and the tool that covers it. When a pull request changes this, upd
 | Show the launch window | `app_show_launch_window` |
 | Close the editor window and return to the launch window | `app_close_editor_window` |
 | List, open, remove, clear recent files | `app_list_recents`, `app_open_recent`, `app_remove_recent`, `app_clear_recents` |
-| List templates, create a document from a template | `app_list_templates`, `app_new_document_from_template` |
+| List and search templates, create a document from a template | `app_list_templates` (`query`), `app_new_document_from_template` |
 
 ### Settings
 
