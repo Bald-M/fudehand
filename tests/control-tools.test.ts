@@ -60,7 +60,7 @@ describe('design tools', () => {
     const byName = (name: string) => (tools as { name: string, description: string }[]).find(tool => tool.name === name)!
     for (const field of ['interaction', 'navigate', 'back', 'destination', 'push-left', 'sheet', 'ease-in-out'])
       expect(byName('design_create_node').description).toContain(field)
-    expect(byName('design_update_node').description).toContain('interaction, animation, states, effects, text.sequence, and image.sequence are replaced whole')
+    expect(byName('design_update_node').description).toContain('interaction, animation, states, effects, timerRotation, text.sequence, text.timer, and image.sequence are replaced whole')
     const fake = await app(echo)
     const interaction = { action: 'navigate', destination: 'detail', transition: { type: 'push-left', duration: 0.3 } }
     await callTool('design_update_node', { id: 'a', changes: { interaction } }, { root: '/repo', socketPath: fake.socketPath })
@@ -75,7 +75,7 @@ describe('design tools', () => {
     for (const field of ['open-overlay', 'close-overlay', 'toggle-visibility', 'targets', 'below-trigger', 'closeOnOutsideClick',
       'background', 'scroll', 'vertical', 'horizontal', 'fixedOnScroll', 'states', 'hover', 'pressed'])
       expect(byName('design_create_node').description).toContain(field)
-    expect(byName('design_update_node').description).toContain('interaction, animation, states, effects, text.sequence, and image.sequence are replaced whole')
+    expect(byName('design_update_node').description).toContain('interaction, animation, states, effects, timerRotation, text.sequence, text.timer, and image.sequence are replaced whole')
     const fake = await app(echo)
     const changes = {
       scroll: 'vertical',
@@ -89,6 +89,25 @@ describe('design tools', () => {
       { command: 'update_node', args: { id: 'a', changes } },
       { command: 'update_node', args: { id: 'b', changes: { fixedOnScroll: true, interaction: { action: 'toggle-visibility', targets: ['x', 'y'] } } } },
     ])
+    await fake.close()
+  })
+
+  it('describes timers and clock hands and forwards them to the App unchanged', async () => {
+    const byName = (name: string) => (tools as { name: string, description: string }[]).find(tool => tool.name === name)!
+    for (const field of ['text.timer', 'timerRotation', 'secondsPerTurn', 'start-timer', 'pause-timer', 'resume-timer', 'reset-timer', 'timer-end', 'mm:ss.SS'])
+      expect(byName('design_create_node').description).toContain(field)
+    expect(byName('design_update_node').description).toContain('text.timer')
+    const fake = await app(echo)
+    const changes = {
+      text: { timer: { direction: 'down', from: 1500, format: 'mm:ss', start: 'interaction' } },
+      timerRotation: { timer: 't', secondsPerTurn: 3600 },
+      interaction: [
+        { action: 'start-timer', targets: ['t'] },
+        { trigger: 'timer-end', layer: 't', action: 'navigate', destination: 'rest' },
+      ],
+    }
+    await callTool('design_update_node', { id: 'a', changes }, { root: '/repo', socketPath: fake.socketPath })
+    expect(fake.received.map(({ command, args }) => ({ command, args }))).toEqual([{ command: 'update_node', args: { id: 'a', changes } }])
     await fake.close()
   })
 
@@ -137,7 +156,7 @@ describe('design tools', () => {
     const byName = (name: string) => (tools as { name: string, description: string }[]).find(tool => tool.name === name)!
     for (const field of ['animation', 'fade-in', 'slide-in', 'scale-in', 'spin', 'pulse', 'shimmer', 'move', 'direction', 'alternate', 'progress', 'startRatio', 'endRatio', 'delay', 'repeat', '"infinite"', 'text.sequence', 'interval', 'loop'])
       expect(byName('design_create_node').description).toContain(field)
-    expect(byName('design_update_node').description).toContain('interaction, animation, states, effects, text.sequence, and image.sequence are replaced whole')
+    expect(byName('design_update_node').description).toContain('interaction, animation, states, effects, timerRotation, text.sequence, text.timer, and image.sequence are replaced whole')
     const fake = await app(echo)
     const changes = { animation: { type: 'pulse', property: 'opacity', repeat: 'infinite' }, text: { sequence: { items: ['3', '2', '1'] } } }
     await callTool('design_update_node', { id: 'a', changes }, { root: '/repo', socketPath: fake.socketPath })

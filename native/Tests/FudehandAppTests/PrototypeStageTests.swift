@@ -129,3 +129,89 @@ import Testing
     for _ in 0..<200 where shown.last != "done" { try await Task.sleep(for: .milliseconds(20)) }
     #expect(shown.last == "done")
 }
+
+/// Timers and clock hands in the prototype window (#272).
+
+@Test @MainActor func handsTurnPauseResetAndEndWithTheirTimer() throws {
+    let renderer = DesignRenderer()
+    renderer.sync([DesignNode(id: "hand", type: .rectangle)])
+    let player = LayerAnimationPlayer(renderer: renderer)
+    let layer = try #require(renderer.layer(for: "hand"))
+    func turn() throws -> CABasicAnimation { try #require(layer.animation(forKey: LayerAnimationPlayer.timerKey) as? CABasicAnimation) }
+    let now = CACurrentMediaTime()
+    func hand(_ run: TimerRun, _ seconds: Double = 60) -> [String: TimerHand] { ["hand": TimerHand(run: run, secondsPerTurn: seconds)] }
+    let up = TextTimer(direction: .up), down = TextTimer(direction: .down, from: 30)
+    // Standing still at a quarter turn.
+    player.sync([:], hands: hand(TimerRun(timer: up, elapsed: 15, frame: "f")))
+    var animation = try turn()
+    #expect(animation.keyPath == "transform.rotation.z" && animation.fromValue as? Double == .pi / 2 && animation.toValue as? Double == .pi / 2)
+    #expect(animation.isRemovedOnCompletion == false && animation.fillMode == .both)
+    // Running on from there: a turn a minute, forever.
+    player.sync([:], hands: hand(TimerRun(timer: up, elapsed: 15, since: now, frame: "f")))
+    animation = try turn()
+    #expect(animation.fromValue as? Double == .pi / 2 && animation.toValue as? Double == 2.5 * .pi)
+    #expect(animation.duration == 60 && animation.repeatCount == .infinity && animation.beginTime == now)
+    // Counting down it turns back, and stays where it ends.
+    player.sync([:], hands: hand(TimerRun(timer: down, elapsed: 15, since: now, frame: "f")))
+    animation = try turn()
+    #expect(animation.fromValue as? Double == .pi / 2 && animation.toValue as? Double == 0 && animation.duration == 15)
+    #expect(animation.repeatCount == 0 && animation.fillMode == .both && !animation.isRemovedOnCompletion)
+    player.sync([:], hands: [:])
+    #expect(layer.animation(forKey: LayerAnimationPlayer.timerKey) == nil)
+    player.sync([:], hands: hand(TimerRun(timer: up, frame: "f")))
+    player.stop()
+    #expect(layer.animation(forKey: LayerAnimationPlayer.timerKey) == nil)
+}
+
+@Test @MainActor func clickingRunsAndHoldsATimerAndItsHand() async throws {
+    let document = try DesignDocument.decode(Data("""
+    {"format":"fudehand.design","version":19,"nodes":[{"id":"home","type":"frame","width":100,"height":100,"children":[
+      {"id":"t","type":"text","x":60,"y":0,"text":{"content":"own","timer":{"direction":"up","format":"mm:ss.SS","start":"interaction"}}},
+      {"id":"hand","type":"rectangle","x":60,"y":60,"width":10,"height":10,"timerRotation":{"timer":"t"}},
+      {"id":"start","type":"rectangle","width":50,"height":50,"interaction":{"action":"start-timer","targets":["t"]}},
+      {"id":"pause","type":"rectangle","y":50,"width":50,"height":50,"interaction":{"action":"pause-timer","targets":["t"]}}]}]}
+    """.utf8))
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    let stage = PrototypeStageView()
+    stage.show(document, request: PrototypeRequest(start: "home", token: 1))
+    window.contentView = stage
+    func click(_ y: Double) throws {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 20, y: y), modifierFlags: [], timestamp: 0,
+                                                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            if type == .leftMouseDown { stage.mouseDown(with: event) } else { stage.mouseUp(with: event) }
+        }
+    }
+    func turn() -> CABasicAnimation? { stage.shown.layer(for: "hand")?.animation(forKey: LayerAnimationPlayer.timerKey) as? CABasicAnimation }
+    func text() -> String? { (stage.shown.contentLayer(for: "t") as? TextLayer)?.attributed.string }
+    #expect(text() == "00:00.00" && turn()?.fromValue as? Double == turn()?.toValue as? Double)
+    try click(80)
+    for _ in 0..<200 where text() == "00:00.00" { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(text() != "00:00.00" && turn()?.repeatCount == .infinity)
+    try click(20)
+    let held = text()
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(text() == held && turn()?.repeatCount == 0 && turn()?.fromValue as? Double != 0)
+    window.contentView = nil
+    #expect(stage.shown.layer(for: "hand")?.animation(forKey: LayerAnimationPlayer.timerKey) == nil)
+}
+
+@Test @MainActor func aTimerThatEndedBeforeAClickShowsItsEnd() throws {
+    let document = try DesignDocument.decode(Data("""
+    {"format":"fudehand.design","version":19,"nodes":[{"id":"home","type":"frame","width":100,"height":100,"children":[
+      {"id":"t","type":"text","text":{"content":"own","timer":{"direction":"down","from":0.05}}}]}]}
+    """.utf8))
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    let stage = PrototypeStageView()
+    stage.show(document, request: PrototypeRequest(start: "home", token: 1))
+    window.contentView = stage
+    defer { window.contentView = nil }
+    // The main thread is busy past the end, so the click comes before the timer that would draw it.
+    Thread.sleep(forTimeInterval: 0.1)
+    let event = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: NSPoint(x: 90, y: 5), modifierFlags: [], timestamp: 0,
+                                                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    stage.mouseUp(with: event)
+    #expect((stage.shown.contentLayer(for: "t") as? TextLayer)?.attributed.string == "00:00")
+}

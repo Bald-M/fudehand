@@ -10,25 +10,30 @@ public enum Prototype {
     }
 
     /// Checks that every interaction in `node` and its children points at something that exists: a top-level frame of `document`
-    /// for navigate and open-overlay, layers of `document` for toggle-visibility, play-animation, and the animation-end trigger. Edits by the Agent are checked this way; a
+    /// for navigate and open-overlay, layers of `document` for toggle-visibility, play-animation, the timer actions, the animation-end and timer-end triggers, and timer rotations. Edits by the Agent are checked this way; a
     /// project file may still hold an interaction whose frame or layer was deleted later, and playback skips it.
     public static func checkDestinations(of node: DesignNode, in document: DesignDocument) throws {
         for (index, interaction) in node.interactions.enumerated() {
             let path = node.interactions.count == 1 ? "interaction" : "interaction[\(index)]"
-            if case .animationEnd(let layer) = interaction.trigger, document.node(layer) == nil {
-                throw DesignError("Layer \(node.id): \(path).layer \(layer) is not a layer")
+            switch interaction.trigger {
+            case .animationEnd(let layer), .timerEnd(let layer):
+                if document.node(layer) == nil { throw DesignError("Layer \(node.id): \(path).layer \(layer) is not a layer") }
+            case .click, .delay: break
             }
             switch interaction.action {
             case .navigate(let destination, _), .openOverlay(let destination, _, _):
                 if frame(destination, in: document) == nil {
                     throw DesignError("Layer \(node.id): \(path).destination \(destination) is not a top-level frame")
                 }
-            case .toggleVisibility(let targets), .playAnimation(let targets):
+            case .toggleVisibility(let targets), .playAnimation(let targets), .timer(_, let targets):
                 if let missing = targets.first(where: { document.node($0) == nil }) {
                     throw DesignError("Layer \(node.id): \(path).targets includes \(missing), which is not a layer")
                 }
             case .back, .closeOverlay: break
             }
+        }
+        if let timer = node.timerRotation?.timer, document.node(timer) == nil {
+            throw DesignError("Layer \(node.id): timerRotation.timer \(timer) is not a layer")
         }
         for child in node.children { try checkDestinations(of: child, in: document) }
     }
@@ -181,6 +186,7 @@ public struct PrototypePlayer: Equatable {
         case closeOverlay(PrototypeOverlay)
         case toggle
         case play
+        case timer
     }
 
     /// The layers under a point in the frame that takes input: the one answering a click and the one showing states.
@@ -199,6 +205,7 @@ public struct PrototypePlayer: Equatable {
         enum Event: Equatable {
             case interaction(DesignInteraction, layer: String)
             case animationEnd(layer: String)
+            case timerEnd(layer: String)
         }
         let due: Double
         let event: Event
@@ -206,7 +213,7 @@ public struct PrototypePlayer: Equatable {
     }
 
     /// An action set off and not yet performed; `trigger` is the rectangle of its layer in stage coordinates. `frame` is the
-    /// top-level frame whose closing cancels it: set for delays and animation ends, not for the rest of a clicked list.
+    /// top-level frame whose closing cancels it: set for delays and ends of animations and timers, not for the rest of a clicked list.
     private struct Queued: Equatable {
         let action: InteractionAction
         let trigger: Rect
@@ -234,6 +241,8 @@ public struct PrototypePlayer: Equatable {
     public private(set) var isTransitioning = false
     /// The animations of the layers on show, by layer id.
     public private(set) var runs: [String: AnimationRun] = [:]
+    /// The timers of the frames on show, by layer id, hidden or not.
+    public private(set) var timers: [String: TimerRun] = [:]
     /// When each frame on show has appeared (its transition over), which starts its text and image sequences.
     private var frameStarts: [String: Double] = [:]
     /// When a toggle last showed each layer; its text and image sequences start then.
@@ -274,17 +283,22 @@ public struct PrototypePlayer: Equatable {
 
     /// The layers to render, bottom to top: the frame on show at the origin, then for each overlay its scrim (when it has a
     /// background) covering the frame on show, and the overlay frame at its origin; an overlay that is closing stays on top until
-    /// its transition ends. All are visible whatever their own setting. With `sequencesAt`, text sequences show their items of
-    /// that time, with the layout run again (before scrolling moves the content).
+    /// its transition ends. All are visible whatever their own setting. With `sequencesAt`, text sequences and timers show
+    /// their texts of that time, with the layout run again (before scrolling moves the content).
     public func scene(in document: DesignDocument, styles: [String: LayerStyle] = [:], sequencesAt now: Double? = nil,
                       measure: TextMeasure = { _, _ in Size(width: 0, height: 0) }) -> [DesignNode] {
         let placed = placed(in: document, includingClosing: true)
         guard let base = placed.first?.frame else { return [] }
         return placed.flatMap { item -> [DesignNode] in
             var source = item.frame
-            if let now, let start = frameStarts[source.id], TextSequence.containsSequences(source) {
-                let shown = toggled(source)
-                if TextSequence.hasSequences(in: shown) { source = TextSequence.playing(shown, at: now, start: start, shown: shownAt, measure: measure) }
+            if let now, let start = frameStarts[source.id] {
+                let texts = timers.filter { $0.value.frame == source.id }.mapValues { $0.timer.text(at: $0.elapsed(at: now)) }
+                if !texts.isEmpty || TextSequence.containsSequences(source) {
+                    let shown = toggled(source)
+                    if !texts.isEmpty || TextSequence.hasSequences(in: shown) {
+                        source = TextSequence.playing(shown, at: now, start: start, shown: shownAt, texts: texts, measure: measure)
+                    }
+                }
             }
             var frame = tree(source, styles: styles)
             frame.x = item.origin.x
@@ -370,7 +384,7 @@ public struct PrototypePlayer: Equatable {
         case .closeOverlay:
             return closeOverlay()
         case .toggleVisibility(let targets):
-            let before = animated(in: document)
+            let before = animated(in: document), timersBefore = visibleTimers(in: document)
             var changed = false
             for id in Set(targets) {
                 guard let node = document.node(id) else { continue }
@@ -382,6 +396,9 @@ public struct PrototypePlayer: Equatable {
             let after = animated(in: document)
             for id in before.keys where after[id] == nil { stop(id) }
             for (id, item) in after where before[id] == nil { start(id, item.animation, in: item.frame, at: now) }
+            for (id, item) in visibleTimers(in: document) where timersBefore[id] == nil && item.timer.start == .appear {
+                set(id, TimerRun(timer: item.timer, since: now, frame: item.frame))
+            }
             return changed ? .toggle : nil
         case .playAnimation(let targets):
             let onShow = animated(in: document)
@@ -392,6 +409,24 @@ public struct PrototypePlayer: Equatable {
                 played = true
             }
             return played ? .play : nil
+        case .timer(let action, let targets):
+            var changed = false
+            for id in targets {
+                guard document.node(id)?.text?.timer != nil, let run = timers[id] ?? newTimer(id, in: document) else { continue }
+                let next: TimerRun
+                switch action {
+                case .start: next = TimerRun(timer: run.timer, since: now, frame: run.frame)
+                case .pause: next = run.paused(at: now)
+                case .resume:
+                    if run.isRunning || run.timer.duration.map({ run.elapsed >= $0 }) == true { continue }
+                    next = TimerRun(timer: run.timer, elapsed: run.elapsed, since: now, frame: run.frame)
+                case .reset: next = TimerRun(timer: run.timer, frame: run.frame)
+                }
+                if next == timers[id] { continue }
+                set(id, next)
+                changed = true
+            }
+            return changed ? .timer : nil
         }
     }
 
@@ -406,7 +441,7 @@ public struct PrototypePlayer: Equatable {
 
     // MARK: Time
 
-    /// Starts the frame on show and the open overlays from the beginning at `now`: their animations, text sequences, and delays.
+    /// Starts the frame on show and the open overlays from the beginning at `now`: their animations, text sequences, timers, and delays.
     public mutating func appear(at now: Double, in document: DesignDocument) {
         cancel()
         self.now = now
@@ -418,13 +453,14 @@ public struct PrototypePlayer: Equatable {
     /// Stops everything that runs or waits: the window has closed.
     public mutating func cancel() {
         runs = [:]
+        timers = [:]
         frameStarts = [:]
         pending = []
         queue = []
     }
 
     /// Moves the time on and queues what has come due, in order of time: delays, and the interactions that wait for an animation
-    /// that has ended. Whether their layer is visible makes no difference. What those set off in turn comes due at the next call.
+    /// or timer that has ended. Whether their layer is visible makes no difference. What those set off in turn comes due at the next call.
     public mutating func advance(to now: Double, in document: DesignDocument) {
         self.now = now
         let due = pending.filter { $0.due <= now }.enumerated().sorted { ($0.element.due, $0.offset) < ($1.element.due, $1.offset) }.map(\.element)
@@ -438,23 +474,36 @@ public struct PrototypePlayer: Equatable {
                 enqueue(interaction, of: layer, frame: item.frame, in: document)
             case .animationEnd(let ended):
                 guard document.node(ended) != nil else { continue }
-                for frame in placed(in: document).map(\.frame) {
-                    DesignDocument(nodes: [frame]).forEach { node in
-                        for interaction in node.interactions where interaction.trigger == .animationEnd(layer: ended) {
-                            enqueue(interaction, of: node.id, frame: frame.id, in: document)
-                        }
-                    }
+                enqueue(.animationEnd(layer: ended), in: document)
+            case .timerEnd(let ended):
+                guard document.node(ended)?.text?.timer != nil else { continue }
+                if let run = timers[ended], let duration = run.timer.duration {
+                    timers[ended] = TimerRun(timer: run.timer, elapsed: duration, frame: run.frame)
+                }
+                enqueue(.timerEnd(layer: ended), in: document)
+            }
+        }
+    }
+
+    /// Queues the interactions on show that `trigger` sets off.
+    private mutating func enqueue(_ trigger: InteractionTrigger, in document: DesignDocument) {
+        for frame in placed(in: document).map(\.frame) {
+            DesignDocument(nodes: [frame]).forEach { node in
+                for interaction in node.interactions where interaction.trigger == trigger {
+                    enqueue(interaction, of: node.id, frame: frame.id, in: document)
                 }
             }
         }
     }
 
-    /// When the window must next call `advance`, or draw a text sequence's next item; nil when nothing is to come.
+    /// When the window must next call `advance`, or draw a text sequence's next item or a timer's next text; nil when nothing is to come.
     public func nextDue(in document: DesignDocument) -> Double? {
         let sequences = placed(in: document, includingClosing: true).compactMap { item in
             frameStarts[item.frame.id].flatMap { TextSequence.nextChange(in: toggled(item.frame), after: now, start: $0, shown: shownAt) }
         }
-        return (pending.map(\.due) + sequences).min()
+        let visible = timers.isEmpty ? [:] : visibleTimers(in: document)
+        let changes = timers.compactMap { visible[$0.key] == nil ? nil : $0.value.nextChange(after: now) }
+        return (pending.map(\.due) + sequences + changes).min()
     }
 
     /// The image sequences of the layers on show, by layer id.
@@ -489,12 +538,58 @@ public struct PrototypePlayer: Equatable {
         return result
     }
 
-    /// A frame comes on show, its transition taking `wait` seconds: its animations, sequences, and delays start after that.
+    /// The timers of the visible layers on show, by id, with the frame on show holding each.
+    private func visibleTimers(in document: DesignDocument) -> [String: (timer: TextTimer, frame: String)] {
+        var result: [String: (timer: TextTimer, frame: String)] = [:]
+        func collect(_ node: DesignNode, _ frame: String) {
+            guard node.visible else { return }
+            if let timer = node.text?.timer { result[node.id] = (timer, frame) }
+            for child in node.children { collect(child, frame) }
+        }
+        for frame in placed(in: document, includingClosing: true).map(\.frame) { collect(toggled(frame), frame.id) }
+        return result
+    }
+
+    /// The layers on show that turn with a timer on show, by id.
+    public func hands(in document: DesignDocument) -> [String: TimerHand] {
+        guard !timers.isEmpty else { return [:] }
+        var result: [String: TimerHand] = [:]
+        for frame in placed(in: document, includingClosing: true).map(\.frame) {
+            DesignDocument(nodes: [frame]).forEach { node in
+                guard let rotation = node.timerRotation, document.node(rotation.timer)?.text?.timer != nil,
+                      let run = timers[rotation.timer] else { return }
+                result[node.id] = TimerHand(run: run, secondsPerTurn: rotation.secondsPerTurn)
+            }
+        }
+        return result
+    }
+
+    /// A timer added to a layer on show since its frame appeared, standing at its start.
+    private func newTimer(_ id: String, in document: DesignDocument) -> TimerRun? {
+        guard let timer = document.node(id)?.text?.timer,
+              let frame = placed(in: document).first(where: { DesignDocument(nodes: [$0.frame]).node(id) != nil })?.frame else { return nil }
+        return TimerRun(timer: timer, frame: frame.id)
+    }
+
+    /// Changes a timer and, with it, when it ends.
+    private mutating func set(_ id: String, _ run: TimerRun) {
+        timers[id] = run
+        pending.removeAll { $0.event == .timerEnd(layer: id) }
+        if let end = run.end { pending.append(Pending(due: end, event: .timerEnd(layer: id), frame: run.frame)) }
+    }
+
+    /// A frame comes on show, its transition taking `wait` seconds: its animations, sequences, timers, and delays start after that.
     private mutating func appear(_ frame: DesignNode, after wait: Double) {
         let start = now + wait
         frameStarts[frame.id] = start
         for (id, animation) in LayerAnimation.animated(in: toggled(frame)) { self.start(id, animation, in: frame.id, at: start) }
+        var visible: Set<String> = []
+        func collect(_ node: DesignNode) { if node.visible { visible.insert(node.id); node.children.forEach(collect) } }
+        collect(toggled(frame))
         DesignDocument(nodes: [frame]).forEach { node in
+            if let timer = node.text?.timer {
+                set(node.id, TimerRun(timer: timer, since: timer.start == .appear && visible.contains(node.id) ? start : nil, frame: frame.id))
+            }
             for interaction in node.interactions {
                 guard case .delay(let delay) = interaction.trigger else { continue }
                 pending.append(Pending(due: start + delay, event: .interaction(interaction, layer: node.id), frame: frame.id))
@@ -522,6 +617,7 @@ public struct PrototypePlayer: Equatable {
     /// A closed overlay is gone from the screen.
     private mutating func forget(_ frame: String) {
         runs = runs.filter { $0.value.frame != frame }
+        timers = timers.filter { $0.value.frame != frame }
         frameStarts[frame] = nil
     }
 

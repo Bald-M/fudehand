@@ -109,6 +109,11 @@ public struct ComponentProperty: Sendable {
             plain("fixedOnScroll", \DesignNode.fixedOnScroll), plain("states", \DesignNode.states),
             plain("animation", \DesignNode.animation), plain("effects", \DesignNode.effects),
             plain("layoutGuides", \DesignNode.layoutGuides), plain("connector", \DesignNode.connector),
+            // Not through a key path: instance sync copies every property on each drag event, and one to this computed property
+            // made it a tenth slower.
+            ComponentProperty(path: "timerRotation", group: nil, isWholeObject: false, isPresent: { _ in true },
+                              isEqual: { $0.timerRotation == $1.timerRotation },
+                              assign: { if $1.timerRotation != $0.timerRotation { $1.timerRotation = $0.timerRotation } }),
         ]
         table += optionalObject("stroke", \DesignNode.stroke, fields: [
             optionalField("stroke", "color", \DesignNode.stroke, \DesignStroke.color),
@@ -123,7 +128,8 @@ public struct ComponentProperty: Sendable {
             text("content", \DesignText.content), text("fontSize", \DesignText.fontSize), text("fontWeight", \DesignText.fontWeight),
             text("fontFamily", \DesignText.fontFamily), text("color", \DesignText.color), text("align", \DesignText.align),
             text("lineHeight", \DesignText.lineHeight), text("autoResize", \DesignText.autoResize),
-            text("sequence", \DesignText.sequence), text("italic", \DesignText.italic), text("underline", \DesignText.underline),
+            // Covers `text.timer` too: overridden apart, an instance could end up with both.
+            text("sequence", \DesignText.playback), text("italic", \DesignText.italic), text("underline", \DesignText.underline),
         ])
         table += optionalObject("image", \DesignNode.image, fields: [
             optionalField("image", "data", \DesignNode.image, \DesignImage.picture),
@@ -161,4 +167,17 @@ public struct ComponentProperty: Sendable {
         ])
         return table
     }()
+}
+
+extension DesignText {
+    /// What playback shows instead of the layer's own text.
+    struct Playback: Equatable, Sendable {
+        var sequence: TextSequence?
+        var timer: TextTimer?
+    }
+
+    fileprivate var playback: Playback {
+        get { Playback(sequence: sequence, timer: timer) }
+        set { sequence = newValue.sequence; timer = newValue.timer }
+    }
 }

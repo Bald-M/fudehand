@@ -188,12 +188,12 @@ public enum ComponentVariants {
             // layers that carried overrides name are dropped.
             let removed = DesignDocument(nodes: [old]).allIDs().subtracting(DesignDocument(nodes: [switched]).allIDs())
             func retarget(_ layer: inout DesignNode) {
-                layer.interactions = layer.interactions.compactMap { interaction in
-                    interaction.retargeted { id in
-                        let id = renamed[id] ?? id
-                        return removed.contains(id) ? nil : id
-                    }
+                func kept(_ id: String) -> String? {
+                    let id = renamed[id] ?? id
+                    return removed.contains(id) ? nil : id
                 }
+                layer.interactions = layer.interactions.compactMap { $0.retargeted(kept) }
+                if let rotation = layer.timerRotation { layer.timerRotation = rotation.retargeted(kept) }
                 if layer.type == .connector { layer.connector?.renameAttachments(renamed) }
                 for index in layer.children.indices { retarget(&layer.children[index]) }
             }
@@ -238,7 +238,7 @@ public enum ComponentVariants {
     /// type and are dropped when a switch pairs layers of different types.
     private static let typeIndependent: Set<String> = [
         "name", "visible", "locked", "opacity", "x", "y", "width", "height", "fill", "stroke", "sizing", "interaction", "states",
-        "animation",
+        "animation", "timerRotation",
     ]
 
     /// Whether same-named layers at the same position pair up: neither is an instance, or both are instances of the same main
@@ -321,6 +321,7 @@ public enum ComponentVariants {
             next.instance = layer.instance.map { renamed[$0] ?? $0 }
             next.source = layer.source.map { renamed[$0] ?? $0 }
             next.interactions = layer.interactions.compactMap { $0.retargeted { renamed[$0] ?? $0 } }
+            if let rotation = layer.timerRotation { next.timerRotation = rotation.retargeted { renamed[$0] ?? $0 } }
             if layer.type == .connector { next.connector?.renameAttachments(renamed) }
             next.children = layer.children.map(copy)
             return next

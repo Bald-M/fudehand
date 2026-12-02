@@ -86,7 +86,7 @@ final class PrototypeStageView: NSView {
     /// Each renderer's layer animations, restarted whenever it brings a frame in.
     private var players: [ObjectIdentifier: LayerAnimationPlayer] = [:]
     private var player: PrototypePlayer?
-    /// Wakes up when a delay, the end of an animation, or a text sequence's next item is due.
+    /// Wakes up when a delay, the end of an animation or timer, or the next text of a text sequence or timer is due.
     private var timer: Timer?
     private var token: Int?
     private var document = DesignDocument()
@@ -146,7 +146,7 @@ final class PrototypeStageView: NSView {
             shown.root.removeAllAnimations()
             restart()
         }
-        // Edits re-render the frame without restarting its animations; text sequences follow them.
+        // Edits re-render the frame without restarting its animations; text sequences and the hands of timers follow them.
         render(shown)
         schedule()
     }
@@ -163,6 +163,8 @@ final class PrototypeStageView: NSView {
         player?.advance(to: CACurrentMediaTime(), in: document)
         var changed = false
         while let effect = player?.next(in: document) { perform(effect); changed = true }
+        // The next text of a text sequence or timer; an action's own rendering may have come before it.
+        render(shown)
         schedule()
         // The layers under a still pointer may have changed.
         if changed, let window, window.isKeyWindow {
@@ -177,10 +179,7 @@ final class PrototypeStageView: NSView {
         guard let due = player?.nextDue(in: document) else { return }
         timer = Timer.scheduledTimer(withTimeInterval: max(due - CACurrentMediaTime(), 0.01), repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self else { return }
-                self.tick()
-                // A text sequence's next item.
-                self.render(self.shown)
+                self?.tick()
             }
         }
     }
@@ -213,7 +212,7 @@ final class PrototypeStageView: NSView {
             }
         }
         renderer.sync(player.scene(in: document, styles: styles, sequencesAt: CACurrentMediaTime(), measure: TextMetrics.measure))
-        animations(renderer).sync(player.runs, images: player.imageRuns(in: document))
+        animations(renderer).sync(player.runs, images: player.imageRuns(in: document), hands: player.hands(in: document))
     }
 
     private func stagePoint(_ event: NSEvent) -> Point {
@@ -315,7 +314,7 @@ final class PrototypeStageView: NSView {
             hovered = nil
             pressed = nil
             play(step)
-        case .toggle, .play:
+        case .toggle, .play, .timer:
             render(shown)
         case .openOverlay(let overlay):
             render(shown)
