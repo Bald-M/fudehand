@@ -76,7 +76,9 @@ public enum ConnectorRouter {
     // MARK: Curved
 
     private static func curve(from start: End, to end: End, waypoints: [Point]) -> [Point] {
-        let points = [start.point] + waypoints + [end.point]
+        var points = [start.point]
+        for point in waypoints + [end.point] where hypot(point.x - points[points.count - 1].x, point.y - points[points.count - 1].y) > 1e-6 { points.append(point) }
+        if points.count == 1 { points.append(end.point) }
         var result = [start.point]
         for index in 0..<(points.count - 1) {
             let a = points[index], b = points[index + 1]
@@ -154,11 +156,12 @@ public enum ConnectorRouter {
         if let best, best.cost <= simplest.cost + 1e-6 { return tidied(best.points) }
         var blockers: [Rect] = []
         var path = simplest.points
-        while blockers.count <= maximumBlockers {
+        while true {
             let added = around.filter { rect in !blockers.contains(rect) && hits(path, [rect]) }
             if added.isEmpty {
                 return best.map { $0.cost <= cost(path) + 1e-6 ? tidied($0.points) : tidied(path) } ?? tidied(path)
             }
+            guard blockers.count + added.count <= maximumBlockers else { break }
             blockers += added
             guard let found = search(s, e, leaving: start.side, arriving: end.side, around: blockers + targets, margins: blockers, targets: targets, reach: reach) else { break }
             path = full(found)

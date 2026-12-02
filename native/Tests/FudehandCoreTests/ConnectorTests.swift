@@ -394,3 +394,135 @@ func connectorFieldsAreValidated(_ number: Int) throws {
     #expect(DesignHitTest.path(at: Point(x: origin.x + frame.midX, y: origin.y + frame.midY), in: document) == ["c"])
     #expect(document.node("c")!.paintBounds!.maxX >= frame.maxX)
 }
+
+@Test func reattachingAnEndNeedsNoClearing() throws {
+    var node = line("c", .fixed("a", Point(x: 1, y: 0.5)), nil)
+    node.connector?.end.side = .left
+    try DesignJSON.apply(["connector": ["end": ["node": "b"], "start": ["node": "x", "position": 0.5]]], to: &node)
+    #expect(node.connector?.end.attachment == .smart("b") && node.connector?.start.attachment == .line("x", 0.5))
+    try DesignJSON.apply(["connector": ["start": ["node": NSNull()]]], to: &node)
+    #expect(node.connector?.start.attachment == nil)
+}
+
+@Test func addedVariantsConnectTheirOwnLayers() throws {
+    var main = DesignNode(id: "m", type: .frame, width: 400, height: 100)
+    main.component = true
+    main.variant = ["State": "One"]
+    main.children = [rect("a", 0, 0), rect("b", 300, 0), line("c", .smart("a"), .smart("b"))]
+    var set = DesignNode(id: "s", type: .frame, width: 500, height: 200)
+    set.componentSet = ["State"]
+    set.children = [main]
+    var e = editor([set])
+    var added = ""
+    try e.perform("Add Variant") { added = try ComponentVariants.addVariant(from: "m", in: &$0) }
+    let copy = e.document.node(added)!
+    #expect(copy.children[2].connector?.start.attachment == .smart(copy.children[0].id))
+    // An instance switched to it keeps its own layers connected.
+    var existing = e.document.allIDs()
+    let instance = ComponentSync.makeInstance(of: e.document.node("m")!, existing: &existing)
+    try e.perform("Insert") { try $0.insert(instance, parent: nil, index: nil) }
+    let value = copy.variant!["State"]!
+    try e.perform("Switch") { try ComponentVariants.switchInstances([instance.id], to: ["State": value], in: &$0) }
+    let switched = e.document.node(instance.id)!
+    #expect(switched.children[2].connector?.start.attachment == .smart(switched.children[0].id))
+    #expect(switched.children[2].connector?.end.attachment == .smart(switched.children[1].id) && switched.children[2].overrides.isEmpty)
+}
+
+@Test func aStraightCopyKeepsItsPathBesideALayerInItsWay() throws {
+    // Just far enough below the original, and in the way of the copy 10 points further down.
+    let e = editor([rect("a", 0, 0), rect("wall", 150, 65, 100, 50), rect("b", 300, 0), line("c", .smart("a"), .smart("b"))])
+    var target = DesignEditor(document: e.document, measure: fakeMeasure)
+    let clip = try LayerClipboard(copying: ["c"], from: e.document)
+    var ids: [String] = []
+    try target.perform("Paste") { ids = try clip.paste(into: &$0, frame: nil, visible: nil, step: 1, related: []) }
+    #expect(route(ids[0], target.document).allSatisfy { abs($0.y - 60) < 1e-6 })
+}
+
+@Test func linesGoAroundTheLayersOfGroups() {
+    var group = DesignNode(id: "g", type: .group, x: 150, y: -50)
+    group.children = [rect("g1", 0, 0, 100, 60), rect("g2", 0, 140, 100, 60)]
+    // Between the group's layers, not around the group.
+    #expect(route("c", editor([rect("a", 0, 0), group, rect("b", 300, 0), line("c", .smart("a"), .smart("b"))]).document) == points((100, 50), (300, 50)))
+}
+
+@Test func endsOnCurvesAndDuplicateWaypointsAreFinite() {
+    var curve = line("c", .smart("a"), .smart("b"), .curved)
+    curve.connector?.waypoints = points((200, 200), (200, 200))
+    let document = editor([rect("a", 0, 0), rect("b", 300, 0), curve, line("d", nil, .line("c", 0.5))]).document
+    #expect(route("c", document).count == 7)
+    #expect(route("d", document).allSatisfy { $0.x.isFinite && $0.y.isFinite })
+}
+
+@Test func orthogonalCrossingsJumpWithAnArc() {
+    var upright = line("v", nil, nil)
+    upright.connector?.start.point = Point(x: 50, y: -100)
+    upright.connector?.end.point = Point(x: 50, y: 100)
+    var across = line("h", nil, nil)
+    across.connector?.jump = .arc
+    var e = editor([upright, across])
+    let connector = e.document.node("h")!.connector!
+    #expect(connector.geometry.jumps == points((50, 0)))
+    #expect(ConnectorPath.drawing(connector, strokeWidth: 1).lines.contains { if case .cubic = $0 { return true } else { return false } })
+    try? e.perform("Hide") { try $0.update("v") { $0.visible = false } }
+    #expect(e.document.node("h")?.connector?.geometry.jumps == [])
+}
+
+@Test func anInstancesOwnBendsSurviveEditsOfTheMainComponent() throws {
+    var main = DesignNode(id: "m", type: .frame, width: 400, height: 100)
+    main.component = true
+    main.children = [rect("a", 0, 0), rect("b", 300, 0), line("c", .smart("a"), .smart("b"), .straight)]
+    var e = editor([main])
+    var existing = e.document.allIDs()
+    let instance = ComponentSync.makeInstance(of: e.document.node("m")!, existing: &existing)
+    try e.perform("Insert") { try $0.insert(instance, parent: nil, index: nil) }
+    let own = instance.children[2].id
+    try e.perform("Bend") { try $0.update(own) { $0.connector?.waypoints = points((100, -40)) } }
+    let bent = route(own, e.document)
+    #expect(bent[1] == Point(x: 200, y: 10) && e.document.node(own)?.overrides == ["connector"])
+    try e.perform("Edit Main") { try $0.update("a") { $0.opacity = 0.5 } }
+    #expect(route(own, e.document) == bent)
+    #expect(route(own, DesignEditor(document: try DesignDocument.decode(e.document.encoded()), measure: fakeMeasure).document) == bent)
+}
+
+@Test func connectorsAttachedToGroupsSettleInOneEdit() throws {
+    var group = DesignNode(id: "g", type: .group)
+    group.children = [rect("a", 0, 0), line("c", .smart("a"), .smart("far"))]
+    var e = editor([group, rect("far", 400, 0), rect("x", 0, 400), line("d", .smart("x"), .smart("g")), line("own", nil, nil)])
+    try e.perform("Move") { try $0.update("far") { $0.x = 900; $0.y = 300 } }
+    let settled = e.document
+    try e.perform("Nothing") { try $0.update("x") { $0.name = "x2" } }
+    try e.perform("Nothing") { try $0.update("x") { $0.name = settled.node("x")!.name } }
+    #expect(e.document == settled)
+    // A connector cannot be attached to a group it is in.
+    #expect(throws: DesignError("Layer c: connector.end cannot be attached to a group the connector is in: g")) {
+        var document = e.document
+        try document.update("c") { $0.connector?.end.attachment = .smart("g") }
+        try document.checkConnectors(["c"])
+    }
+}
+
+@Test func aCrowdOfObstaclesFallsBackToThePlainLine() {
+    let crowd = (0..<400).map { rect("w\($0)", 150 + Double($0 % 20) * 37, Double($0 / 20) * 41 - 400, 25, 30) }
+    let clock = ContinuousClock()
+    var path: [Point] = []
+    let time = clock.measure { path = route("c", editor([rect("a", 0, 0), rect("b", 1000, 100)] + crowd + [line("c", .smart("a"), .smart("b"))]).document) }
+    #expect(path.first == Point(x: 100, y: 50) && path.last == Point(x: 1000, y: 150))
+    #expect(time < .seconds(5))
+}
+
+@Test func farApartTargetsStillMakeAReadableFile() throws {
+    let document = editor([rect("a", -900_000, 0), rect("b", 900_000, 0), line("c", .smart("a"), .smart("b"))]).document
+    #expect(throws: Never.self) { try DesignDocument.decode(document.encoded()) }
+}
+
+@Test func playbackClicksPassBesideConnectors() {
+    var frame = DesignNode(id: "f", type: .frame, width: 400, height: 400)
+    var button = rect("button", 150, 150)
+    button.interaction = .back
+    var diagonal = line("c", nil, nil, .straight)
+    diagonal.connector?.end.point = Point(x: 400, y: 400)
+    frame.children = [button, diagonal]
+    let laidOut = editor([frame]).document.node("f")!
+    #expect(Prototype.responder(in: laidOut, at: Point(x: 240, y: 160))?.id == "button")
+    #expect(Prototype.hits(in: laidOut, at: Point(x: 200, y: 200)).last?.node.id == "c")
+}

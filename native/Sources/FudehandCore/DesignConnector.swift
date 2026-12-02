@@ -158,9 +158,11 @@ public struct DesignConnector: Equatable, Sendable {
         self[keyPath: end].side = d == Point(x: 0, y: 0) ? nil : .facing(d)
     }
 
-    /// Keeps the path as it is now once an end is free: an orthogonal line's bends become waypoints.
+    /// Keeps the path as it is now: an orthogonal line's bends become waypoints, or its middle when it has none.
     mutating func bakeBends() {
-        if routing == .orthogonal, waypoints.isEmpty { waypoints = Array(geometry.route.dropFirst().dropLast()) }
+        let route = geometry.route
+        guard routing == .orthogonal, waypoints.isEmpty, route.count > 1 else { return }
+        waypoints = route.count > 2 ? Array(route.dropFirst().dropLast()) : [Point(x: (route[0].x + route[1].x) / 2, y: (route[0].y + route[1].y) / 2)]
     }
 
     public func end(_ which: ConnectorEndpoint) -> ConnectorEnd { which == .start ? start : end }

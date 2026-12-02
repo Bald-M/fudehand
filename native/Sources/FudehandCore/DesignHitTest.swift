@@ -27,7 +27,7 @@ public enum DesignHitTest {
         return search(document.nodes, origin: Point(x: 0, y: 0)) ?? []
     }
 
-    private static func hits(_ node: DesignNode, at point: Point, _ tolerance: Double) -> Bool {
+    static func hits(_ node: DesignNode, at point: Point, _ tolerance: Double) -> Bool {
         guard let connector = node.connector else { return false }
         if connector.geometry.labelFrames.contains(where: { $0.contains(point) }) { return true }
         let reach = max(tolerance, (node.stroke?.width ?? 0) * (connector.isDouble ? 1.5 : 0.5))

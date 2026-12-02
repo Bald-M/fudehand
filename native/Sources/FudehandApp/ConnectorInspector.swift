@@ -14,7 +14,7 @@ struct ConnectorSection<Reset: View>: View {
 
     var body: some View {
         InspectorSection(L("Connector"), accessory: { reset }) {
-            Picker(L("Routing"), selection: Binding(get: { connector.routing }, set: { v in update("Change Routing") { $0.routing = v; $0.waypoints = [] } })) {
+            Picker(L("Routing"), selection: Binding(get: { connector.routing }, set: { v in update("Change Routing") { $0.routing = v } })) {
                 Text(L("Straight")).tag(ConnectorRouting.straight)
                 Text(L("Orthogonal")).tag(ConnectorRouting.orthogonal)
                 Text(L("Curved")).tag(ConnectorRouting.curved)

@@ -21,6 +21,8 @@ struct ConnectorSync {
         let origin: Point
         var node: DesignNode
         var connector: DesignConnector
+        /// Whether it and every layer it is in are visible.
+        let shown: Bool
         /// The route on the canvas, once worked out.
         var route: [Point] = []
     }
@@ -29,17 +31,28 @@ struct ConnectorSync {
     private static let epsilon = 1e-6
 
     mutating func resolve(_ document: inout DesignDocument, restructured: Bool, measure: TextMeasure) {
+        // A group takes the size of the connectors in it, which other connectors may be attached to.
+        var first = restructured
+        for _ in 0..<4 {
+            guard resolveOnce(&document, restructured: first, measure: measure) else { return }
+            first = false
+        }
+    }
+
+    /// Returns whether layers other than connectors changed, so that connectors may have to be resolved again.
+    private mutating func resolveOnce(_ document: inout DesignDocument, restructured: Bool, measure: TextMeasure) -> Bool {
         if restructured { reset() }
         let paths = found ?? Self.connectorPaths(document.nodes)
         found = paths
-        guard !paths.isEmpty else { return }
+        guard !paths.isEmpty else { return false }
         var items: [String: Item] = [:]
         var order: [String] = []
         for path in paths {
             let node = document[path]
             guard let connector = node.connector else { continue }
             let world = Self.worldRect(path, in: document)
-            items[node.id] = Item(path: path, origin: Point(x: world.x - node.x, y: world.y - node.y), node: node, connector: connector)
+            items[node.id] = Item(path: path, origin: Point(x: world.x - node.x, y: world.y - node.y), node: node, connector: connector,
+                                  shown: (1...path.count).allSatisfy { document[Array(path.prefix($0))].visible })
             order.append(node.id)
         }
         locate(Set(items.values.flatMap { [$0.connector.start, $0.connector.end].compactMap { $0.attachment?.node } }), in: document)
@@ -52,7 +65,8 @@ struct ConnectorSync {
             for end in ConnectorEndpoint.allCases {
                 guard let attachment = connector.end(end).attachment else { continue }
                 let target = places[attachment.node]
-                var valid = target != nil && attachment.node != id
+                // A group it is in would grow with it.
+                var valid = target != nil && attachment.node != id && !(item.path.starts(with: target!) && document[target!].type == .group)
                 if case .line = attachment {
                     route(attachment.node)
                     // On a cycle the connector's target has no route yet.
@@ -138,12 +152,17 @@ struct ConnectorSync {
             var node = item.node, connector = item.connector
             node.x = corner.x - item.origin.x
             node.y = corner.y - item.origin.y
-            node.width = box.width
-            node.height = box.height
-            connector.geometry.route = item.route.map { $0 - corner }
+            // Within what reading a file accepts, as `DesignLayout.clamp` keeps the other layers.
+            let limit = DesignJSON.maximumMagnitude
+            func clamped(_ value: Double) -> Double { min(max(value, -limit), limit) }
+            node.x = clamped(node.x)
+            node.y = clamped(node.y)
+            node.width = min(box.width, limit)
+            node.height = min(box.height, limit)
+            connector.geometry.route = item.route.map { Point(x: clamped($0.x - corner.x), y: clamped($0.y - corner.y)) }
             connector.start.point = connector.geometry.route[0]
             connector.end.point = connector.geometry.route[connector.geometry.route.count - 1]
-            connector.waypoints = connector.waypoints.map { $0 - moved }
+            connector.waypoints = connector.waypoints.map { Point(x: clamped($0.x - moved.x), y: clamped($0.y - moved.y)) }
             let local = points.map { $0 - corner }
             connector.geometry.labelFrames = connector.labels.map { label in
                 let size = measure(label.designText, nil)
@@ -158,13 +177,15 @@ struct ConnectorSync {
             node.connector = connector
             if !Self.same(node, item.node) { results.append((item.path, node)) }
         }
-        guard !results.isEmpty else { return }
+        guard !results.isEmpty else { return false }
         let before = document.nodes
         for result in results { document.update(at: result.path) { $0 = result.node } }
         // A group is the size of its child layers, connectors included.
         if results.contains(where: { result in (1..<result.path.count).contains { document[Array(result.path.prefix($0))].type == .group } }) {
             DesignLayout.apply(to: &document.nodes, measure: measure, unchangedFrom: before)
+            return true
         }
+        return false
     }
 
     /// Pasted copies keep their paths: a copied orthogonal line that the layers around it now would reroute gets its bends as waypoints.
@@ -253,7 +274,7 @@ struct ConnectorSync {
         var result: [String: [Point]] = [:]
         let lines = items.map { item -> (item: Item, box: Rect, shown: Bool) in
             (item, Rect.union(item.route.map { Rect(x: $0.x, y: $0.y, width: 0, height: 0) }) ?? Rect(x: 0, y: 0, width: 0, height: 0),
-             item.node.visible && item.connector.routing != .curved)
+             item.shown && item.connector.routing != .curved)
         }
         for (index, line) in lines.enumerated() where line.shown && (line.item.connector.jump ?? setting) != .none {
             var points: [Point] = []
@@ -311,6 +332,9 @@ extension DesignDocument {
                 func fail(_ text: String) -> DesignError { DesignError("Layer \(id): connector.\(end.rawValue) \(text)") }
                 guard let target = byID[attachment.node] else { throw fail("is attached to a layer that does not exist: \(attachment.node)") }
                 if attachment.node == id { throw fail("cannot be attached to the connector itself") }
+                if target.type == .group, DesignDocument(nodes: [target]).allIDs().contains(id) {
+                    throw fail("cannot be attached to a group the connector is in: \(attachment.node)")
+                }
                 if case .line = attachment {
                     guard target.type == .connector else { throw fail("takes position only when node is a connector; \(attachment.node) is a \(target.type.rawValue)") }
                 } else if target.type == .connector {

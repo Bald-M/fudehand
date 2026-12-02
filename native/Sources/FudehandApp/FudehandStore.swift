@@ -95,8 +95,9 @@ final class FudehandStore: ObservableObject {
         return index
     }
     private var inGesture = false
-    /// The connector drag in progress: the document it began with, and the id of the connector being drawn.
-    var connectorDrag: (start: DesignIndex, id: String)?
+    /// The connector drag in progress: the document it began with, the id of the connector being drawn, and
+    /// whether another edit was made during it.
+    var connectorDrag: (start: DesignIndex, id: String, rebased: Bool)?
     /// The document was replaced while the editor window was not open: once the canvas appears, fit all at its actual size. The size changes a few times while the window opens,
     /// so this ends only after the size has been stable for a short while.
     private var fitWhenCanvasSized = false
@@ -827,10 +828,20 @@ extension FudehandStore: CanvasHost {
     func canvasMove(_ origins: [String: Point]) {
         let index = self.index
         let roots = outermost(Set(origins.keys), in: index)
+        let editorStart = editor.gestureStart
         editor.applyLive { document in
             // The roots are not nested in each other, so moving one leaves the others' indexed rectangles and paths valid.
             for (id, target) in origins where roots.contains(id) {
                 guard let current = index.worldRect(id), let path = index.indexPath(of: id) else { continue }
+                if index.node(id)?.type == .connector, let start = editorStart, let node = start.node(id), let rect = start.worldRect(id) {
+                    // Rerouting moves a connector's corner while it is dragged, so it is moved from where the drag began.
+                    document.update(at: path) {
+                        $0 = node
+                        $0.x += target.x - rect.x
+                        $0.y += target.y - rect.y
+                    }
+                    continue
+                }
                 document.update(at: path) { $0.x += target.x - current.x; $0.y += target.y - current.y }
             }
         }

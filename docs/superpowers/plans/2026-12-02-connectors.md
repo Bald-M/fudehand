@@ -26,11 +26,11 @@
 
 ## Tasks
 
-1. **Model and JSON** — `DesignConnector.swift`, `DesignDocument`, `DesignJSON`, `ComponentProperty`. Tests `ConnectorModelTests`: round trip, defaults, every field's bad value, version 11 file, update merging, read-only `route`/`width`/`height`.
-2. **Routing** — `ConnectorRouter.swift` (`route(_:) -> [Point]`, pure geometry), `ConnectorPath.swift` (commands, flattening, length, distance, offset, markers, trimming, jumps). Tests `ConnectorRouterTests`, `ConnectorPathTests`.
-3. **Sync** — `ConnectorSync.swift`; `DesignEditor`, `DesignLayout`, `ComponentSync`, `LayerClipboard`, `PaintBounds`, `DesignHitTest`. Tests `ConnectorSyncTests`: follow, side change, fixed on resize, attach to a connector, deleted target, group, auto layout, instance, paste, undo, save and reopen.
+1. **Model and JSON** — `DesignConnector.swift`, `DesignDocument`, `DesignJSON`, `ComponentProperty`. Tests `ConnectorTests`: round trip, defaults, every field's bad value, version 11 file, update merging, read-only `route`/`width`/`height`.
+2. **Routing** — `ConnectorRouter.swift` (`route(_:) -> [Point]`, pure geometry), `ConnectorPath.swift` (commands, flattening, length, distance, offset, markers, trimming, jumps). Tests `ConnectorTests`.
+3. **Sync** — `ConnectorSync.swift`; `DesignEditor`, `DesignLayout`, `ComponentSync`, `LayerClipboard`, `PaintBounds`, `DesignHitTest`. Tests `ConnectorTests`: follow, side change, fixed on resize, attach to a connector, deleted target, group, auto layout, instance, paste, undo, save and reopen.
 4. **Editing** — `ConnectorEditing.swift`: drag targets, handles, create, reconnect, bend, label, reset, swap, split; `CanvasInteraction` states. Tests `ConnectorEditingTests`, `CanvasInteractionTests`.
-5. **Drawing** — `ConnectorLayer.swift`, renderer, overlay, HTML export. Tests in `ConnectorRendererTests`, `DesignHTMLTests`.
-6. **Canvas and panels** — canvas events, context menu, toolbar, properties panel, document section, four string tables. Tests in `CanvasInputTests`, `ConnectorStoreTests`.
+5. **Drawing** — `ConnectorLayer.swift`, renderer, overlay, HTML export. Tests in `ConnectorCanvasTests`, `DesignHTMLTests`.
+6. **Canvas and panels** — canvas events, context menu, toolbar, properties panel, document section, four string tables. Tests in `ConnectorCanvasTests`.
 7. **Agent tools** — protocol, dispatch, `fudehand-tools.mjs`, `docs/agent-tools.md`, GLOSSARY, `docs/macos.md`, CHANGELOG. Tests listed in agent-tools §6.
 8. **Evidence** — full suites, benchmarks against the base commit, light and dark screenshots.

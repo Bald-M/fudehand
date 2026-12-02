@@ -93,6 +93,18 @@ private extension CanvasHarness {
     #expect(connector.start.attachment == .smart("a"))
 }
 
+@Test @MainActor func escapeAfterAnAgentEditLeavesNoHalfDrawnConnector() throws {
+    let h = CanvasHarness(document: document())
+    defer { h.dispose() }
+    h.setTool(.connector)
+    h.press(250, 300)
+    h.drag(300, 350)
+    try h.store.perform("Agent: Update Layer") { try $0.update("a") { $0.name = "Renamed" } }
+    h.drag(310, 360)
+    try h.key(53)
+    #expect(h.store.editor.document.nodes.count == 3 && h.store.editor.document.node("a")?.name == "Renamed")
+}
+
 @Test @MainActor func draggingAnAttachedLayerReroutesItsConnectorAndIsOneStep() {
     let h = CanvasHarness(document: document())
     defer { h.dispose() }
@@ -131,6 +143,9 @@ private extension CanvasHarness {
     h.store.updateConnector("c", "Bend") { $0.waypoints = [Point(x: 50, y: 80)] }
     let menu = h.store.canvasConnectorMenu("c", waypoint: 0, at: Point(x: 0, y: 0))
     #expect(menu.items.map(\.title) == ["Delete Bend", "Add Label", "Swap Ends", "Reset Line"])
+    choose(menu.items[0])
+    #expect(h.store.editor.document.node("c")?.connector?.waypoints == [])
+    h.store.undo()
     choose(menu.items[3])
     #expect(h.store.editor.document.node("c")?.connector?.waypoints == [])
     choose(menu.items[2])
@@ -157,6 +172,18 @@ private extension CanvasHarness {
     #expect((split["ids"] as? [String])?.count == 2 && store.editor.undoName == "Agent: Split Connector")
     let document = try await control(store, .getDocument)
     #expect(document["connectorJumps"] as? String == "gap" && document["version"] as? Int == 12)
+}
+
+@Test @MainActor func theContextMenuOpensOnAConnectorOnly() throws {
+    let h = CanvasHarness(document: document())
+    defer { h.dispose() }
+    func menu(_ x: Double, _ y: Double) -> NSMenu? {
+        let event = NSEvent.mouseEvent(with: .rightMouseDown, location: h.canvas.convert(NSPoint(x: x, y: y), to: nil), modifierFlags: [], timestamp: 0,
+                                       windowNumber: h.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        return h.canvas.menu(for: event)
+    }
+    #expect(menu(50, 150) == nil)
+    #expect(menu(200, 150)?.items.count == 3 && h.store.selection == ["c"])
 }
 
 @Test @MainActor func smartAndFixedEndsSwitchInPlace() {
@@ -192,4 +219,46 @@ private extension CanvasHarness {
     try? e.perform("Change") { try $0.update("c") { $0.connector?.labels = [] } }
     renderer.sync(e.document.nodes)
     #expect(layer?.sublayers?.count == 3)
+}
+
+@Test @MainActor func draggingAPartlyAttachedConnectorFollowsThePointer() {
+    var start = document()
+    start.nodes[2].connector?.end.attachment = nil
+    start.nodes[2].connector?.end.point = Point(x: 300, y: 300)
+    let h = CanvasHarness(document: start)
+    defer { h.dispose() }
+    func end() -> Point {
+        let rect = h.store.editor.document.worldRect("c")!, point = h.store.editor.document.node("c")!.connector!.end.point
+        return Point(x: rect.x + point.x, y: rect.y + point.y)
+    }
+    let before = end()
+    h.store.setSelection(["c"])
+    h.store.canvasBeginGesture("Move Layers")
+    let origin = h.store.editor.document.worldRect("c")!
+    for step in 1...5 { h.store.canvasMove(["c": Point(x: origin.x + Double(step) * 10, y: origin.y + Double(step) * 10)]) }
+    h.store.canvasEndGesture()
+    #expect(abs(end().x - before.x - 50) < 1e-6 && abs(end().y - before.y - 50) < 1e-6)
+}
+
+@Test @MainActor func connectionPointsLeaveLabelsAndNeighborsAlone() {
+    var start = document()
+    start.nodes[1].x = 110
+    var screen = DesignNode(id: "screen", type: .frame, name: "Screen", x: 0, y: 300, width: 60, height: 200)
+    screen.fill = .white
+    start.nodes.append(screen)
+    let h = CanvasHarness(document: start)
+    defer { h.dispose() }
+    h.move(50, 150)
+    #expect(h.canvas.connecting == "a")
+    #expect(h.canvas.hitTarget(at: NSPoint(x: 115, y: 154)) == .node("b"))
+    h.move(30, 500)
+    #expect(h.canvas.hitTarget(at: NSPoint(x: 30, y: 388)) == .label("screen"))
+}
+
+@Test @MainActor func doubleClickingTheMiddleHandleAddsALabel() {
+    let h = CanvasHarness(document: document())
+    defer { h.dispose() }
+    h.click(NSPoint(x: 250, y: 150))
+    h.click(NSPoint(x: 250, y: 150), clicks: 2)
+    #expect(h.store.editor.document.node("c")?.connector?.labels.count == 1)
 }

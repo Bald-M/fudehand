@@ -201,6 +201,10 @@ public struct CanvasInteraction {
             state = .connecting(.connect(id, anchor: anchor), origin: point, started: false)
             return []
         case .connectorHandle(let id, let kind):
+            if clickCount >= 2, case .segment = kind {
+                state = .idle
+                return [.enter(id, CanvasGeometry.screenToWorld(point, viewport: context.viewport))]
+            }
             let drag: ConnectorDrag
             switch kind {
             case .end(let end): drag = .end(id, end)

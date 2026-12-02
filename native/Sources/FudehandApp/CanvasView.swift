@@ -533,11 +533,6 @@ final class FudehandCanvasView: NSView {
                 if let label = frames.lastIndex(where: { $0.contains(Point(x: point.x - rect.x, y: point.y - rect.y)) }) { return .connectorLabel(id, label) }
             }
         }
-        for id in connectionSources {
-            for place in ConnectorEditing.connectionPoints(of: id, in: index, scale: liveViewport.scale) where isNear(place.point, screen, CanvasOverlay.handleHitRadius) {
-                return .connectionPoint(id, place.anchor)
-            }
-        }
         if let id = handleTarget, let rect = index.worldRect(id) {
             for handle in ResizeHandle.allCases {
                 let anchor = CanvasOverlay.screenPoint(handle, of: rect, viewport: liveViewport)
@@ -550,7 +545,16 @@ final class FudehandCanvasView: NSView {
             if CanvasOverlay.labelRect(for: node, viewport: liveViewport).contains(screen) { return .label(node.id) }
         }
         let path = DesignHitTest.path(at: worldPoint(screen), in: document, tolerance: 5 / liveViewport.scale)
-        return DesignHitTest.selectable(path: path, selection: selection, index: index, deep: deep).map(HitTarget.node) ?? .empty
+        let hit = DesignHitTest.selectable(path: path, selection: selection, index: index, deep: deep)
+        // A connection point lies over empty canvas, the layers its layer is in, and the connectors already attached to its
+        // layer; another layer there is hit itself.
+        for id in connectionSources where hit == nil || tool == .connector || index.ancestry(of: id).dropLast().contains(hit!)
+            || index.node(hit!)?.connector?.attached(to: id) == true {
+            for place in ConnectorEditing.connectionPoints(of: id, in: index, scale: liveViewport.scale) where isNear(place.point, screen, CanvasOverlay.handleHitRadius) {
+                return .connectionPoint(id, place.anchor)
+            }
+        }
+        return hit.map(HitTarget.node) ?? .empty
     }
 
     /// While a thread's popover holds the keyboard, the first click back on the canvas acts (collapsing the thread or
@@ -701,7 +705,7 @@ final class FudehandCanvasView: NSView {
     /// over the layers it is in.
     private func updateConnecting(_ hovered: String?, at screen: NSPoint) {
         if let connecting, hovered != connecting, let rect = index.worldRect(connecting),
-           hovered == nil || index.ancestry(of: connecting).contains(hovered!),
+           hovered == nil || index.ancestry(of: connecting).contains(hovered!) || index.node(hovered!)?.connector?.attached(to: connecting) == true,
            CanvasOverlay.screenRect(rect, viewport: liveViewport)
                .insetBy(dx: -ConnectorEditing.connectionPointOffset - 8, dy: -ConnectorEditing.connectionPointOffset - 8).contains(screen) { return }
         guard connecting != hovered else { return }

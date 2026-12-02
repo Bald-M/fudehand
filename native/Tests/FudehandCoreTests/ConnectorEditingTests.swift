@@ -31,11 +31,14 @@ private func route(_ id: String, _ document: DesignDocument) -> [Point] {
 }
 
 @Test func drawingFromAConnectionPointIsOneStep() {
-    var e = DesignEditor(document: DesignDocument(nodes: [rect("a", 0, 0), rect("b", 400, 0)]), measure: fakeMeasure)
+    var document = DesignDocument(nodes: [rect("a", 0, 0), rect("b", 400, 0)])
+    document.connectorStyle.routing = .curved
+    document.connectorStyle.stroke.width = 5
+    var e = DesignEditor(document: document, measure: fakeMeasure)
     drag(&e, .connect("a", anchor: Point(x: 1, y: 0.5)), [Point(x: 200, y: 30), Point(x: 300, y: 40), Point(x: 450, y: 60)])
     let connector = e.document.node("new")?.connector
     #expect(connector?.start.attachment == .fixed("a", Point(x: 1, y: 0.5)) && connector?.end.attachment == .smart("b"))
-    #expect(connector?.end.marker == .arrow)
+    #expect(connector?.end.marker == .arrow && connector?.routing == .curved && e.document.node("new")?.stroke?.width == 5)
     #expect(e.undoName == "Create Connector" && e.undo() && e.document.nodes.count == 2 && !e.canUndo)
 }
 

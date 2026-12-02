@@ -302,7 +302,7 @@ public enum ConnectorEditing {
             guard let connector = index.node(line)?.connector, let box = index.worldRect(line) else { return false }
             let reach = insertDistance / scale
             guard center.x >= box.minX - reach, center.x <= box.maxX + reach, center.y >= box.minY - reach, center.y <= box.maxY + reach,
-                  !index.ancestry(of: line).contains(id) else { return false }
+                  !index.ancestry(of: line).contains(where: { $0 == id || index.node($0)?.instance != nil }) else { return false }
             let related = [connector.start, connector.end].compactMap { $0.attachment?.node }
             let family = Set(index.ancestry(of: id))
             guard !related.contains(where: { family.contains($0) || index.ancestry(of: $0).contains(id) }) else { return false }

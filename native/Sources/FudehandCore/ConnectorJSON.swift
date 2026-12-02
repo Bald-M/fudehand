@@ -48,6 +48,22 @@ extension DesignJSON {
         return connector
     }
 
+    /// An end given another `node`, `anchor`, or `position` drops what belonged to its old attachment, so it can be reattached and
+    /// freed without clearing each field.
+    static func replacingAttachments(_ changes: [String: Any]) -> [String: Any] {
+        var changes = changes
+        guard var connector = changes["connector"] as? [String: Any] else { return changes }
+        for key in ["start", "end"] {
+            guard var end = connector[key] as? [String: Any] else { continue }
+            func clear(_ names: [String]) { for name in names where end[name] == nil { end[name] = NSNull() } }
+            if end["node"] is NSNull { clear(["anchor", "position"]) } else if end["node"] != nil { clear(["side", "anchor", "position"]) }
+            if end["anchor"] is [String: Any] { clear(["position"]) } else if end["position"] is NSNumber { clear(["anchor"]) }
+            connector[key] = end
+        }
+        changes["connector"] = connector
+        return changes
+    }
+
     private static func point(_ reader: Reader, default fallback: Double? = nil) throws -> Point {
         Point(x: try reader.number("x", default: fallback), y: try reader.number("y", default: fallback))
     }

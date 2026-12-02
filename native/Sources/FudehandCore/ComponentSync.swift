@@ -223,6 +223,7 @@ public enum ComponentSync {
                     previous = oldByID?[node.id]
                 }
                 if let previous, previous == node { continue }
+                if let previous, previous.type != node.type { restructured = true }
                 let isRoot = instanceOf == nil && node.instance != nil
                 if node.component || isRoot {
                     let moved = previous.map { ComponentSync.differsOnlyInPosition($0, node) } ?? false
@@ -394,6 +395,8 @@ public enum ComponentSync {
     private static func syncLayer(_ layer: inout DesignNode, from source: DesignNode, isRoot: Bool, newID: () -> String) {
         for group in propertyGroups {
             if isRoot && rootOwned.contains(group.whole.path) { continue }
+            // An overridden connector's points are relative to its own corner.
+            if layer.type == .connector, layer.overrides.contains("connector"), ["x", "y", "width", "height"].contains(group.whole.path) { continue }
             if layer.overrides.contains(group.whole.path) { continue }
             if group.fields.contains(where: { layer.overrides.contains($0.path) }) {
                 for field in group.fields where !layer.overrides.contains(field.path) { field.copy(from: source, to: &layer) }

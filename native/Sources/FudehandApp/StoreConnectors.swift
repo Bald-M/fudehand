@@ -5,22 +5,29 @@ import FudehandCore
 extension FudehandStore {
     func canvasBeginConnector(_ drag: ConnectorDrag) {
         canvasBeginGesture(drag.stepName)
-        connectorDrag = (index, DesignDocument.newID(existing: editor.document.allIDs()))
+        connectorDrag = (index, DesignDocument.newID(existing: editor.document.allIDs()), false)
     }
 
     func canvasDragConnector(_ drag: ConnectorDrag, to point: Point, scale: Double, constrained: Bool, freely: Bool) {
         guard let current = connectorDrag else { return }
         // Something else (an Agent) edited the document during the drag: it goes on from there.
         if let start = editor.gestureStart, start != current.start.document {
-            connectorDrag = (DesignIndex(start), current.id)
+            connectorDrag = (DesignIndex(start), current.id, true)
         }
-        guard let (start, id) = connectorDrag else { return }
+        guard let (start, id, rebased) = connectorDrag else { return }
+        var drag = drag
+        if rebased, case .segment(let connector, let segment, _) = drag {
+            // The bend pulled out so far is in the document: it is the bend that goes on moving. An orthogonal line's segments
+            // have been renumbered, so it stays as it is.
+            guard start.node(connector)?.connector?.routing != .orthogonal else { return }
+            drag = .waypoint(connector, segment)
+        }
         let next = ConnectorEditing.applying(drag, at: point, to: start, scale: scale, constrained: constrained, freely: freely, newID: id)
         applyLive { $0 = next }
     }
 
     func canvasEndConnector(_ drag: ConnectorDrag, scale: Double) {
-        guard let (_, id) = connectorDrag else { return }
+        guard let (_, id, _) = connectorDrag else { return }
         let connector = drag.connector ?? id
         applyLive { ConnectorEditing.tidy(connector, in: &$0, tolerance: 4 / scale) }
         canvasEndGesture()
@@ -29,7 +36,10 @@ extension FudehandStore {
     }
 
     func canvasCancelConnector() {
+        let id = connectorDrag?.id
         cancelGesture()
+        // An Agent's edit during the drag recorded the connector drawn so far.
+        if let id, editor.document.node(id) != nil { edit("Delete Layers") { try $0.delete([id]) } }
     }
 
     func canvasInsert(_ id: String, into connector: String) {

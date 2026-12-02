@@ -53,7 +53,7 @@ Node coordinates relative to the connector itself make moving, grouping, reparen
 - **Jumps.** Where an orthogonal or straight connector with jumps crosses an earlier one (below it in the document), it draws an arc or leaves a gap.
 - **Layout.** A connector in an auto layout frame is not laid out and takes no space.
 - **Split.** Inserting a layer into a connector keeps the connector from its start to the layer and adds a second one from the layer to the old end; both keep the style, labels and waypoints go to the half they are on, and connectors attached to it move with their place.
-- **Copies.** Copied with its targets, a connector attaches to the copies; a target not copied leaves the end free, keeping the path (bends become waypoints, the side is kept).
+- **Copies.** Copied with its targets, a connector attaches to the copies; a target not copied leaves the end free. Copied alone or with both targets, it keeps its path: where the layers around the copy would reroute it, its bends become waypoints.
 - **Instances.** Attachments inside a main component point at the instance's own layers in each instance.
 
 ## Gestures

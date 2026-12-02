@@ -234,18 +234,15 @@ public struct LayerClipboard: Equatable {
             next.id = renamed[node.id]!
             if case .toggleVisibility(let targets) = node.interaction { next.interaction = .toggleVisibility(targets: targets.map { renamed[$0] ?? $0 }) }
             if node.type == .connector, var connector = node.connector {
-                var freed = false
                 for end in ConnectorEndpoint.allCases {
                     guard let attachment = connector.end(end).attachment else { continue }
                     if let id = renamed[attachment.node] {
                         connector[keyPath: end.keyPath].attachment = attachment.pointed(at: id)
                     } else {
-                        // Its target was not copied: the end stays where it is, and the path with it.
+                        // Its target was not copied: the end stays where it is.
                         connector.free(end.keyPath)
-                        freed = true
                     }
                 }
-                if freed { connector.bakeBends() }
                 next.connector = connector
             }
             let isRoot = !inInstance && node.instance != nil

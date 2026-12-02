@@ -650,7 +650,7 @@ public enum DesignJSON {
             if (changes["connector"] as? [String: Any])?["route"] != nil { throw DesignError("Layer \(node.id): cannot change connector.route") }
         }
         var object = self.object(node, includeImageData: true, includeChildren: false)
-        merge(changes, into: &object)
+        merge(node.type == .connector ? replacingAttachments(changes) : changes, into: &object)
         // Effects are replaced whole, and the Agent reads a texture's image as "<N bytes>" (see `object`), so a texture sent back
         // with that placeholder, at the place in the list where the same texture is, keeps its image.
         if var effects = object["effects"] as? [[String: Any]] {

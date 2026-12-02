@@ -98,7 +98,7 @@ public enum DesignHTML {
                 rules.insert(".\(name)::before { \(glyph.map { $0 + ";" }.joined(separator: " ")) }", at: ruleIndex + 1)
                 tag = #"\#(indent)<span \#(open) role="img" aria-label="\#(escape(node.name))"></span>"#
             case .connector:
-                tag = "\(indent)<svg \(open) aria-label=\"\(escape(node.name))\">\(svg(node, maskID: "\(name)-mask"))</svg>"
+                tag = "\(indent)<svg \(open) role=\"img\" aria-label=\"\(escape(node.name))\">\(svg(node, maskID: "\(name)-mask"))</svg>"
             case .frame, .group, .rectangle, .ellipse:
                 if let layout = node.layout, node.type == .frame { css += flex(layout) }
                 let childContext: Context = node.type == .frame ? node.layout.map(Context.flow) ?? .absolute : .absolute
@@ -123,7 +123,10 @@ public enum DesignHTML {
         func size(_ node: DesignNode, context: Context) -> [String] {
             var css: [String] = []
             var keepWidth = true, keepHeight = true
-            if node.type == .connector { return ["width: \(Self.px(node.width))", "height: \(Self.px(node.height))", "overflow: visible"] }
+            if node.type == .connector {
+                // Browsers draw nothing of an SVG without a size, as a straight line has.
+                return ["width: \(Self.px(max(node.width, 1)))", "height: \(Self.px(max(node.height, 1)))", "overflow: visible"]
+            }
             if case .flow = context, node.type == .group { css.append("flex-shrink: 0") }
             if case .flow(let layout) = context, node.type != .group {
                 let horizontal = layout.direction == .horizontal
