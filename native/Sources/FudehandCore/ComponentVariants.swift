@@ -311,11 +311,14 @@ public enum ComponentVariants {
         return variant.id
     }
 
-    /// Copies of `nodes` and their layers with ids `existing` lacks (added to it). Layers their interactions name, connector ends inside them, and instances in
-    /// them of main components among them, follow the copies.
-    static func freshCopies(_ nodes: [DesignNode], existing: inout Set<String>) -> [DesignNode] {
+    /// Copies of `nodes` and their layers with ids `existing` lacks (added to it), except that layers in `keeping` keep their ids.
+    /// Layers their interactions name, connector ends inside them, and instances in them of main components among them, follow
+    /// the copies.
+    static func freshCopies(_ nodes: [DesignNode], existing: inout Set<String>, keeping: Set<String> = []) -> [DesignNode] {
         var renamed: [String: String] = [:]
+        existing.formUnion(keeping)
         DesignDocument(nodes: nodes).forEach { layer in
+            if keeping.contains(layer.id) { renamed[layer.id] = layer.id; return }
             let id = DesignDocument.newID(existing: existing)
             existing.insert(id)
             renamed[layer.id] = id
