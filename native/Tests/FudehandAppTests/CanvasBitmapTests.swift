@@ -606,3 +606,27 @@ enum CanvasBitmapFixture {
     #expect(renderer.backdrops(for: "card").isEmpty)
     #expect(renderer.root.sublayers?.count == 1)
 }
+
+// #298: the layers the pixel budget left out of the last document are not left out of the next one before its bitmaps are drawn.
+
+@Test @MainActor func droppingTheBitmapsForgetsTheLayersThePixelBudgetLeftOut() async throws {
+    let document = CanvasBitmapFixture.document()
+    let bitmaps = CanvasBitmaps()
+    bitmaps.pixelBudget = 1
+    #expect(bitmaps.drawNext(document.nodes, near: CGRect(x: -100, y: -100, width: 1200, height: 900), scale: 2, finished: {}) == nil)
+    #expect(bitmaps.awaiting(document.nodes).isEmpty)
+    bitmaps.removeAll()
+    #expect(bitmaps.awaiting(document.nodes) == ["g"])
+}
+
+@Test @MainActor func documentOpenedAgainAfterThePixelBudgetRanOutStartsWithoutEffects() async throws {
+    let h = CanvasHarness(document: CanvasBitmapFixture.document())
+    defer { h.dispose() }
+    h.canvas.bitmaps.pixelBudget = 1
+    try await CanvasBitmapFixture.wait { liveWithEffects(h, "card") }
+    // The same document (same layer ids) is loaded again.
+    h.canvas.documentLoaded()
+    h.canvas.show(h.canvas.index)
+    #expect(onCanvas(h, "g"))
+    #expect(!liveWithEffects(h, "card"))
+}

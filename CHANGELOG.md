@@ -12,6 +12,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ### Fixed
 
+- An image sequence that mixes bitmaps and SVG images now stays within its pixel limit while playing: the SVG images share what the bitmaps leave instead of an even part of the whole limit (#297).
 - A *Progress* animation on a shape with a background blur, rotated or not, keeps the blur to the part of the shape shown instead of letting it spill past the edge or shift aside, and the blur covers the whole shape again when it ends at 100% (#296).
 - Creating a document, using a template, going back to the current file, or closing the editor window while a large file is still being read no longer ends with that file replacing your choice or opening the editor window again (#286).
 - Orthogonal connectors go around the layers in container shapes such as swimlanes, both inside a container and across containers, and no longer go around a whole container (#292).
@@ -22,6 +23,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 - A connector end dropped on a layer in a swimlane or other container shape inside a frame, as in the *Sequence Flow* template, attaches to that layer instead of the whole container, and hovering the layer shows its own connection points (#291).
 - Dropping a layer on a connector no longer inserts it into a connector inside a locked frame or group (#294).
 - A connector moved inside an instance no longer springs back on the next edit or after reopening, and one that was moved or bent keeps its bends and free ends when the instance switches variants. Moving or bending a connector inside an instance overrides the connector as a whole (so it then keeps its routing, markers, and labels too), never its position or size apart, and *Reset Override* puts it back where the main component has it (#293).
+- Duplicating several variants together, or variants with other layers, points the interactions, timer rotations, and connectors of each new variant at the copies of the layers duplicated with it instead of the originals (#309).
 - Resetting the interaction, connector, or timer rotation of a layer inside an instance points it at the instance's own layers instead of the main component's, and it follows the main component again (#287).
 - A main component cut and then pasted into a selected component set keeps its id, so its instances stay linked to the new variant instead of becoming ordinary layers when the file is opened again (#300).
 
