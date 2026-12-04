@@ -78,8 +78,9 @@ public enum ComponentSync {
                     if paths.contains("timerRotation"), layer.timerRotation == rewritten(source.timerRotation, ids) {
                         paths.remove("timerRotation")
                     }
-                    if paths.contains("connector"), layer.connector?.settings() == source.connector?.settings(renaming: ids) {
-                        paths.remove("connector")
+                    if layer.type == .connector {
+                        paths.subtract(connectorGeometry)
+                        if sameLine(layer, source, renaming: ids, isRoot: isRoot) { paths.remove("connector") } else { paths.insert("connector") }
                     }
                     if isRoot { paths.subtract(rootOwned) }
                     layer.overrides = paths
@@ -114,6 +115,11 @@ public enum ComponentSync {
                     // Resetting a whole object resets its fields too.
                     paths.formUnion(layer.overrides.filter { $0.hasPrefix(path + ".") })
                 }
+            }
+            if layer.type == .connector {
+                // A connector's place is its points with its corner: the two are reset together, never apart.
+                paths.subtract(connectorGeometry)
+                if paths.contains("connector") { paths.formUnion(connectorGeometry) }
             }
             layer.overrides.subtract(paths)
             if let source {
@@ -255,6 +261,13 @@ public enum ComponentSync {
                 let layer = document[edit.path]
                 var paths = ComponentProperty.changed(edit.previous, layer)
                 if edit.path == edit.root { paths.subtract(rootOwned) }
+                if layer.type == .connector {
+                    paths.subtract(connectorGeometry)
+                    // An edit made from an earlier document (a canvas drag starts each event from where it began) may bring back
+                    // or drop the override while leaving the line where it was, so the line is compared with the main component's again.
+                    let flipped = edit.previous.overrides.contains("connector") != layer.overrides.contains("connector")
+                    if flipped || !sameLine(edit.previous, layer, isRoot: edit.path == edit.root) { paths.insert("connector") } else { paths.remove("connector") }
+                }
                 if paths.isEmpty { continue }
                 if sourceLayers[edit.component] == nil {
                     let main = document.node(edit.component).flatMap { $0.component ? $0 : nil }
@@ -270,7 +283,7 @@ public enum ComponentSync {
                         let ids = targetIDs[edit.root] ?? [:]
                         equal = path == "interaction" ? layer.interactions == rewritten(source.interactions, ids)
                             : path == "timerRotation" ? layer.timerRotation == rewritten(source.timerRotation, ids)
-                            : layer.connector?.settings() == source.connector?.settings(renaming: ids)
+                            : sameLine(layer, source, renaming: ids, isRoot: edit.path == edit.root)
                     } else {
                         equal = property.equal(layer, source)
                     }
@@ -280,6 +293,18 @@ public enum ComponentSync {
             }
         }
         for update in updates { document.update(at: update.path) { $0.overrides = update.overrides } }
+    }
+
+    /// A connector's position and size follow its points, so inside an instance they belong to the `connector` override and are
+    /// never overrides of their own.
+    static let connectorGeometry: Set<String> = ["x", "y", "width", "height"]
+
+    /// Whether connector layers `a` and `b` (whose attachments `ids` renames) draw the same line in their parents; an instance
+    /// root's corner belongs to the instance, so there only the connectors themselves are compared.
+    private static func sameLine(_ a: DesignNode, _ b: DesignNode, renaming ids: [String: String] = [:], isRoot: Bool) -> Bool {
+        guard let p = a.connector, let q = b.connector else { return a.connector == b.connector }
+        let zero = Point(x: 0, y: 0)
+        return p.sameLine(at: isRoot ? zero : Point(x: a.x, y: a.y), as: q, at: isRoot ? zero : Point(x: b.x, y: b.y), renaming: ids)
     }
 
     private static func differsOnlyInPosition(_ old: DesignNode, _ new: DesignNode) -> Bool {
@@ -406,10 +431,20 @@ public enum ComponentSync {
     /// ids, layers left in `pool` are dropped, and the order follows `source`.
     private static func syncLayer(_ layer: inout DesignNode, from source: DesignNode, isRoot: Bool, pool: inout [String: DesignNode],
                                   newID: () -> String) {
+        if layer.type == .connector, !layer.overrides.isDisjoint(with: connectorGeometry) {
+            // Files saved before #293 kept a moved connector's position as an override of its own; unless both its ends are
+            // attached and it has no bends, that position placed its points, so it is the connector's own line.
+            let moved = layer.overrides.contains("x") || layer.overrides.contains("y")
+            layer.overrides.subtract(connectorGeometry)
+            if moved, let connector = layer.connector,
+               connector.start.attachment == nil || connector.end.attachment == nil || !connector.waypoints.isEmpty {
+                layer.overrides.insert("connector")
+            }
+        }
         for group in propertyGroups {
             if isRoot && rootOwned.contains(group.whole.path) { continue }
             // An overridden connector's points are relative to its own corner.
-            if layer.type == .connector, layer.overrides.contains("connector"), ["x", "y", "width", "height"].contains(group.whole.path) { continue }
+            if layer.type == .connector, layer.overrides.contains("connector"), connectorGeometry.contains(group.whole.path) { continue }
             if layer.overrides.contains(group.whole.path) { continue }
             if group.fields.contains(where: { layer.overrides.contains($0.path) }) {
                 // The main component removed the object: the instance has nowhere to keep its field values, so their overrides go too.

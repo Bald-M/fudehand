@@ -567,3 +567,138 @@ private func lane(_ id: String, _ x: Double, _ children: [DesignNode]) -> Design
         #expect((0..<30).allSatisfy { route("c\($0)", fresh) == route("c\($0)", e.document) })
     }
 }
+
+// MARK: Overrides in instances (#293)
+
+/// A main component whose connector `c` goes from layer `a` to a free end, and an instance of it.
+private func instanceOfALooseEnd(_ routing: ConnectorRouting = .straight, attached: Bool = true) throws -> (editor: DesignEditor, instance: DesignNode, line: String) {
+    var main = DesignNode(id: "m", type: .frame, width: 400, height: 200)
+    main.component = true
+    var loose = line("c", attached ? .smart("a") : nil, nil, routing)
+    loose.x = 100; loose.y = 50
+    loose.connector?.end.point = Point(x: 200, y: 0)
+    main.children = [rect("a", 0, 0), loose]
+    var e = editor([main])
+    var existing = e.document.allIDs()
+    let instance = ComponentSync.makeInstance(of: e.document.node("m")!, existing: &existing)
+    try e.perform("Insert") { try $0.insert(instance, parent: nil, index: nil) }
+    return (e, e.document.node(instance.id)!, instance.children[1].id)
+}
+
+private func reopened(_ document: DesignDocument) throws -> DesignDocument {
+    DesignEditor(document: try DesignDocument.decode(document.encoded()), measure: fakeMeasure).document
+}
+
+@Test(arguments: [true, false]) func aConnectorMovedInAnInstanceStays(attached: Bool) throws {
+    var (e, instance, own) = try instanceOfALooseEnd(attached: attached)
+    try e.perform("Move") { try $0.update(own) { $0.y += 10 } }
+    let moved = route(own, e.document)
+    #expect(moved == points((100, attached ? 50 : 60), (300, 60)))
+    #expect(e.document.node(own)?.overrides == ["connector"])
+    try e.perform("Edit in Instance") { try $0.update(instance.children[0].id) { $0.opacity = 0.5 } }
+    #expect(route(own, e.document) == moved)
+    try e.perform("Edit Main") { try $0.update("a") { $0.name = "A" } }
+    #expect(route(own, e.document) == moved)
+    #expect(route(own, try reopened(e.document)) == moved)
+    // Back where the main component has it, it follows again.
+    try e.perform("Move Back") { try $0.update(own) { $0.connector?.end.point.y -= 10; if !attached { $0.connector?.start.point.y -= 10 } } }
+    #expect(e.document.node(own)?.overrides == [])
+}
+
+@Test func draggingAConnectorInAnInstanceOverridesItOnly() throws {
+    // As the canvas moves it: from where the drag began, also when the pointer rests.
+    var (e, _, own) = try instanceOfALooseEnd()
+    let start = e.document.node(own)!
+    e.beginGesture("Move Layers")
+    for y in [4.0, 10, 10, 10] { e.applyLive { try? $0.update(own) { $0 = start; $0.y += y } } }
+    e.endGesture()
+    #expect(route(own, e.document) == points((100, 50), (300, 60)))
+    #expect(e.document.node(own)?.overrides == ["connector"])
+    // Dragged back where the main component has it, it follows the main component again.
+    let moved = e.document.node(own)!
+    e.beginGesture("Move Layers")
+    for y in [-4.0, -10, -10, -10] { e.applyLive { try? $0.update(own) { $0 = moved; $0.y += y } } }
+    e.endGesture()
+    #expect(route(own, e.document) == points((100, 50), (300, 50)))
+    #expect(e.document.node(own)?.overrides == [])
+}
+
+@Test func draggingABendInAnInstanceOverridesTheConnectorOnly() throws {
+    var (e, instance, own) = try instanceOfALooseEnd()
+    let start = DesignIndex(e.document)
+    e.beginGesture("Bend Connector")
+    for y in [20.0, -40, -60, -60, -60] {
+        let next = ConnectorEditing.applying(.segment(own, 0, 0.5), at: Point(x: 200, y: y), to: start, scale: 1, constrained: false, freely: false, newID: "n")
+        e.applyLive { $0 = next }
+    }
+    e.endGesture()
+    let bent = route(own, e.document)
+    #expect(bent == points((100, 50), (200, -60), (300, 50)))
+    #expect(e.document.node(own)?.overrides == ["connector"])
+    try e.perform("Edit in Instance") { try $0.update(instance.children[0].id) { $0.opacity = 0.5 } }
+    #expect(route(own, e.document) == bent)
+}
+
+@Test func resettingAConnectorPutsItBack() throws {
+    var (e, _, own) = try instanceOfALooseEnd(attached: false)
+    try e.perform("Move") { try $0.update(own) { $0.y += 10; $0.connector?.waypoints = points((100, -40)) } }
+    try e.perform("Reset") { document in
+        let main = document.node("m")!
+        try document.update(own) { ComponentSync.resetOverrides(&$0, component: main, properties: ["connector"]) }
+    }
+    #expect(route(own, e.document) == points((100, 50), (300, 50)))
+    #expect(e.document.node(own)?.overrides == [])
+    // Its position follows its ends, so there is none to reset.
+    try e.perform("Move") { try $0.update(own) { $0.y += 10 } }
+    try e.perform("Reset") { document in
+        let main = document.node("m")!
+        try document.update(own) { ComponentSync.resetOverrides(&$0, component: main, properties: ["y"]) }
+    }
+    #expect(route(own, e.document) == points((100, 60), (300, 60)))
+}
+
+@Test func switchingVariantsKeepsTheBendsAndFreeEndsOfAConnector() throws {
+    func variant(_ id: String, _ value: String, _ y: Double) -> DesignNode {
+        var main = DesignNode(id: id, type: .frame, y: y, width: 400, height: 200)
+        main.component = true
+        main.variant = ["State": value]
+        var a = rect("\(id)a", 0, 0)
+        a.name = "A"
+        var loose = line("\(id)c", .smart("\(id)a"), nil, .straight)
+        loose.name = "Line"
+        loose.x = 100; loose.y = 50
+        loose.connector?.end.point = Point(x: 200, y: value == "One" ? 0 : 60)
+        main.children = [a, loose]
+        return main
+    }
+    var set = DesignNode(id: "s", type: .frame, width: 500, height: 600)
+    set.componentSet = ["State"]
+    set.children = [variant("m", "One", 0), variant("n", "Two", 300)]
+    var e = editor([set])
+    var existing = e.document.allIDs()
+    let instance = ComponentSync.makeInstance(of: e.document.node("m")!, existing: &existing)
+    try e.perform("Insert") { try $0.insert(instance, parent: nil, index: nil) }
+    let own = instance.children[1].id
+    // Above the line, so the bend moves the connector's corner.
+    try e.perform("Bend") { try $0.update(own) { $0.connector?.waypoints = points((100, -40)) } }
+    let bent = route(own, e.document)
+    #expect(bent == points((100, 50), (200, 10), (300, 50)))
+    try e.perform("Switch") { try ComponentVariants.switchInstances([instance.id], to: ["State": "Two"], in: &$0) }
+    #expect(route(own, e.document) == bent && e.document.node(own)?.overrides == ["connector"])
+    #expect(route(own, try reopened(e.document)) == bent)
+}
+
+@Test func filesWithPositionOverridesOnConnectorsKeepTheirShape() throws {
+    // As 0.0.6 saved them.
+    var (e, _, own) = try instanceOfALooseEnd(attached: false)
+    var saved = e.document
+    try saved.update(own) { $0.y += 10; $0.overrides = ["y"] }
+    var opened = try reopened(saved)
+    #expect(route(own, opened) == points((100, 60), (300, 60)) && opened.node(own)?.overrides == ["connector"])
+    // A line joined at both ends has nothing of its own in its position.
+    try e.perform("Attach") { try $0.update("c") { $0.connector?.start.attachment = .smart("a"); $0.connector?.end.attachment = .fixed("a", Point(x: 0.5, y: 1)) } }
+    saved = e.document
+    try saved.update(own) { $0.overrides = ["x", "y", "width", "height"] }
+    opened = try reopened(saved)
+    #expect(opened.node(own)?.overrides == [])
+}
