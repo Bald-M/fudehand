@@ -339,6 +339,26 @@ import Testing
         try document.validateComponents()
     }
 
+    @Test func cutComponentPastedIntoSetKeepsItsInstances() throws {
+        let everywhere = Rect(x: -10_000, y: -10_000, width: 20_000, height: 20_000)
+        var document = fixture()
+        let set = try ComponentVariants.combine(["a"], in: &document, propertyName: "Property 1")
+        // Cut "b" (its instance "ib" keeps pointing at it), then paste it into the set.
+        let cut = try LayerClipboard(copying: ["b"], from: document)
+        try document.delete(["b"], detachingInstances: false)
+        let ids = try cut.paste(into: &document, frame: set, visible: everywhere, step: 1, related: [])
+        #expect(ids == ["b"])
+        #expect(document.parentID(of: "b") == .some(set) && document.node("b")?.variant == ["Property 1": "Hover"])
+        #expect(document.node("ib")?.instance == "b" && document.node("ib")?.children.first?.source == "bt")
+        try document.validateComponents()
+
+        // Pasting it again (or after Copy) adds a variant with new ids.
+        let again = try cut.paste(into: &document, frame: set, visible: everywhere, step: 1, related: [])
+        #expect(again.count == 1 && again[0] != "b" && document.node(again[0])?.children.first?.id != "bt")
+        #expect(document.node("ib")?.instance == "b")
+        try document.validateComponents()
+    }
+
     @Test func deleteSetDetachesAllInstances() throws {
         var (document, set) = try combined()
         try document.delete([set])
