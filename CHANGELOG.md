@@ -12,6 +12,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ### Fixed
 
+- A connector drawn from a connection point of a rotated shape starts on the shape's outline where the shape reaches past its rectangle, instead of inside the shape, and the connection point sits outside the outline there and stays shown while the pointer moves out to it; making such a shape's smart end *Fixed* keeps it on the outline. The project file format moves to version 20; earlier versions of Fudehand cannot open files saved by this one (#299).
 - A *Progress* animation on an ellipse with a glass effect, or on an icon with a background blur, keeps the glass or the blur to the part of the layer shown instead of letting it cover the whole layer (#318).
 - An image sequence that mixes bitmaps and SVG images now stays within its pixel limit while playing: the SVG images share what the bitmaps leave instead of an even part of the whole limit (#297).
 - A *Progress* animation on a shape with a background blur, rotated or not, keeps the blur to the part of the shape shown instead of letting it spill past the edge or shift aside, and the blur covers the whole shape again when it ends at 100% (#296).

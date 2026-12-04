@@ -50,7 +50,7 @@ private let ends: [String: Any] = ["start": ["x": 0, "y": 0], "end": ["x": 10, "
 
 private let badConnectors: [(String, String)] = [
     (#"{"start": {"x": 0}}"#, "missing connector.end"),
-    (#"{"start": {"node": "a", "anchor": {"x": 0.5, "y": 2}}, "end": {}}"#, "connector.start.anchor.y must not be greater than 1"),
+    (#"{"start": {"node": "a", "anchor": {"x": 0.5, "y": "top"}}, "end": {}}"#, "connector.start.anchor.y must be a number"),
     (#"{"start": {"node": "a", "anchor": {"x": 0, "y": 0}, "position": 0.5}, "end": {}}"#, "connector.start takes anchor or position, not both"),
     (#"{"start": {"position": 0.5}, "end": {}}"#, "connector.start.position needs connector.start.node"),
     (#"{"start": {"node": "a", "side": "top"}, "end": {}}"#, "connector.start.side is only for a free end or an end on a field"),

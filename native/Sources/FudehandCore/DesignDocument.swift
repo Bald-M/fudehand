@@ -526,8 +526,9 @@ public struct DesignDocument: Equatable, Sendable {
     /// 12 entity tables, 13 connectors, 14 several interactions per layer, their triggers, and animations an interaction starts, 15 shape
     /// layers, stroke dashes, and italic and underlined text, 16 connector ends on field rows and cardinalities,
     /// 17 image sequences and the move animation, 18 progress animations,
-    /// 19 timers and layers that turn with them; older files open unchanged and are written as the current version.
-    public static let formatVersion = 19
+    /// 19 timers and layers that turn with them, 20 fixed connector ends past a rotated shape's rectangle; older files open unchanged
+    /// and are written as the current version.
+    public static let formatVersion = 20
     public static let fileExtension = "fudehand"
 
     public var nodes: [DesignNode]
