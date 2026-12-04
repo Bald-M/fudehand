@@ -19,6 +19,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 - Moving a layer to another parent inside a main component keeps the matching layer of every instance, with its id, overrides, and annotations, instead of replacing it with a new one (#289).
 - Removing a stroke or auto layout from a main component and adding it again no longer leaves its instances with overrides that have no effect: removing it also clears the overrides of its fields (#290).
 - Dropping a layer on a connector no longer inserts it into a connector inside a locked frame or group (#294).
+- A connector moved inside an instance no longer springs back on the next edit or after reopening, and one that was moved or bent keeps its bends and free ends when the instance switches variants. Moving or bending a connector inside an instance overrides the connector as a whole (so it then keeps its routing, markers, and labels too), never its position or size apart, and *Reset Override* puts it back where the main component has it (#293).
 - A *Progress* animation on a shape with a background blur, rotated or not, keeps the blur to the part of the shape shown instead of letting it spill past the edge or shift aside, and the blur covers the whole shape again when it ends at 100% (#296).
 
 ## [0.0.6] - 2026-12-02
