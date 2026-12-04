@@ -412,6 +412,12 @@ public enum ComponentSync {
             if layer.type == .connector, layer.overrides.contains("connector"), ["x", "y", "width", "height"].contains(group.whole.path) { continue }
             if layer.overrides.contains(group.whole.path) { continue }
             if group.fields.contains(where: { layer.overrides.contains($0.path) }) {
+                // The main component removed the object: the instance has nowhere to keep its field values, so their overrides go too.
+                guard group.fields[0].exists(on: source) else {
+                    layer.overrides.subtract(group.fields.map(\.path))
+                    group.whole.copy(from: source, to: &layer)
+                    continue
+                }
                 for field in group.fields where !layer.overrides.contains(field.path) { field.copy(from: source, to: &layer) }
             } else {
                 group.whole.copy(from: source, to: &layer)

@@ -20,9 +20,11 @@ private func file(_ nodes: String, version: Int = 10) -> String {
     @Test func roundTripsComponentFields() throws {
         var main = DesignNode(id: "m", type: .frame)
         main.component = true
+        main.stroke = DesignStroke(color: DesignColor(r: 0, g: 0, b: 0), width: 1)
         main.children = [DesignNode(id: "m-title", type: .frame)]
         var root = DesignNode(id: "i", type: .frame)
-        root.instance = "m"; root.source = "m"; root.overrides = ["text.content", "fill"]
+        root.stroke = main.stroke
+        root.instance = "m"; root.source = "m"; root.overrides = ["stroke.width", "fill"]
         var child = DesignNode(id: "i-title", type: .frame)
         child.source = "m-title"
         root.children = [child]
@@ -31,7 +33,7 @@ private func file(_ nodes: String, version: Int = 10) -> String {
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(object["version"] as? Int == DesignDocument.formatVersion)
         let nodes = try #require(object["nodes"] as? [[String: Any]])
-        #expect(nodes[1]["overrides"] as? [String] == ["fill", "text.content"])
+        #expect(nodes[1]["overrides"] as? [String] == ["fill", "stroke.width"])
         #expect(try DesignDocument.decode(data) == document)
     }
 
