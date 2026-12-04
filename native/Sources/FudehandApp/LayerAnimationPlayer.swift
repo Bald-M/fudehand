@@ -66,7 +66,7 @@ final class LayerAnimationPlayer {
                 masked[id] = (layer, mask, layer.bounds.size)
             }
             if run.animation.type == .progress {
-                for backdrop in renderer.backdrops(for: id) { Self.addProgress(run.animation, toBackdrop: backdrop, cornerRadius: radius, at: start) }
+                for backdrop in renderer.backdrops(for: id) { Self.addProgress(run.animation, toBackdrop: backdrop, size: layer.bounds.size, cornerRadius: radius, at: start) }
             // A background blur moves and fades with its layer; a shimmer's mask would replace the blur's shape, so it is left out.
             } else if run.animation.type != .shimmer {
                 for backdrop in renderer.backdrops(for: id) { Self.add(run.animation, to: backdrop, at: start) }
@@ -280,20 +280,24 @@ final class LayerAnimationPlayer {
         ]
     }
 
-    /// Grows a background blur along with its layer. The blur's own bounds change: a mask would replace the blur's shape.
-    static func addProgress(_ animation: LayerAnimation, toBackdrop backdrop: CALayer, cornerRadius: CGFloat, at start: CFTimeInterval) {
-        let size = backdrop.bounds.size
+    /// Grows a background blur along with its layer of `size`. The blur's own bounds change: a mask would replace the blur's shape.
+    /// They take the part of the layer its mask shows, in the layer's coordinates, which the blur shares with its layer even where
+    /// it reaches past it (a rotated shape's).
+    static func addProgress(_ animation: LayerAnimation, toBackdrop backdrop: CALayer, size: CGSize, cornerRadius: CGFloat, at start: CFTimeInterval) {
         let frames = animation.progressFrames(of: Size(width: size.width, height: size.height), cornerRadius: cornerRadius)
         let parts = progressParts(frames)
-        // Added to where the blur is: a layer that scrolls takes its blur along.
+        // Added to where the blur is, whose position is the layer's center: a layer that scrolls takes its blur along.
         if let move = parts[1] as? CAKeyframeAnimation {
             move.values = frames.map { NSValue(point: CGPoint(x: rect($0.rect).midX - size.width / 2, y: rect($0.rect).midY - size.height / 2)) }
             move.isAdditive = true
         }
         let group = group(animation, parts, at: start)
-        // The blur has no model value for where the progress ends, so the animation stays.
-        group.fillMode = .both
-        group.isRemovedOnCompletion = false
+        // A full layer shows as designed, so its blur then goes back to its own bounds. Otherwise the blur has no model value for
+        // where the progress ends, so the animation stays.
+        if animation.endRatio != 1 {
+            group.fillMode = .both
+            group.isRemovedOnCompletion = false
+        }
         backdrop.add(group, forKey: key)
     }
 
