@@ -213,10 +213,15 @@ public enum ComponentVariants {
         renamed[new.id] = old.id
         new.id = old.id
         let sameType = old.type == new.type
-        let kept = old.overrides.filter { path in
+        var kept = old.overrides.filter { path in
             guard ComponentProperty.named(path)?.exists(on: new) ?? false else { return false }
             if path == "animation", let animation = old.animation, !animation.type.supports(new.type) { return false }
             return sameType || typeIndependent.contains(String(path.prefix { $0 != "." }))
+        }
+        if new.type == .connector {
+            // A connector's points are relative to its corner, which goes with them (#293).
+            kept.subtract(ComponentSync.connectorGeometry)
+            if kept.contains("connector") { for path in ComponentSync.connectorGeometry { ComponentProperty.named(path)!.copy(from: old, to: &new) } }
         }
         // Sorted, a whole object ("text") is copied before its fields ("text.content").
         for path in kept.sorted() { ComponentProperty.named(path)!.copy(from: old, to: &new) }

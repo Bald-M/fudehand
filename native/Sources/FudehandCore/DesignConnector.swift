@@ -149,6 +149,28 @@ public struct DesignConnector: Equatable, Sendable {
         return copy
     }
 
+    /// Whether this connector, with its points placed at `origin`, is set up as `other` is with its points at `otherOrigin` and
+    /// its attachments renamed by `ids`. What `ConnectorSync` derives is left out, and points within 1e-6 are the same, since
+    /// rerouting moves a corner and the points the other way.
+    func sameLine(at origin: Point, as other: DesignConnector, at otherOrigin: Point, renaming ids: [String: String] = [:]) -> Bool {
+        func placed(_ connector: DesignConnector, _ origin: Point, _ ids: [String: String]) -> DesignConnector {
+            var copy = connector.settings(renaming: ids)
+            for keyPath in [\DesignConnector.start, \DesignConnector.end] where copy[keyPath: keyPath].attachment == nil {
+                copy[keyPath: keyPath].point = copy[keyPath: keyPath].point + origin
+            }
+            copy.waypoints = copy.waypoints.map { $0 + origin }
+            return copy
+        }
+        var a = placed(self, origin, [:])
+        let b = placed(other, otherOrigin, ids)
+        let mine = [a.start.point, a.end.point] + a.waypoints, theirs = [b.start.point, b.end.point] + b.waypoints
+        guard mine.count == theirs.count, zip(mine, theirs).allSatisfy({ abs($0.x - $1.x) <= 1e-6 && abs($0.y - $1.y) <= 1e-6 }) else { return false }
+        a.start.point = b.start.point
+        a.end.point = b.end.point
+        a.waypoints = b.waypoints
+        return a == b
+    }
+
     mutating func renameAttachments(_ ids: [String: String]) {
         for keyPath in [\DesignConnector.start, \DesignConnector.end] {
             if let attachment = self[keyPath: keyPath].attachment, let id = ids[attachment.node] {
