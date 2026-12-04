@@ -337,6 +337,52 @@ private let redSVG = Data(##"<svg xmlns="http://www.w3.org/2000/svg" width="48" 
     #expect(layer.mask?.frame.contains(CGRect(x: -100, y: -100, width: 400, height: 240)) == true)
 }
 
+/// The background blur of a rotated shape has bounds larger than the layer. Its progress shows the part of the layer its mask
+/// shows, without moving the blur's outline, and one that ends full leaves the blur as designed.
+@Test @MainActor func progressKeepsARotatedShapesBlurInPlace() throws {
+    let cases: [(AnimationEdge, CGRect, CGRect)] = [
+        (.left, CGRect(x: 0, y: 0, width: 25, height: 100), CGRect(x: 0, y: 0, width: 50, height: 100)),
+        (.right, CGRect(x: 75, y: 0, width: 25, height: 100), CGRect(x: 50, y: 0, width: 50, height: 100)),
+        (.top, CGRect(x: 0, y: 0, width: 100, height: 25), CGRect(x: 0, y: 0, width: 100, height: 50)),
+        (.bottom, CGRect(x: 0, y: 75, width: 100, height: 25), CGRect(x: 0, y: 50, width: 100, height: 50)),
+    ]
+    for (from, first, last) in cases {
+        var node = DesignNode(id: "s", type: .shape, x: 30, y: 50, width: 100, height: 100)
+        node.shape = DesignShape(kind: .process, rotation: 45)
+        node.effects = [DesignEffect(type: .backgroundBlur)]
+        var progress = LayerAnimation(type: .progress)
+        progress.from = from
+        progress.startRatio = 0.25
+        progress.endRatio = 0.5
+        node.animation = progress
+        let renderer = DesignRenderer()
+        renderer.sync([node])
+        let backdrop = try #require(renderer.backdrops(for: "s").first)
+        let rest = backdrop.bounds
+        #expect(rest.minX < -20 && rest.maxX > 120 && rest.minY < -20 && rest.maxY > 120)
+        let player = LayerAnimationPlayer(renderer: renderer)
+        player.start(node)
+        let group = try #require(backdrop.animation(forKey: LayerAnimationPlayer.key) as? CAAnimationGroup)
+        let parts = try #require(group.animations as? [CAKeyframeAnimation])
+        #expect((parts[0].values as? [NSValue])?.map(\.rectValue) == [first, last])
+        // The blur moves as far as the middle of its bounds, so its outline stays; the move is added, so it follows a scroll.
+        let moves = try #require(parts[1].values as? [NSValue]).map(\.pointValue)
+        for (move, part) in zip(moves, [first, last]) {
+            #expect(abs(move.x - (part.midX - 50)) < 1e-9 && abs(move.y - (part.midY - 50)) < 1e-9)
+        }
+        #expect(parts[1].isAdditive && group.fillMode == .both && !group.isRemovedOnCompletion)
+        // The shape's outline reaches past the part shown, so the blur clips to its bounds as well as to the outline.
+        #expect(backdrop.masksToBounds && backdrop.mask != nil)
+
+        // At 100 % the animation ends and the blur is back at its own bounds, as the layer's mask then shows all of the shape.
+        progress.endRatio = 1
+        node.animation = progress
+        player.start(node)
+        let full = try #require(backdrop.animation(forKey: LayerAnimationPlayer.key))
+        #expect(full.fillMode == .backwards && full.isRemovedOnCompletion && backdrop.bounds == rest)
+    }
+}
+
 /// A progress keeps its ratio, without starting over, when its layer's size changes during playback, and its mask goes with it
 /// when an effect moves the layer into another Core Animation layer.
 @Test @MainActor func progressFollowsItsLayerDuringPlayback() throws {

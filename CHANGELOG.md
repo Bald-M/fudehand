@@ -18,6 +18,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 - Duplicating or pasting layers together with their main component keeps the interactions, timer rotations, and connectors that point at it: they follow the copy and its layers (#288).
 - Moving a layer to another parent inside a main component keeps the matching layer of every instance, with its id, overrides, and annotations, instead of replacing it with a new one (#289).
 - Removing a stroke or auto layout from a main component and adding it again no longer leaves its instances with overrides that have no effect: removing it also clears the overrides of its fields (#290).
+- A *Progress* animation on a shape with a background blur, rotated or not, keeps the blur to the part of the shape shown instead of letting it spill past the edge or shift aside, and the blur covers the whole shape again when it ends at 100% (#296).
 
 ## [0.0.6] - 2026-12-02
 

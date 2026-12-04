@@ -89,6 +89,9 @@ enum EffectLayers {
                 backdrop.backgroundFilters = blur(effect.radius)
                 if let shape = shape(node, spread: 0) {
                     clip(backdrop, to: node, shape: shape)
+                    // The outline lies within these bounds; clipping to them as well lets a progress, which shrinks them, cut the
+                    // blur at the part of the layer shown.
+                    backdrop.masksToBounds = true
                 } else {
                     let mask = glyphs(node, scale: scale)
                     backdrop.mask = mask
