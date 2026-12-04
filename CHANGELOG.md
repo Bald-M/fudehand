@@ -12,6 +12,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ### Fixed
 
+- A *Progress* animation on an ellipse with a glass effect, or on an icon with a background blur, keeps the glass or the blur to the part of the layer shown instead of letting it cover the whole layer (#318).
 - An image sequence that mixes bitmaps and SVG images now stays within its pixel limit while playing: the SVG images share what the bitmaps leave instead of an even part of the whole limit (#297).
 - A *Progress* animation on a shape with a background blur, rotated or not, keeps the blur to the part of the shape shown instead of letting it spill past the edge or shift aside, and the blur covers the whole shape again when it ends at 100% (#296).
 - Creating a document, using a template, going back to the current file, or closing the editor window while a large file is still being read no longer ends with that file replacing your choice or opening the editor window again (#286).
