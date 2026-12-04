@@ -250,23 +250,32 @@ public struct PrototypePlayer: Equatable {
     private var pending: [Pending] = []
     private var queue: [Queued] = []
     /// The time as of the last `advance`, in seconds on the window's clock.
-    private var now = 0.0
+    public private(set) var now = 0.0
 
     public init(start: String) { current = start }
 
     // MARK: What is shown
 
-    /// The frame on show and the open overlays (with the closing one when `includingClosing`), each paired with its origin on
-    /// the stage. Overlays whose frame was deleted are left out.
-    private func placed(in document: DesignDocument, includingClosing: Bool = false) -> [(overlay: PrototypeOverlay?, frame: DesignNode, origin: Point)] {
+    /// The frame on show and the open overlays (with the closing one when `includingClosing`), bottom to top. Overlays whose
+    /// frame was deleted are left out.
+    private func placed(in document: DesignDocument, includingClosing: Bool = false) -> [(overlay: PrototypeOverlay?, frame: DesignNode)] {
         guard let base = Prototype.frame(current, in: document) else { return [] }
-        let stage = Size(width: base.width, height: base.height)
         let shown = overlays + (includingClosing ? [closing].compactMap { $0 } : [])
-        return [(nil, base, Point(x: 0, y: 0))] + shown.compactMap { overlay in
-            Prototype.frame(overlay.frame, in: document).map { frame in
-                (overlay, frame, Prototype.overlayOrigin(overlay.settings.position, size: Size(width: frame.width, height: frame.height),
-                                                         stage: stage, trigger: overlay.trigger))
+        return [(nil, base)] + shown.compactMap { overlay in Prototype.frame(overlay.frame, in: document).map { (overlay, $0) } }
+    }
+
+    /// The frames of `placed` as laid out at `now` (as stored when nil), each paired with its origin on the stage.
+    private func laidOut(in document: DesignDocument, includingClosing: Bool = false, at now: Double?,
+                         measure: TextMeasure) -> [(overlay: PrototypeOverlay?, frame: DesignNode, origin: Point)] {
+        let placed = placed(in: document, includingClosing: includingClosing)
+        guard let base = placed.first?.frame else { return [] }
+        let stage = Size(width: base.width, height: base.height)
+        return placed.map { item in
+            let frame = now.map { laidOut(item.frame, at: $0, measure: measure) } ?? item.frame
+            let origin = item.overlay.map {
+                Prototype.overlayOrigin($0.settings.position, size: Size(width: frame.width, height: frame.height), stage: stage, trigger: $0.trigger)
             }
+            return (item.overlay, frame, origin ?? Point(x: 0, y: 0))
         }
     }
 
@@ -281,26 +290,25 @@ public struct PrototypePlayer: Equatable {
         return result
     }
 
+    /// `frame` with its text sequences and timers showing their texts of `now` and the layout run again; unchanged when it has none.
+    private func laidOut(_ frame: DesignNode, at now: Double, measure: TextMeasure) -> DesignNode {
+        guard let start = frameStarts[frame.id] else { return frame }
+        let texts = timers.filter { $0.value.frame == frame.id }.mapValues { $0.timer.text(at: $0.elapsed(at: now)) }
+        guard !texts.isEmpty || TextSequence.containsSequences(frame) else { return frame }
+        let shown = toggled(frame)
+        guard !texts.isEmpty || TextSequence.hasSequences(in: shown) else { return frame }
+        return TextSequence.playing(shown, at: now, start: start, shown: shownAt, texts: texts, measure: measure)
+    }
+
     /// The layers to render, bottom to top: the frame on show at the origin, then for each overlay its scrim (when it has a
     /// background) covering the frame on show, and the overlay frame at its origin; an overlay that is closing stays on top until
     /// its transition ends. All are visible whatever their own setting. With `sequencesAt`, text sequences and timers show
-    /// their texts of that time, with the layout run again (before scrolling moves the content).
+    /// their texts of that time, with the layout run again (before scrolling moves the content). Input goes by the layout of `now`.
     public func scene(in document: DesignDocument, styles: [String: LayerStyle] = [:], sequencesAt now: Double? = nil,
                       measure: TextMeasure = { _, _ in Size(width: 0, height: 0) }) -> [DesignNode] {
-        let placed = placed(in: document, includingClosing: true)
-        guard let base = placed.first?.frame else { return [] }
-        return placed.flatMap { item -> [DesignNode] in
-            var source = item.frame
-            if let now, let start = frameStarts[source.id] {
-                let texts = timers.filter { $0.value.frame == source.id }.mapValues { $0.timer.text(at: $0.elapsed(at: now)) }
-                if !texts.isEmpty || TextSequence.containsSequences(source) {
-                    let shown = toggled(source)
-                    if !texts.isEmpty || TextSequence.hasSequences(in: shown) {
-                        source = TextSequence.playing(shown, at: now, start: start, shown: shownAt, texts: texts, measure: measure)
-                    }
-                }
-            }
-            var frame = tree(source, styles: styles)
+        guard let base = Prototype.frame(current, in: document) else { return [] }
+        return laidOut(in: document, includingClosing: true, at: now, measure: measure).flatMap { item -> [DesignNode] in
+            var frame = tree(item.frame, styles: styles)
             frame.x = item.origin.x
             frame.y = item.origin.y
             frame.visible = true
@@ -311,17 +319,18 @@ public struct PrototypePlayer: Equatable {
         }
     }
 
-    /// The hit chain in the topmost frame (with rectangles in stage coordinates), or nil when the point is outside the topmost
+    /// The hit chain in the topmost frame as laid out at `now` (with rectangles in stage coordinates), or nil when the point is outside the topmost
     /// overlay, where nothing below takes input.
-    private func hits(at point: Point, in document: DesignDocument) -> [Prototype.Hit]? {
-        guard let top = placed(in: document).last else { return [] }
+    private func hits(at point: Point, in document: DesignDocument, measure: TextMeasure) -> [Prototype.Hit]? {
+        guard let top = laidOut(in: document, at: now, measure: measure).last else { return [] }
         let local = point - top.origin
         if top.overlay != nil, !Rect(x: 0, y: 0, width: top.frame.width, height: top.frame.height).contains(local) { return nil }
         return Prototype.hits(in: tree(top.frame), at: local).map { Prototype.Hit(node: $0.node, rect: $0.rect.offsetBy(top.origin)) }
     }
 
-    public func target(at point: Point, in document: DesignDocument) -> Target {
-        guard let chain = hits(at: point, in: document) else { return Target(outside: true) }
+    public func target(at point: Point, in document: DesignDocument,
+                       measure: TextMeasure = { _, _ in Size(width: 0, height: 0) }) -> Target {
+        guard let chain = hits(at: point, in: document, measure: measure) else { return Target(outside: true) }
         return Target(responder: chain.last { Prototype.answersClicks($0.node) }, styled: chain.last { $0.node.states != nil }?.node.id)
     }
 
@@ -330,9 +339,10 @@ public struct PrototypePlayer: Equatable {
     /// A click at `point` in stage coordinates (the frame on show's top-left is the origin); returns what the first of the layer's
     /// click interactions to change anything changed (`next` performs the rest), or nil when the click does nothing.
     /// With an overlay open, only that overlay takes clicks; a click outside it closes it when its settings say so.
-    public mutating func click(at point: Point, in document: DesignDocument) -> Effect? {
+    public mutating func click(at point: Point, in document: DesignDocument,
+                               measure: TextMeasure = { _, _ in Size(width: 0, height: 0) }) -> Effect? {
         guard !isTransitioning else { return nil }
-        guard let chain = hits(at: point, in: document) else {
+        guard let chain = hits(at: point, in: document, measure: measure) else {
             return overlays.last?.settings.closeOnOutsideClick == true ? closeOverlay() : nil
         }
         guard let responder = chain.last(where: { Prototype.answersClicks($0.node) }) else { return nil }
@@ -461,7 +471,8 @@ public struct PrototypePlayer: Equatable {
 
     /// Moves the time on and queues what has come due, in order of time: delays, and the interactions that wait for an animation
     /// or timer that has ended. Whether their layer is visible makes no difference. What those set off in turn comes due at the next call.
-    public mutating func advance(to now: Double, in document: DesignDocument) {
+    public mutating func advance(to now: Double, in document: DesignDocument,
+                                 measure: TextMeasure = { _, _ in Size(width: 0, height: 0) }) {
         self.now = now
         let due = pending.filter { $0.due <= now }.enumerated().sorted { ($0.element.due, $0.offset) < ($1.element.due, $1.offset) }.map(\.element)
         guard !due.isEmpty else { return }
@@ -471,26 +482,26 @@ public struct PrototypePlayer: Equatable {
             case .interaction(let interaction, let layer):
                 // One edited or deleted since its frame appeared is left for the next time it does.
                 guard document.node(layer)?.interactions.contains(interaction) == true else { continue }
-                enqueue(interaction, of: layer, frame: item.frame, in: document)
+                enqueue(interaction, of: layer, frame: item.frame, in: document, measure: measure)
             case .animationEnd(let ended):
                 guard document.node(ended) != nil else { continue }
-                enqueue(.animationEnd(layer: ended), in: document)
+                enqueue(.animationEnd(layer: ended), in: document, measure: measure)
             case .timerEnd(let ended):
                 guard document.node(ended)?.text?.timer != nil else { continue }
                 if let run = timers[ended], let duration = run.timer.duration {
                     timers[ended] = TimerRun(timer: run.timer, elapsed: duration, frame: run.frame)
                 }
-                enqueue(.timerEnd(layer: ended), in: document)
+                enqueue(.timerEnd(layer: ended), in: document, measure: measure)
             }
         }
     }
 
     /// Queues the interactions on show that `trigger` sets off.
-    private mutating func enqueue(_ trigger: InteractionTrigger, in document: DesignDocument) {
+    private mutating func enqueue(_ trigger: InteractionTrigger, in document: DesignDocument, measure: TextMeasure) {
         for frame in placed(in: document).map(\.frame) {
             DesignDocument(nodes: [frame]).forEach { node in
                 for interaction in node.interactions where interaction.trigger == trigger {
-                    enqueue(interaction, of: node.id, frame: frame.id, in: document)
+                    enqueue(interaction, of: node.id, frame: frame.id, in: document, measure: measure)
                 }
             }
         }
@@ -516,17 +527,21 @@ public struct PrototypePlayer: Equatable {
         return result
     }
 
-    private mutating func enqueue(_ interaction: DesignInteraction, of layer: String, frame: String, in document: DesignDocument) {
-        queue.append(Queued(action: interaction.action, trigger: stageRect(of: layer, in: document) ?? Rect(x: 0, y: 0, width: 0, height: 0), frame: frame))
+    private mutating func enqueue(_ interaction: DesignInteraction, of layer: String, frame: String, in document: DesignDocument, measure: TextMeasure) {
+        let trigger = stageRect(of: layer, in: document, measure: measure) ?? Rect(x: 0, y: 0, width: 0, height: 0)
+        queue.append(Queued(action: interaction.action, trigger: trigger, frame: frame))
     }
 
     /// The rectangle of a layer on show, in stage coordinates.
-    private func stageRect(of id: String, in document: DesignDocument) -> Rect? {
+    private func stageRect(of id: String, in document: DesignDocument, measure: TextMeasure) -> Rect? {
         func find(_ node: DesignNode, _ origin: Point) -> Rect? {
             if node.id == id { return Rect(x: origin.x, y: origin.y, width: node.width, height: node.height) }
             return node.children.lazy.compactMap { find($0, Point(x: origin.x + $0.x, y: origin.y + $0.y)) }.first
         }
-        return placed(in: document).lazy.compactMap { find(tree($0.frame), $0.origin) }.first
+        for item in laidOut(in: document, at: now, measure: measure) {
+            if let rect = find(tree(item.frame), item.origin) { return rect }
+        }
+        return nil
     }
 
     /// The visible layers on show that have an animation, by id, with the frame on show holding each.
@@ -624,11 +639,13 @@ public struct PrototypePlayer: Equatable {
     /// Scrolls the innermost scrolling frame under `point` that can move along `delta` (in content offset terms: positive moves
     /// further into the content), clamped to its range. A mouse wheel (`wheel`), which only turns vertically, scrolls a
     /// horizontal frame with its vertical delta; a trackpad's vertical swipe passes a horizontal frame by. Returns whether anything moved.
-    public mutating func scroll(by delta: Point, at point: Point, wheel: Bool = false, in document: DesignDocument) -> Bool {
-        guard let chain = hits(at: point, in: document) else { return false }
+    public mutating func scroll(by delta: Point, at point: Point, wheel: Bool = false, in document: DesignDocument,
+                                measure: TextMeasure = { _, _ in Size(width: 0, height: 0) }) -> Bool {
+        guard let chain = hits(at: point, in: document, measure: measure) else { return false }
+        let shown = DesignDocument(nodes: placed(in: document).suffix(1).map { laidOut($0.frame, at: now, measure: measure) })
         for hit in chain.reversed() where hit.node.type == .frame && hit.node.scroll != .none {
-            // The hit chain holds playback copies; the range comes from the frame's own children (with toggles applied).
-            guard let original = document.node(hit.node.id) else { continue }
+            // The hit chain holds playback copies; the range comes from the frame's children as laid out, not yet scrolled (with toggles applied).
+            guard let original = shown.node(hit.node.id) else { continue }
             let range = Prototype.scrollRange(of: Prototype.playback(original, visibility: visibility))
             let amount = hit.node.scroll == .vertical ? delta.y : (wheel && delta.x == 0 ? delta.y : delta.x)
             let old = scrollOffsets[hit.node.id] ?? Point(x: 0, y: 0)

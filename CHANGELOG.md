@@ -14,6 +14,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 - Creating a document, using a template, going back to the current file, or closing the editor window while a large file is still being read no longer ends with that file replacing your choice or opening the editor window again (#286).
 - Orthogonal connectors go around the layers in container shapes such as swimlanes, both inside a container and across containers, and no longer go around a whole container (#292).
+- In the prototype window, clicks, hover, scrolling, and the position of overlays now follow the layout on screen when a timer or text sequence re-flows an auto layout frame; they used the document's own layout, so buttons moved by the text could not be clicked where they were drawn (#285).
 - Duplicating or pasting layers together with their main component keeps the interactions, timer rotations, and connectors that point at it: they follow the copy and its layers (#288).
 
 ## [0.0.6] - 2026-12-02

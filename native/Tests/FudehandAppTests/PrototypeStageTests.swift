@@ -215,3 +215,32 @@ import Testing
     stage.mouseUp(with: event)
     #expect((stage.shown.contentLayer(for: "t") as? TextLayer)?.attributed.string == "00:00")
 }
+
+@Test @MainActor func clickingReachesAButtonWhereATimerMovedIt() throws {
+    let document = try DesignDocument.decode(Data("""
+    {"format":"fudehand.design","version":19,"nodes":[{"id":"home","type":"frame","width":400,"height":100,"layout":{"direction":"horizontal"},"children":[
+      {"id":"t","type":"text","text":{"content":"o","timer":{"direction":"up","from":6000}}},
+      {"id":"button","type":"rectangle","width":50,"height":50,"interaction":{"action":"toggle-visibility","targets":["mark"]}},
+      {"id":"mark","type":"rectangle","width":10,"height":10}]}]}
+    """.utf8))
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    let stage = PrototypeStageView()
+    stage.show(document, request: PrototypeRequest(start: "home", token: 1))
+    window.contentView = stage
+    defer { window.contentView = nil }
+    func click(x: CGFloat) throws {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: 80), modifierFlags: [], timestamp: 0,
+                                                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            if type == .leftMouseDown { stage.mouseDown(with: event) } else { stage.mouseUp(with: event) }
+        }
+    }
+    let button = try #require(stage.shown.layer(for: "button"))
+    // The timer shows 100:00, wider than the text layer's own text.
+    #expect(button.frame.minX > 20)
+    try click(x: button.frame.minX - 2)
+    #expect(stage.shown.layer(for: "mark")?.isHidden == false)
+    try click(x: button.frame.maxX - 2)
+    #expect(stage.shown.layer(for: "mark")?.isHidden != false)
+}
