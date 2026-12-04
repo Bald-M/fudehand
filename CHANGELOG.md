@@ -31,6 +31,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 - A connector moved inside an instance no longer springs back on the next edit or after reopening, and one that was moved or bent keeps its bends and free ends when the instance switches variants. Moving or bending a connector inside an instance overrides the connector as a whole (so it then keeps its routing, markers, and labels too), never its position or size apart, and *Reset Override* puts it back where the main component has it (#293).
 - Duplicating several variants together, or variants with other layers, points the interactions, timer rotations, and connectors of each new variant at the copies of the layers duplicated with it instead of the originals (#309).
 - Resetting the interaction, connector, or timer rotation of a layer inside an instance points it at the instance's own layers instead of the main component's, and it follows the main component again (#287).
+- A layer with both a drop shadow and a layer blur keeps the blurred edge of its shadow: the canvas measured how far the layer paints by the larger of the two instead of adding the blur to the shadow, so a canvas bitmap could cut off the shadow's blur and a layer whose shadow was still in view could be left out (#295).
 - A main component cut and then pasted into a selected component set keeps its id, so its instances stay linked to the new variant instead of becoming ordinary layers when the file is opened again (#300).
 
 ## [0.0.6] - 2026-12-02
