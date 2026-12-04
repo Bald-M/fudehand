@@ -321,6 +321,26 @@ import Testing
         try third.validateComponents()
     }
 
+    @Test func duplicatedVariantsPointAtLayersDuplicatedWithThem() throws {
+        var (document, set) = try combined()
+        // "a"'s label toggles "b"'s label and "ia" (not duplicated); when "b"'s label's animation ends, "a" toggles rectangle "r".
+        try document.update("at") { $0.interactions = [DesignInteraction(.toggleVisibility(targets: ["bt", "ia"]))] }
+        try document.update("a") { $0.interactions = [DesignInteraction(.toggleVisibility(targets: ["r"]), trigger: .animationEnd(layer: "bt"))] }
+        // "b"'s label plays the animation of "a"'s label.
+        try document.update("bt") { $0.interactions = [DesignInteraction(.playAnimation(targets: ["at"]))] }
+        let ids = try LayerClipboard(copying: ["a", "b", "r"], from: document).duplicate(in: &document)
+        let a = try #require(document.node(ids[0])), b = try #require(document.node(ids[1]))
+        #expect(document.parentID(of: a.id) == .some(set) && document.parentID(of: b.id) == .some(set))
+        let (aLabel, bLabel) = (a.children[0].id, b.children[0].id)
+        #expect(a.children[0].interactions == [DesignInteraction(.toggleVisibility(targets: [bLabel, "ia"]))])
+        #expect(a.interactions == [DesignInteraction(.toggleVisibility(targets: [ids[2]]), trigger: .animationEnd(layer: bLabel))])
+        #expect(b.children[0].interactions == [DesignInteraction(.playAnimation(targets: [aLabel]))])
+        // The originals are unchanged.
+        #expect(document.node("at")?.interactions == [DesignInteraction(.toggleVisibility(targets: ["bt", "ia"]))])
+        #expect(document.node("a")?.interactions == [DesignInteraction(.toggleVisibility(targets: ["r"]), trigger: .animationEnd(layer: "bt"))])
+        try document.validateComponents()
+    }
+
     @Test func pastedComponentsIntoSetLinkInstancesToEachOther() throws {
         let everywhere = Rect(x: -10_000, y: -10_000, width: 20_000, height: 20_000)
         var (document, set) = try combined()

@@ -170,7 +170,8 @@ public struct LayerClipboard: Equatable {
         let variants = sources.indices.filter { ComponentVariants.set(of: sources[$0], in: document) != nil }
         let others = sources.indices.filter { !variants.contains($0) }
         var result = Array(repeating: "", count: sources.count)
-        /// The layers of the new variants by the id of the layer each copies. Added before the other copies, which point at them.
+        /// The copied layers by the id of the layer each copies: first the new variants', which the other copies point at, then the
+        /// other copies', which the new variants are pointed at afterwards.
         var renamed: [String: String] = [:]
         func pair(_ layer: DesignNode, _ copy: DesignNode) {
             renamed[layer.id] = copy.id
@@ -190,6 +191,17 @@ public struct LayerClipboard: Equatable {
             next.x = original.x + Self.pasteOffset
             next.y = original.y + Self.pasteOffset
             try document.insert(next, parent: document.parentID(of: source)!, index: path.last! + 1)
+            pair(nodes[offset], copy)
+        }
+        // Each new variant was copied on its own: what it names among the other copied layers is pointed at their copies.
+        for offset in variants {
+            for id in DesignDocument(nodes: [document.node(result[offset])!]).allIDs() {
+                try document.update(id) { layer in
+                    layer.interactions = layer.interactions.compactMap { $0.retargeted { renamed[$0] ?? $0 } }
+                    if let rotation = layer.timerRotation { layer.timerRotation = rotation.retargeted { renamed[$0] ?? $0 } }
+                    if layer.type == .connector { layer.connector?.renameAttachments(renamed) }
+                }
+            }
         }
         ComponentSync.repair(&document, within: Set(result))
         try dropUnreachableReferences(of: copies, in: &document)
