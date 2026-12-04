@@ -107,6 +107,100 @@ import Testing
         #expect(Set(document.allIDs()).count == document.nodeCount)
     }
 
+    /// Main component `m` with frame `g` (holding `s`, itself holding `d`) and `r`, and an instance `i` of it whose `s` is blue
+    /// and whose `d` is green.
+    private func reparentFixture() -> DesignDocument {
+        var main = DesignNode(id: "m", type: .frame, name: "Card", width: 200, height: 100)
+        main.component = true
+        var group = DesignNode(id: "g", type: .frame, name: "Group", x: 20, y: 10, width: 100, height: 60)
+        var moved = DesignNode(id: "s", type: .frame, name: "Badge", x: 5, y: 5, width: 40, height: 30)
+        moved.children = [DesignNode(id: "d", type: .rectangle, name: "Dot", width: 8, height: 8)]
+        group.children = [moved]
+        main.children = [group, DesignNode(id: "r", type: .rectangle, name: "Rule", y: 80, width: 50, height: 1)]
+        var existing: Set<String> = ["m", "g", "s", "d", "r", "i"]
+        var instance = ComponentSync.makeInstance(of: main, existing: &existing)
+        instance.id = "i"
+        instance.x = 300
+        return edit(DesignDocument(nodes: [main, instance])) {
+            $0.update(at: [1, 0, 0]) { $0.fill = Self.blue }
+            $0.update(at: [1, 0, 0, 0]) { $0.fill = Self.green }
+        }
+    }
+
+    @Test func reparentedLayerKeepsIDOverridesAndAnnotationsInOneUndoStep() throws {
+        var editor = DesignEditor(document: reparentFixture(), measure: fakeMeasure)
+        let layer = instance(editor.document).children[0].children[0]
+        try editor.perform("Add Annotation") {
+            try $0.addAnnotation(on: layer.id, x: 1, y: 1, text: "Note", author: .person)
+        }
+        let before = editor.document
+        try editor.perform("Move Layer") { try $0.move("s", parent: "m", index: nil) }
+        let root = instance(editor.document)
+        #expect(root.children.map(\.source) == ["g", "r", "s"])
+        #expect(root.children[0].children.isEmpty)
+        let moved = try #require(root.children.last)
+        #expect(moved.id == layer.id && moved.fill == Self.blue && moved.overrides == ["fill"])
+        #expect(moved.x == 25 && moved.y == 15)
+        #expect(moved.children.map(\.id) == layer.children.map(\.id))
+        #expect(moved.children[0].fill == Self.green && moved.children[0].overrides == ["fill"])
+        #expect(editor.document.annotations.map(\.node) == [layer.id])
+        #expect(Set(editor.document.allIDs()).count == editor.document.nodeCount)
+        let after = editor.document
+        let undone = editor.undo()
+        #expect(undone && editor.document == before)
+        let redone = editor.redo()
+        #expect(redone && editor.document == after)
+    }
+
+    @Test func reparentingWithOtherStructureChangesKeepsLayers() throws {
+        let before = reparentFixture()
+        let old = instance(before)
+        let layer = old.children[0].children[0]
+        // `s` goes into a new frame, its child `d` to the root, `r` moves to the front, `g` is deleted, and `n` is added.
+        let document = edit(before) {
+            $0.update(at: [0]) {
+                var moved = $0.children[0].children[0]
+                let child = moved.children.removeLast()
+                moved.children = [DesignNode(id: "n", type: .ellipse)]
+                var wrapper = DesignNode(id: "w", type: .frame, width: 80, height: 80)
+                wrapper.children = [moved]
+                $0.children = [$0.children[1], child, wrapper]
+            }
+        }
+        let root = instance(document)
+        #expect(root.children.map(\.source) == ["r", "d", "w"])
+        #expect(root.children[0].id == old.children[1].id)
+        #expect(root.children[1].id == layer.children[0].id)
+        #expect(root.children[1].fill == Self.green && root.children[1].overrides == ["fill"])
+        let moved = try #require(root.children[2].children.first)
+        #expect(moved.id == layer.id && moved.fill == Self.blue && moved.overrides == ["fill"])
+        #expect(moved.children.map(\.source) == ["n"])
+        let fresh = Set([root.children[2].id, moved.children[0].id])
+        #expect(fresh.isDisjoint(with: before.allIDs()) && fresh.isDisjoint(with: ["w", "n"]))
+        #expect(document.node(old.children[0].id) == nil)
+        #expect(Set(document.allIDs()).count == document.nodeCount)
+    }
+
+    @Test func reparentingInNestedMainReachesOuterInstances() throws {
+        let before = edit(nestedFixture()) {
+            $0.update(at: [2, 0, 0]) { $0.text?.content = "I" }
+        }
+        let label = before.node("n")!.children[0].id
+        let outer = before.node("ia")!.children[0].children[0].id
+        let document = edit(before) {
+            $0.update(at: [0]) {
+                var wrapper = DesignNode(id: "w", type: .frame, width: 30, height: 30)
+                wrapper.children = $0.children
+                $0.children = [wrapper]
+            }
+        }
+        #expect(document.node("n")!.children[0].children.map(\.id) == [label])
+        let copy = try #require(document.node("ia")!.children[0].children[0].children.first)
+        #expect(copy.id == outer && copy.source == label)
+        #expect(copy.text?.content == "I" && copy.overrides == ["text.content"])
+        #expect(Set(document.allIDs()).count == document.nodeCount)
+    }
+
     @Test func replaceColorEverywhereLeavesInstancesFollowing() {
         var document = edit(componentFixture()) {
             $0.update(at: [0]) { $0.fill = Self.blue }
