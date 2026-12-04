@@ -224,6 +224,24 @@ func handlesNeverOverlap(_ routing: ConnectorRouting) {
     #expect(throws: DesignError("Layer d is a connector; only other layers can be inserted into a connector")) { try ConnectorEditing.insert("d", into: "c", of: &document) }
 }
 
+@Test func aLineBelowALockedOrHiddenLayerIsNoInsertTarget() throws {
+    var group = DesignNode(id: "g", type: .group, width: 500, height: 100)
+    group.children = connected().document.nodes
+    var frame = DesignNode(id: "f", type: .frame, width: 500, height: 100)
+    frame.children = [group]
+    var e = DesignEditor(document: DesignDocument(nodes: [frame, rect("n", 225, 25, 50, 50)]), measure: fakeMeasure)
+    func target() -> String? { ConnectorEditing.insertTarget(for: "n", at: e.document.worldRect("n")!, in: DesignIndex(e.document), scale: 1) }
+    #expect(target() == "c")
+    for id in ["f", "g", "c"] {
+        try e.perform("Lock") { try $0.update(id) { $0.locked = true } }
+        #expect(target() == nil, "\(id) is locked")
+        #expect(e.undo() && target() == "c")
+        try e.perform("Hide") { try $0.update(id) { $0.visible = false } }
+        #expect(target() == nil, "\(id) is hidden")
+        #expect(e.undo() && target() == "c")
+    }
+}
+
 @Test func smallLayersAndConnectorsShowNoConnectionPoints() {
     let index = DesignIndex(connected().document)
     #expect(ConnectorEditing.connectionPoints(of: "a", in: index, scale: 1).map(\.point).contains(Point(x: 112, y: 50)))
