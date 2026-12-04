@@ -640,19 +640,19 @@ private func reopened(_ document: DesignDocument) throws -> DesignDocument {
 }
 
 @Test func resettingAConnectorPutsItBack() throws {
-    var (e, _, own) = try instanceOfALooseEnd(attached: false)
+    var (e, instance, own) = try instanceOfALooseEnd(attached: false)
     try e.perform("Move") { try $0.update(own) { $0.y += 10; $0.connector?.waypoints = points((100, -40)) } }
     try e.perform("Reset") { document in
-        let main = document.node("m")!
-        try document.update(own) { ComponentSync.resetOverrides(&$0, component: main, properties: ["connector"]) }
+        let main = document.node("m")!, root = document.node(instance.id)!
+        try document.update(own) { ComponentSync.resetOverrides(&$0, in: root, component: main, properties: ["connector"]) }
     }
     #expect(route(own, e.document) == points((100, 50), (300, 50)))
     #expect(e.document.node(own)?.overrides == [])
     // Its position follows its ends, so there is none to reset.
     try e.perform("Move") { try $0.update(own) { $0.y += 10 } }
     try e.perform("Reset") { document in
-        let main = document.node("m")!
-        try document.update(own) { ComponentSync.resetOverrides(&$0, component: main, properties: ["y"]) }
+        let main = document.node("m")!, root = document.node(instance.id)!
+        try document.update(own) { ComponentSync.resetOverrides(&$0, in: root, component: main, properties: ["y"]) }
     }
     #expect(route(own, e.document) == points((100, 60), (300, 60)))
 }

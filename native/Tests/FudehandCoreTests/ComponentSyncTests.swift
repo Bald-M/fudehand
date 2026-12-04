@@ -261,7 +261,7 @@ import Testing
         }
         let main = try #require(document.node("m"))
         var label = instance(document).children[0]
-        ComponentSync.resetOverrides(&label, component: main, properties: ["text"])
+        ComponentSync.resetOverrides(&label, in: instance(document), component: main, properties: ["text"])
         #expect(label.overrides.isEmpty)
         #expect(label.text == main.children[0].text)
 
@@ -269,7 +269,7 @@ import Testing
         label.text?.content = "Go"
         label.text?.color = Self.green
         label.overrides = ["text"]
-        ComponentSync.resetOverrides(&label, component: main, properties: ["text.color"])
+        ComponentSync.resetOverrides(&label, in: instance(document), component: main, properties: ["text.color"])
         #expect(label.overrides == ["text.content"])
         #expect(label.text?.content == "Go")
         #expect(label.text?.color == main.children[0].text?.color)
@@ -335,12 +335,12 @@ import Testing
         }
         let main = try #require(document.node("m"))
         var root = instance(document)
-        ComponentSync.resetOverrides(&root.children[0], component: main, properties: ["text.color"])
+        ComponentSync.resetOverrides(&root.children[0], in: instance(document), component: main, properties: ["text.color"])
         #expect(root.children[0].overrides == ["text.content"])
         #expect(root.children[0].text?.color == main.children[0].text?.color)
         #expect(root.children[0].text?.content == "Go")
 
-        ComponentSync.resetOverrides(&root, component: main, properties: nil)
+        ComponentSync.resetOverrides(&root, in: instance(document), component: main, properties: nil)
         #expect(root.overrides.isEmpty && root.children[0].overrides.isEmpty)
         #expect(root.fill == Self.red)
         #expect(root.x == 420)
@@ -432,13 +432,13 @@ import Testing
         }
         let main = try #require(document.node("a"))
         var copy = document.node("ia")!.children[0]
-        ComponentSync.resetOverrides(&copy.children[0], component: main, properties: ["text.content"])
+        ComponentSync.resetOverrides(&copy.children[0], in: document.node("ia")!, component: main, properties: ["text.content"])
         #expect(copy.children[0].text?.content == "A")
         #expect(copy.children[0].overrides.isEmpty)
 
         copy.children[0].text?.content = "I"
         copy.children[0].overrides = ["text.content"]
-        ComponentSync.resetOverrides(&copy, component: main, properties: nil)
+        ComponentSync.resetOverrides(&copy, in: document.node("ia")!, component: main, properties: nil)
         #expect(copy.x == 10 && copy.overrides.isEmpty)
         #expect(copy.children[0].text?.content == "A" && copy.children[0].overrides.isEmpty)
     }
