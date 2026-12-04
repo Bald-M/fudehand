@@ -102,7 +102,12 @@ extension FudehandStore {
         guard let connector = index.node(id)?.connector, let box = index.worldRect(id), let attachment = connector.end(end).attachment,
               let rect = index.worldRect(attachment.node) else { return }
         let point = connector.end(end).point
-        func fraction(_ value: Double, _ start: Double, _ length: Double) -> Double { length > 0 ? min(max((value - start) / length, 0), 1) : 0.5 }
+        // A rotated shape can reach past its rectangle, so its end keeps a fraction outside 0–1.
+        let turned = (index.node(attachment.node)?.shape?.rotation ?? 0) != 0
+        func fraction(_ value: Double, _ start: Double, _ length: Double) -> Double {
+            guard length > 0 else { return 0.5 }
+            return turned ? ConnectorEditing.fraction((value - start) / length) : min(max((value - start) / length, 0), 1)
+        }
         let anchor = Point(x: fraction(box.x + point.x, rect.x, rect.width), y: fraction(box.y + point.y, rect.y, rect.height))
         let next: ConnectorAttachment
         if case .field(let node, let field, _) = attachment {

@@ -61,6 +61,58 @@ private func route(_ id: String, _ document: DesignDocument) -> [Point] {
     #expect(drop(1300, 300, other: Point(x: 1050, y: 60)) == .smart("in2"))
 }
 
+private func lane(_ id: String, _ x: Double, _ y: Double, _ children: [DesignNode]) -> DesignNode {
+    var node = DesignNode(id: id, type: .shape, x: x, y: y, width: 300, height: 600)
+    node.shape = DesignShape(kind: .swimlaneVertical)
+    node.children = children
+    return node
+}
+
+/// Two lanes side by side, at (100, 0) on the canvas: s1 and s2 in the first, s3 in the second.
+private func lanes(inFrame: Bool) -> DesignIndex {
+    let offset = inFrame ? 0.0 : 100
+    let lanes = [lane("l1", offset, 0, [rect("s1", 100, 100), rect("s2", 100, 350)]), lane("l2", offset + 300, 0, [rect("s3", 100, 100)])]
+    guard inFrame else { return DesignIndex(DesignDocument(nodes: lanes)) }
+    var frame = DesignNode(id: "f", type: .frame, x: 100, y: 0, width: 600, height: 600)
+    frame.children = lanes
+    return DesignIndex(DesignDocument(nodes: [frame]))
+}
+
+@Test(arguments: [true, false])
+func dropsOnAStepInALaneAttachToTheStep(inFrame: Bool) {
+    let index = lanes(inFrame: inFrame)
+    func drop(_ x: Double, _ y: Double, other: Point? = nil) -> ConnectorAttachment? {
+        ConnectorEditing.drop(at: Point(x: x, y: y), in: index, scale: 1, ignoring: nil, other: other)
+    }
+    let s1 = Point(x: 250, y: 150)
+    #expect(drop(550, 150, other: s1) == .smart("s3"))
+    #expect(drop(250, 400, other: s1) == .smart("s2"))
+    #expect(drop(502, 152, other: s1) == .fixed("s3", Point(x: 0, y: 0.5)))
+    #expect(drop(220, 352, other: s1) == .fixed("s2", Point(x: 0.2, y: 0)))
+    // Empty space in a lane: free in the lane that holds the other end, otherwise the lane, as with a frame.
+    #expect(drop(250, 270, other: s1) == nil)
+    #expect(drop(550, 400, other: s1) == .smart("l2"))
+    #expect(drop(402, 300) == .fixed("l2", Point(x: 0, y: 0.5)))
+}
+
+@Test func dropsDescendThroughNestedContainersOnly() {
+    var group = DesignNode(id: "g", type: .group, x: 100, y: 100, width: 100, height: 100)
+    group.children = [rect("in", 0, 0)]
+    var frame = DesignNode(id: "f", type: .frame, width: 600, height: 600)
+    frame.children = [lane("pool", 0, 0, [lane("l", 0, 0, [rect("s", 100, 300), group])])]
+    let index = DesignIndex(DesignDocument(nodes: [frame]))
+    #expect(ConnectorEditing.drop(at: Point(x: 150, y: 350), in: index, scale: 1, ignoring: nil, other: nil) == .smart("s"))
+    #expect(ConnectorEditing.drop(at: Point(x: 150, y: 150), in: index, scale: 1, ignoring: nil, other: nil) == .smart("g"))
+}
+
+@Test func drawingBetweenStepsOfLanesInAFrameJoinsThem() {
+    var e = DesignEditor(document: lanes(inFrame: true).document, measure: fakeMeasure)
+    drag(&e, .draw(at: Point(x: 250, y: 150)), [Point(x: 550, y: 150)])
+    let connector = e.document.node("new")?.connector
+    #expect(connector?.start.attachment == .smart("s1") && connector?.end.attachment == .smart("s3"))
+    #expect(e.document.parentID(of: "new") == .some("f"))
+}
+
 @Test func newConnectorsGoIntoTheFrameOfBothEnds() {
     var f = DesignNode(id: "f", type: .frame, x: 100, y: 100, width: 600, height: 400)
     f.children = [rect("p", 50, 50), rect("q", 400, 50)]

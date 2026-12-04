@@ -120,6 +120,35 @@ private func picture(_ items: [Data], durations: [Double], loop: Bool = true) ->
     #expect(pixels <= (1 << 16) + 4 * 256 && pixels > 1 << 15)
 }
 
+@Test @MainActor func mixedSequencesGiveTheSVGsOnlyThePixelsTheBitmapsLeave() throws {
+    func png(_ side: Int) -> Data {
+        let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        return NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])!
+    }
+    func pixels(_ bitmap: Int) throws -> (total: Int, svg: CGImage) {
+        var node = picture([png(bitmap), svg("#FF0000")], durations: [0.1, 0.1])
+        node.width = 800
+        node.height = 800
+        let renderer = DesignRenderer()
+        renderer.sync([node])
+        let layer = try #require(renderer.contentLayer(for: "p") as? ImageLayer)
+        let images = layer.images(of: node.image!.sequence!, maximumPixels: 1 << 16)
+        return (images.reduce(0) { $0 + $1.width * $1.height }, images[1])
+    }
+    // A bitmap of 3/4 of the limit leaves the SVG the last quarter, not half of the whole limit.
+    let mixed = try pixels(221)
+    #expect(mixed.total <= (1 << 16) + 256 && mixed.svg.width * mixed.svg.height > 1 << 13)
+    // A bitmap that fills the limit still leaves the SVG drawn, at its smallest.
+    let full = try pixels(256)
+    #expect(full.total <= (1 << 16) + 1 && full.svg.width == 1)
+    var color: [UInt8] = [0, 0, 0, 0]
+    let context = CGContext(data: &color, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.draw(full.svg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+    #expect(color[0] > 200 && color[3] == 255)
+}
+
 @Test @MainActor func thePanelAndTheAgentEditTheSameSequence() async throws {
     let store = makeStore()
     let red = svg("#FF0000"), green = svg("#00FF00")

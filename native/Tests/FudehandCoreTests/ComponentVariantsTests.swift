@@ -321,6 +321,26 @@ import Testing
         try third.validateComponents()
     }
 
+    @Test func duplicatedVariantsPointAtLayersDuplicatedWithThem() throws {
+        var (document, set) = try combined()
+        // "a"'s label toggles "b"'s label and "ia" (not duplicated); when "b"'s label's animation ends, "a" toggles rectangle "r".
+        try document.update("at") { $0.interactions = [DesignInteraction(.toggleVisibility(targets: ["bt", "ia"]))] }
+        try document.update("a") { $0.interactions = [DesignInteraction(.toggleVisibility(targets: ["r"]), trigger: .animationEnd(layer: "bt"))] }
+        // "b"'s label plays the animation of "a"'s label.
+        try document.update("bt") { $0.interactions = [DesignInteraction(.playAnimation(targets: ["at"]))] }
+        let ids = try LayerClipboard(copying: ["a", "b", "r"], from: document).duplicate(in: &document)
+        let a = try #require(document.node(ids[0])), b = try #require(document.node(ids[1]))
+        #expect(document.parentID(of: a.id) == .some(set) && document.parentID(of: b.id) == .some(set))
+        let (aLabel, bLabel) = (a.children[0].id, b.children[0].id)
+        #expect(a.children[0].interactions == [DesignInteraction(.toggleVisibility(targets: [bLabel, "ia"]))])
+        #expect(a.interactions == [DesignInteraction(.toggleVisibility(targets: [ids[2]]), trigger: .animationEnd(layer: bLabel))])
+        #expect(b.children[0].interactions == [DesignInteraction(.playAnimation(targets: [aLabel]))])
+        // The originals are unchanged.
+        #expect(document.node("at")?.interactions == [DesignInteraction(.toggleVisibility(targets: ["bt", "ia"]))])
+        #expect(document.node("a")?.interactions == [DesignInteraction(.toggleVisibility(targets: ["r"]), trigger: .animationEnd(layer: "bt"))])
+        try document.validateComponents()
+    }
+
     @Test func pastedComponentsIntoSetLinkInstancesToEachOther() throws {
         let everywhere = Rect(x: -10_000, y: -10_000, width: 20_000, height: 20_000)
         var (document, set) = try combined()
@@ -336,6 +356,26 @@ import Testing
         let copied = try #require(document.node(ids[1])?.children.last)
         #expect(copied.instance == ids[0] && copied.source == ids[0])
         #expect(copied.children.first?.source == document.node(ids[0])?.children.first?.id)
+        try document.validateComponents()
+    }
+
+    @Test func cutComponentPastedIntoSetKeepsItsInstances() throws {
+        let everywhere = Rect(x: -10_000, y: -10_000, width: 20_000, height: 20_000)
+        var document = fixture()
+        let set = try ComponentVariants.combine(["a"], in: &document, propertyName: "Property 1")
+        // Cut "b" (its instance "ib" keeps pointing at it), then paste it into the set.
+        let cut = try LayerClipboard(copying: ["b"], from: document)
+        try document.delete(["b"], detachingInstances: false)
+        let ids = try cut.paste(into: &document, frame: set, visible: everywhere, step: 1, related: [])
+        #expect(ids == ["b"])
+        #expect(document.parentID(of: "b") == .some(set) && document.node("b")?.variant == ["Property 1": "Hover"])
+        #expect(document.node("ib")?.instance == "b" && document.node("ib")?.children.first?.source == "bt")
+        try document.validateComponents()
+
+        // Pasting it again (or after Copy) adds a variant with new ids.
+        let again = try cut.paste(into: &document, frame: set, visible: everywhere, step: 1, related: [])
+        #expect(again.count == 1 && again[0] != "b" && document.node(again[0])?.children.first?.id != "bt")
+        #expect(document.node("ib")?.instance == "b")
         try document.validateComponents()
     }
 

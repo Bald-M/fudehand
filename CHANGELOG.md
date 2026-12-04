@@ -12,6 +12,9 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ### Fixed
 
+- A connector drawn from a connection point of a rotated shape starts on the shape's outline where the shape reaches past its rectangle, instead of inside the shape, and the connection point sits outside the outline there and stays shown while the pointer moves out to it; making such a shape's smart end *Fixed* keeps it on the outline. The project file format moves to version 20; earlier versions of Fudehand cannot open files saved by this one (#299).
+- A *Progress* animation on an ellipse with a glass effect, or on an icon with a background blur, keeps the glass or the blur to the part of the layer shown instead of letting it cover the whole layer (#318).
+- An image sequence that mixes bitmaps and SVG images now stays within its pixel limit while playing: the SVG images share what the bitmaps leave instead of an even part of the whole limit (#297).
 - A *Progress* animation on a shape with a background blur, rotated or not, keeps the blur to the part of the shape shown instead of letting it spill past the edge or shift aside, and the blur covers the whole shape again when it ends at 100% (#296).
 - Creating a document, using a template, going back to the current file, or closing the editor window while a large file is still being read no longer ends with that file replacing your choice or opening the editor window again (#286).
 - Orthogonal connectors go around the layers in container shapes such as swimlanes, both inside a container and across containers, and no longer go around a whole container (#292).
@@ -19,10 +22,13 @@ names from [GLOSSARY.md](GLOSSARY.md).
 - Duplicating or pasting layers together with their main component keeps the interactions, timer rotations, and connectors that point at it: they follow the copy and its layers (#288).
 - Moving a layer to another parent inside a main component keeps the matching layer of every instance, with its id, overrides, and annotations, instead of replacing it with a new one (#289).
 - Removing a stroke or auto layout from a main component and adding it again no longer leaves its instances with overrides that have no effect: removing it also clears the overrides of its fields (#290).
+- A connector end dropped on a layer in a swimlane or other container shape inside a frame, as in the *Sequence Flow* template, attaches to that layer instead of the whole container, and hovering the layer shows its own connection points (#291).
 - Dropping a layer on a connector no longer inserts it into a connector inside a locked frame or group (#294).
 - A connector moved inside an instance no longer springs back on the next edit or after reopening, and one that was moved or bent keeps its bends and free ends when the instance switches variants. Moving or bending a connector inside an instance overrides the connector as a whole (so it then keeps its routing, markers, and labels too), never its position or size apart, and *Reset Override* puts it back where the main component has it (#293).
+- Duplicating several variants together, or variants with other layers, points the interactions, timer rotations, and connectors of each new variant at the copies of the layers duplicated with it instead of the originals (#309).
 - Resetting the interaction, connector, or timer rotation of a layer inside an instance points it at the instance's own layers instead of the main component's, and it follows the main component again (#287).
 - A layer with both a drop shadow and a layer blur keeps the blurred edge of its shadow: the canvas measured how far the layer paints by the larger of the two instead of adding the blur to the shadow, so a canvas bitmap could cut off the shadow's blur and a layer whose shadow was still in view could be left out (#295).
+- A main component cut and then pasted into a selected component set keeps its id, so its instances stay linked to the new variant instead of becoming ordinary layers when the file is opened again (#300).
 
 ## [0.0.6] - 2026-12-02
 

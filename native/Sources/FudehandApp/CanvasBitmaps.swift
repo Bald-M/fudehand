@@ -165,8 +165,11 @@ final class CanvasBitmaps {
         }
     }
 
+    /// Drops every bitmap, and forgets which nodes the pixel budget left out, so a newly loaded document's layers await
+    /// their bitmaps again (#298).
     func removeAll() {
         entries = [:]
+        declined = []
         generation += 1
     }
 }

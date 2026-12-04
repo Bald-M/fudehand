@@ -21,4 +21,4 @@
 ## Consequences
 
 - Noise, texture, glass, and shader effects stay limited to frames, rectangles, and ellipses.
-- Smart connector ends (ADR 0017) meet a shape's outline: `DesignNode.outlinePoint(_:)` gives where the line from the layer's center toward a side last crosses it. Fixed ends stay fractions of the layer's rectangle; those dragged from a connection point start on the outline.
+- Smart connector ends (ADR 0017) meet a shape's outline: `DesignNode.outlinePoint(_:)` gives where the line from the layer's center toward a side last crosses it. Fixed ends stay fractions of the layer's rectangle; those dragged from a connection point start on the outline, so where a rotated shape reaches past its rectangle their fractions lie outside 0–1 (project file format version 20, #299). Such a fraction is kept when the shape is later resized or turned, so the end leaves the outline then, as other fixed ends on a rotated shape do; an end dropped on a rotated shape is still fixed only on its rectangle, and a fixed end leaves toward the nearest side of the rectangle rather than of the turned outline.

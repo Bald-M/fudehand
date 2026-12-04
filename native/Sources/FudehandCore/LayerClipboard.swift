@@ -148,12 +148,12 @@ public struct LayerClipboard: Equatable {
         return roots
     }
 
-    /// Pastes the copied layers into component set `set` as new variants (see `ComponentVariants.insertVariant`); refused unless
-    /// every copied layer is a main component.
+    /// Pastes the copied layers into component set `set` as new variants (see `ComponentVariants.insertVariant`) with new ids,
+    /// except that a cut main component keeps its ids (see `keptMainIDs`); refused unless every copied layer is a main component.
     private func pasteVariants(into document: inout DesignDocument, set: String) throws -> [String] {
         guard nodes.allSatisfy(\.component) else { throw DesignDocument.componentSetRefusal(set) }
         var existing = document.allIDs()
-        let copies = ComponentVariants.freshCopies(nodes, existing: &existing)
+        let copies = ComponentVariants.freshCopies(nodes, existing: &existing, keeping: keptMainIDs(of: nodes, in: document))
         for (node, copy) in zip(nodes, copies) {
             _ = try ComponentVariants.insertVariant(copy, values: node.variant ?? [:], fallback: node.name, into: set, after: nil,
                                                     in: &document)
@@ -170,7 +170,8 @@ public struct LayerClipboard: Equatable {
         let variants = sources.indices.filter { ComponentVariants.set(of: sources[$0], in: document) != nil }
         let others = sources.indices.filter { !variants.contains($0) }
         var result = Array(repeating: "", count: sources.count)
-        /// The layers of the new variants by the id of the layer each copies. Added before the other copies, which point at them.
+        /// The copied layers by the id of the layer each copies: first the new variants', which the other copies point at, then the
+        /// other copies', which the new variants are pointed at afterwards.
         var renamed: [String: String] = [:]
         func pair(_ layer: DesignNode, _ copy: DesignNode) {
             renamed[layer.id] = copy.id
@@ -190,6 +191,17 @@ public struct LayerClipboard: Equatable {
             next.x = original.x + Self.pasteOffset
             next.y = original.y + Self.pasteOffset
             try document.insert(next, parent: document.parentID(of: source)!, index: path.last! + 1)
+            pair(nodes[offset], copy)
+        }
+        // Each new variant was copied on its own: what it names among the other copied layers is pointed at their copies.
+        for offset in variants {
+            for id in DesignDocument(nodes: [document.node(result[offset])!]).allIDs() {
+                try document.update(id) { layer in
+                    layer.interactions = layer.interactions.compactMap { $0.retargeted { renamed[$0] ?? $0 } }
+                    if let rotation = layer.timerRotation { layer.timerRotation = rotation.retargeted { renamed[$0] ?? $0 } }
+                    if layer.type == .connector { layer.connector?.renameAttachments(renamed) }
+                }
+            }
         }
         ComponentSync.repair(&document, within: Set(result))
         try dropUnreachableReferences(of: copies, in: &document)
@@ -204,21 +216,16 @@ public struct LayerClipboard: Equatable {
     /// Layers copied out of an instance (below its root) lose their link; instances that cannot be linked are detached by the
     /// repair after inserting. References to layers among `renamed`'s keys (copied already) are pointed at their copies.
     private func preparedCopies(of nodes: [DesignNode], for document: DesignDocument, renamed: [String: String] = [:]) -> [DesignNode] {
-        var referenced: Set<String> = []
-        document.forEach { if let id = $0.instance { referenced.insert(id) } }
         let existing = document.allIDs()
+        let kept = keptMainIDs(of: nodes, in: document)
         var asInstance: Set<String> = []
-        var kept: Set<String> = []
         /// Main components copied under a new id: instances of them copied with them follow the copy.
         var movedMains: Set<String> = []
         DesignDocument(nodes: nodes).forEach { node in
             guard node.component else { return }
-            let ids = DesignDocument(nodes: [node]).allIDs()
             if document.node(node.id)?.component == true {
                 asInstance.insert(node.id)
-            } else if referenced.contains(node.id), ids.isDisjoint(with: existing) {
-                kept.formUnion(ids)
-            } else {
+            } else if !kept.contains(node.id) {
                 movedMains.insert(node.id)
             }
         }
@@ -289,6 +296,21 @@ public struct LayerClipboard: Equatable {
             next.variant = nil
             return next
         }
+    }
+
+    /// The ids of the copied main components (and their layers) that `document` lacks while instances there still name them
+    /// (Cut, then Paste in the same document): pasted, they keep these ids, so those instances stay linked.
+    private func keptMainIDs(of nodes: [DesignNode], in document: DesignDocument) -> Set<String> {
+        var referenced: Set<String> = []
+        document.forEach { if let id = $0.instance { referenced.insert(id) } }
+        let existing = document.allIDs()
+        var kept: Set<String> = []
+        DesignDocument(nodes: nodes).forEach { node in
+            guard node.component, referenced.contains(node.id) else { return }
+            let ids = DesignDocument(nodes: [node]).allIDs()
+            if ids.isDisjoint(with: existing) { kept.formUnion(ids) }
+        }
+        return kept
     }
 
     /// Removes interactions and timer rotations of the copies (and their layers) that point at frames or layers `document` lacks.
