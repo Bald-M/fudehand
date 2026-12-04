@@ -445,6 +445,35 @@ func connectorFieldsAreValidated(_ number: Int) throws {
     #expect(route("c", editor([rect("a", 0, 0), group, rect("b", 300, 0), line("c", .smart("a"), .smart("b"))]).document) == points((100, 50), (300, 50)))
 }
 
+private func lane(_ id: String, _ x: Double, _ children: [DesignNode]) -> DesignNode {
+    var node = DesignNode(id: id, type: .shape, x: x, y: 0, width: 200, height: 600)
+    node.shape = DesignShape(kind: .swimlaneVertical)
+    node.children = children
+    return node
+}
+
+@Test func linesInAContainerGoAroundItsOtherLayers() {
+    var frame = DesignNode(id: "f", type: .frame, x: 1000, y: 500, width: 600, height: 600)
+    frame.children = [lane("l", 100, [rect("a", 50, 50), rect("b", 50, 250), rect("e", 50, 450), line("c", .smart("a"), .smart("e"))])]
+    let path = route("c", editor([frame]).document)
+    #expect(isOrthogonal(path) && path.first == Point(x: 1200, y: 650) && path.last == Point(x: 1200, y: 950))
+    #expect(!ConnectorRouter.hits(path, [Rect(x: 1140.01, y: 740.01, width: 119.98, height: 119.98)]))
+}
+
+@Test func linesAcrossContainersGoAroundTheirLayersOnly() {
+    func path(_ steps: [DesignNode]) -> [Point] {
+        route("c", editor([lane("l1", 0, [rect("a", 50, 250)]), lane("l2", 200, steps), lane("l3", 400, [rect("b", 50, 250)]),
+                           line("c", .smart("a"), .smart("b"))]).document)
+    }
+    // Straight through the lane between, unless one of its layers is in the way.
+    #expect(path([rect("x", 50, 50)]) == points((150, 300), (450, 300)))
+    let around = path([rect("x", 50, 250)])
+    #expect(isOrthogonal(around) && around.first == Point(x: 150, y: 300) && around.last == Point(x: 450, y: 300))
+    #expect(!ConnectorRouter.hits(around, [Rect(x: 240.01, y: 240.01, width: 119.98, height: 119.98)]))
+    // Not around the whole lane.
+    #expect(around.allSatisfy { $0.y > 0 && $0.y < 600 })
+}
+
 @Test func endsOnCurvesAndDuplicateWaypointsAreFinite() {
     var curve = line("c", .smart("a"), .smart("b"), .curved)
     curve.connector?.waypoints = points((200, 200), (200, 200))
