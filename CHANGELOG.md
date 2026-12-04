@@ -18,6 +18,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 - Duplicating or pasting layers together with their main component keeps the interactions, timer rotations, and connectors that point at it: they follow the copy and its layers (#288).
 - Moving a layer to another parent inside a main component keeps the matching layer of every instance, with its id, overrides, and annotations, instead of replacing it with a new one (#289).
 - Removing a stroke or auto layout from a main component and adding it again no longer leaves its instances with overrides that have no effect: removing it also clears the overrides of its fields (#290).
+- Dropping a layer on a connector no longer inserts it into a connector inside a locked frame or group (#294).
 
 ## [0.0.6] - 2026-12-02
 
