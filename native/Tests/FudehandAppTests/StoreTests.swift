@@ -1620,6 +1620,88 @@ private func temporaryDirectory() -> URL {
     #expect(store.editor.undoName == name)
 }
 
+/// How a test resets overrides: one property or all of a layer, or the whole instance, through the panel or the control channel.
+enum ReferenceReset: CaseIterable { case property, layer, instance, controlProperty, controlLayer, controlInstance }
+
+@Test(arguments: ["interaction", "connector", "timerRotation"], ReferenceReset.allCases)
+@MainActor func resetReferencesPointAtTheInstancesOwnLayers(property: String, reset: ReferenceReset) async throws {
+    // In a nested copy too, whose layers mirror the outer main component's copies of them.
+    for nested in [false, true] {
+        let store = makeStore()
+        var main = DesignNode(id: "main", type: .frame, width: 300, height: 300)
+        let a = DesignNode(id: "a", type: .rectangle, name: "a", width: 40, height: 40)
+        let b = DesignNode(id: "b", type: .rectangle, name: "b", x: 200, y: 200, width: 40, height: 40)
+        var timer = DesignNode(id: "timer", type: .text, name: "timer", y: 100, width: 80, height: 20)
+        timer.text = DesignText(content: "00:00")
+        timer.text?.timer = TextTimer(direction: .up)
+        var layer = DesignNode(id: "layer", type: property == "connector" ? .connector : .rectangle, name: "layer", width: 20, height: 20)
+        switch property {
+        case "interaction": layer.interactions = [DesignInteraction(.toggleVisibility(targets: ["a"]))]
+        case "connector":
+            layer.stroke = DesignStroke(color: .black, width: 1)
+            layer.connector = DesignConnector(start: ConnectorEnd(attachment: .smart("a")), end: ConnectorEnd(attachment: .smart("b")))
+        default: layer.timerRotation = TimerRotation(timer: "timer")
+        }
+        main.children = [a, b, timer, layer]
+        try store.perform("Setup") { document in
+            try document.insert(main, parent: nil, index: nil)
+            try document.insert(DesignNode(id: "box", type: .frame, x: 400, width: 300, height: 300), parent: nil, index: nil)
+        }
+        _ = try store.createComponent("main")
+        if nested {
+            _ = try store.createComponent("box")
+            _ = try store.createInstance(of: "main", parent: "box", index: nil, at: Point(x: 0, y: 0))
+        }
+        let root = try store.createInstance(of: nested ? "box" : "main", parent: nil, index: nil, at: Point(x: 900, y: 0)).id
+        func find(_ name: String) throws -> DesignNode {
+            var found: DesignNode?
+            DesignDocument(nodes: [try #require(store.editor.document.node(root))]).forEach { if $0.name == name { found = $0 } }
+            return try #require(found)
+        }
+        let id = try find("layer").id, original = try find("layer")
+
+        store.updateNode(id, "Override") {
+            $0.interactions = property == "interaction" ? [DesignInteraction(.back)] : []
+            $0.connector?.routing = .straight
+            $0.timerRotation?.secondsPerTurn = 10
+        }
+        #expect(try find("layer").overrides == [property])
+        switch reset {
+        case .property: store.resetOverrides(of: id, [property])
+        case .layer: store.resetOverrides(of: id, nil)
+        case .instance: store.resetOverrides(of: root, nil)
+        case .controlProperty: _ = try await control(store, .resetOverrides(id, properties: [property]))
+        case .controlLayer: _ = try await control(store, .resetOverrides(id, properties: nil))
+        case .controlInstance: _ = try await control(store, .resetOverrides(root, properties: nil))
+        }
+        #expect(try find("layer") == original)
+        // Resetting what is not overridden changes nothing.
+        let before = store.editor.document
+        store.resetOverrides(of: id, [property])
+        #expect(store.editor.document == before)
+
+        // The layer follows its main component again, and one undo brings the override back.
+        store.updateNode("layer", "Edit Main Component") {
+            $0.interactions = property == "interaction" ? [DesignInteraction(.toggleVisibility(targets: ["b"]))] : []
+            $0.connector?.routing = .curved
+            $0.timerRotation?.secondsPerTurn = 30
+        }
+        let followed = try find("layer"), aID = try find("a").id, bID = try find("b").id, timerID = try find("timer").id
+        #expect(followed.overrides.isEmpty)
+        switch property {
+        case "interaction": #expect(followed.interactions == [DesignInteraction(.toggleVisibility(targets: [bID]))])
+        case "connector":
+            #expect(followed.connector?.routing == .curved)
+            #expect(followed.connector?.start.attachment == .smart(aID))
+            #expect(followed.connector?.end.attachment == .smart(bID))
+        default: #expect(followed.timerRotation == TimerRotation(timer: timerID, secondsPerTurn: 30))
+        }
+        store.undo()
+        store.undo()
+        #expect(try find("layer").overrides == [property])
+    }
+}
+
 @Test @MainActor func insertComponentPlacesLikeIcon() throws {
     let store = try makeComponentStore()
     _ = try store.createComponent("card")

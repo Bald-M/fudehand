@@ -94,10 +94,13 @@ public enum ComponentSync {
         clear(&node, isTop: top)
     }
 
-    /// Clears `properties` (all overrides when nil) on `node`, a layer inside an instance of `component`, and gives them back the
-    /// values of its source layer. With nil on an instance root, every layer of the instance is reset; the root keeps its x/y.
-    public static func resetOverrides(_ node: inout DesignNode, component: DesignNode, properties: Set<String>?) {
+    /// Clears `properties` (all overrides when nil) on `node`, a layer inside `instance` (the outermost instance root, `node`
+    /// itself included) of `component`, and gives them back the values of its source layer, with the layers interactions, timer
+    /// rotations, and connector ends name pointed at the instance's own layers. With nil on an instance root, every layer of the
+    /// instance is reset; the root keeps its x/y.
+    public static func resetOverrides(_ node: inout DesignNode, in instance: DesignNode, component: DesignNode, properties: Set<String>?) {
         let sources = layers(of: component)
+        let ids = instanceLayerIDs(instance)
         func reset(_ layer: inout DesignNode, recursive: Bool) {
             let source = layer.source.flatMap { sources[$0] }
             var paths = properties ?? layer.overrides
@@ -126,6 +129,9 @@ public enum ComponentSync {
                 for path in paths where !(isInstanceRoot(layer) && rootOwned.contains(path)) {
                     ComponentProperty.named(path)?.copy(from: source, to: &layer)
                 }
+                if paths.contains("interaction") { layer.interactions = rewritten(layer.interactions, ids) }
+                if paths.contains("timerRotation") { layer.timerRotation = rewritten(layer.timerRotation, ids) }
+                if paths.contains("connector") { layer.connector?.renameAttachments(ids) }
             }
             if recursive { for index in layer.children.indices { reset(&layer.children[index], recursive: true) } }
         }
