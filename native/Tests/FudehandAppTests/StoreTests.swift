@@ -159,6 +159,36 @@ private func temporaryFile() -> URL {
     #expect(store.editor.document.node("second") != nil && store.fileURL == second)
 }
 
+/// What the user chose while a file was being read is not replaced by that file, and a closed editor window stays closed (#286).
+@Test(arguments: ["new", "template", "close", "current file"])
+@MainActor func aLaterChoiceSupersedesAFileStillBeingRead(choice: String) async throws {
+    let url = temporaryFile(), other = temporaryFile()
+    defer { [url, other].forEach { try? FileManager.default.removeItem(at: $0) } }
+    // Large, so it is still being read when the choice is made.
+    var large = DesignNode(id: "opened", type: .frame, width: 100, height: 100)
+    large.children = (0..<20_000).map { DesignNode(id: "r\($0)", type: .rectangle, width: 1, height: 1) }
+    try DesignDocument(nodes: [large]).encoded().write(to: url)
+    try DesignDocument(nodes: [DesignNode(id: "other", type: .rectangle)]).encoded().write(to: other)
+    let store = makeStore()
+    try await store.open(other) { true }
+    let started = store.openRequest
+    let open = Task { try await store.open(url) { true } }
+    // The open has started and waits for the read; the choice is made before it resumes.
+    while store.openRequest == started { await Task.yield() }
+    var presented = 0
+    switch choice {
+    case "new": store.newDocument()
+    case "template": store.newDocument(fromTemplate: .init(url: other))
+    case "close": #expect(store.closeEditor(discarding: { true }))
+    default: try await store.openFile(other) { true }
+    }
+    store.presentEditor = { presented += 1 }
+    let chosen = store.editor.document
+    try await open.value
+    #expect(store.editor.document == chosen && presented == 0)
+    #expect(store.fileURL == (choice == "current file" ? other : nil))
+}
+
 @Test @MainActor func openingABadFileKeepsTheCurrentDocument() async throws {
     let store = makeStore()
     _ = try await control(store, .createNode(parent: nil, index: nil, node: JSONObject(["id": "r", "type": "rectangle"])))
