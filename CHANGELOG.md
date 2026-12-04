@@ -17,6 +17,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 - In the prototype window, clicks, hover, scrolling, and the position of overlays now follow the layout on screen when a timer or text sequence re-flows an auto layout frame; they used the document's own layout, so buttons moved by the text could not be clicked where they were drawn (#285).
 - Duplicating or pasting layers together with their main component keeps the interactions, timer rotations, and connectors that point at it: they follow the copy and its layers (#288).
 - Moving a layer to another parent inside a main component keeps the matching layer of every instance, with its id, overrides, and annotations, instead of replacing it with a new one (#289).
+- Removing a stroke or auto layout from a main component and adding it again no longer leaves its instances with overrides that have no effect: removing it also clears the overrides of its fields (#290).
 
 ## [0.0.6] - 2026-12-02
 

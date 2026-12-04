@@ -275,6 +275,39 @@ import Testing
         #expect(label.text?.color == main.children[0].text?.color)
     }
 
+    @Test func removingAnObjectFromTheMainClearsItsFieldOverrides() {
+        func stroke(_ color: DesignColor) -> DesignStroke { DesignStroke(color: color, width: 2) }
+        var document = edit(componentFixture()) { $0.update(at: [0]) { $0.stroke = stroke(Self.red) } }
+        document = edit(document) { $0.update(at: [1]) { $0.stroke?.color = Self.blue; $0.fill = Self.blue } }
+        #expect(instance(document).overrides == ["stroke.color", "fill"])
+        document = edit(document) { $0.update(at: [0]) { $0.stroke = nil } }
+        #expect(instance(document).stroke == nil)
+        #expect(instance(document).overrides == ["fill"])
+        document = edit(document) { $0.update(at: [0]) { $0.stroke = stroke(Self.red) } }
+        document = edit(document) { $0.update(at: [0]) { $0.stroke?.color = Self.green } }
+        #expect(instance(document).stroke == stroke(Self.green))
+        #expect(instance(document).fill == Self.blue)
+
+        // An object the instance added itself stays its own.
+        document = edit(document) { $0.update(at: [0]) { $0.stroke = nil } }
+        document = edit(document) { $0.update(at: [1]) { $0.stroke = stroke(Self.red) } }
+        document = edit(document) { $0.update(at: [1]) { $0.stroke?.color = Self.blue } }
+        document = edit(document) { $0.update(at: [0]) { $0.opacity = 0.5 } }
+        #expect(instance(document).stroke == stroke(Self.blue))
+    }
+
+    @Test func removingAutoLayoutFromTheMainClearsItsFieldOverrides() {
+        var document = edit(componentFixture()) { $0.update(at: [0]) { $0.layout = AutoLayout(spacing: 8) } }
+        document = edit(document) { $0.update(at: [1]) { $0.layout?.spacing = 20 } }
+        #expect(instance(document).overrides == ["layout.spacing"])
+        document = edit(document) { $0.update(at: [0]) { $0.layout = nil } }
+        #expect(instance(document).layout == nil)
+        #expect(instance(document).overrides.isEmpty)
+        document = edit(document) { $0.update(at: [0]) { $0.layout = AutoLayout(spacing: 8) } }
+        document = edit(document) { $0.update(at: [0]) { $0.layout?.spacing = 12 } }
+        #expect(instance(document).layout?.spacing == 12)
+    }
+
     @Test func unrelatedEditDoesNotSyncInstances() {
         var document = componentFixture()
         document.nodes.append(DesignNode(id: "x", type: .rectangle))
