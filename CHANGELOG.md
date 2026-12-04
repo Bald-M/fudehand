@@ -12,6 +12,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ### Fixed
 
+- A *Progress* animation on a shape with a background blur, rotated or not, keeps the blur to the part of the shape shown instead of letting it spill past the edge or shift aside, and the blur covers the whole shape again when it ends at 100% (#296).
 - Creating a document, using a template, going back to the current file, or closing the editor window while a large file is still being read no longer ends with that file replacing your choice or opening the editor window again (#286).
 - Orthogonal connectors go around the layers in container shapes such as swimlanes, both inside a container and across containers, and no longer go around a whole container (#292).
 - In the prototype window, clicks, hover, scrolling, and the position of overlays now follow the layout on screen when a timer or text sequence re-flows an auto layout frame; they used the document's own layout, so buttons moved by the text could not be clicked where they were drawn (#285).
@@ -20,7 +21,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 - Removing a stroke or auto layout from a main component and adding it again no longer leaves its instances with overrides that have no effect: removing it also clears the overrides of its fields (#290).
 - Dropping a layer on a connector no longer inserts it into a connector inside a locked frame or group (#294).
 - A connector moved inside an instance no longer springs back on the next edit or after reopening, and one that was moved or bent keeps its bends and free ends when the instance switches variants. Moving or bending a connector inside an instance overrides the connector as a whole (so it then keeps its routing, markers, and labels too), never its position or size apart, and *Reset Override* puts it back where the main component has it (#293).
-- A *Progress* animation on a shape with a background blur, rotated or not, keeps the blur to the part of the shape shown instead of letting it spill past the edge or shift aside, and the blur covers the whole shape again when it ends at 100% (#296).
+- Resetting the interaction, connector, or timer rotation of a layer inside an instance points it at the instance's own layers instead of the main component's, and it follows the main component again (#287).
 
 ## [0.0.6] - 2026-12-02
 

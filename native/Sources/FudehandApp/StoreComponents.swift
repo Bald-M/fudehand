@@ -127,7 +127,7 @@ extension FudehandStore {
             throw DesignError("Layer \(root.id) has no main component \(componentID) to reset to")
         }
         if let unknown = properties?.sorted().first(where: { ComponentProperty.named($0) == nil }) { throw DesignError("Unknown property: \(unknown)") }
-        try perform(step) { try $0.update(id) { ComponentSync.resetOverrides(&$0, component: component, properties: properties) } }
+        try perform(step) { try $0.update(id) { ComponentSync.resetOverrides(&$0, in: root, component: component, properties: properties) } }
         return try layer(id)
     }
 
