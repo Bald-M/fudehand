@@ -10,6 +10,10 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ## [Unreleased]
 
+### Added
+
+- *Edit → Find* (⌘F) and `design_find_nodes` also find connectors by the text of their labels (#301).
+
 ### Fixed
 
 - A *Progress* animation on a shape with a background blur, rotated or not, keeps the blur to the part of the shape shown instead of letting it spill past the edge or shift aside, and the blur covers the whole shape again when it ends at 100% (#296).

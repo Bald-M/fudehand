@@ -227,7 +227,7 @@ export const tools = [
       limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Maximum number of names, default 50' },
     }, ['query']),
   controlTool('design_find_nodes', 'find_nodes',
-    'Find layers whose text content (of a text layer, or the field names and types of an entity table) or name contains the query, ignoring case and accents, as Edit › Find (⌘F) does. ' +
+    'Find layers whose text content (of a text layer, the field names and types of an entity table, or the labels of a connector) or name contains the query, ignoring case and accents, as Edit › Find (⌘F) does. ' +
     'Hidden and locked layers are included; each layer is listed once, in layer-tree order. ' +
     'Returns total and matches [{id, name, type, field (text when the text content matched, otherwise name), excerpt (the matched text around the hit)}]. ' +
     'To step to a match as the find bar does, select it with design_select and show it with canvas_focus_node.',
