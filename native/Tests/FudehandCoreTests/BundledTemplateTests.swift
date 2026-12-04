@@ -168,3 +168,16 @@ func diagramTemplateIsDescribed(name: String) throws {
     // A template a person adds without a table entry shows its file name.
     #expect(L10n.string("Brand Kit 2027", language: .zhHans) == "Brand Kit 2027")
 }
+
+@Test func everyStepOfTheSequenceFlowTakesConnectors() throws {
+    let index = DesignIndex(try templateDocument("Sequence Flow"))
+    let steps = layers(index.document.nodes).filter { $0.shape?.kind == .process }
+    #expect(!steps.isEmpty)
+    for step in steps {
+        let rect = try #require(index.worldRect(step.id))
+        #expect(ConnectorEditing.drop(at: Point(x: rect.midX, y: rect.midY), in: index, scale: 1, ignoring: nil, other: nil) == .smart(step.id))
+        // Near a corner: the template's own connectors end at the middles of the sides.
+        #expect(ConnectorEditing.drop(at: Point(x: rect.minX + 20, y: rect.minY + 2), in: index, scale: 1, ignoring: nil, other: nil)
+                == .fixed(step.id, Point(x: 0.1, y: 0)))
+    }
+}

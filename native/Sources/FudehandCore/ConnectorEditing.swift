@@ -124,8 +124,9 @@ public enum ConnectorEditing {
         // A field row takes the end wherever its table is, also in a group or a nested frame.
         if let id = path.last, let node = index.node(id), let rect = index.worldRect(id),
            let field = field(at: point, of: node, in: rect, tolerance: tolerance) { return field }
-        guard let id = DesignHitTest.selectable(path: path, selection: [], index: index, deep: false), let node = index.node(id),
-              let rect = index.worldRect(id) else { return nil }
+        guard let hit = DesignHitTest.selectable(path: path, selection: [], index: index, deep: false) else { return nil }
+        let id = target(hit, in: path, index: index)
+        guard let node = index.node(id), let rect = index.worldRect(id) else { return nil }
         if let connector = node.connector {
             if let ignoring, reaches(id, ignoring, index) { return nil }
             let local = Point(x: point.x - rect.x, y: point.y - rect.y)
@@ -153,6 +154,14 @@ public enum ConnectorEditing {
         }
         if let other, node.type.hasChildren, rect.contains(other) { return nil }
         return .smart(id)
+    }
+
+    /// The layer of hit path `path` that takes a connector end when a click there selects `hit`: a container shape, such as a
+    /// swimlane, passes it on to the layer in it under the point, so a line between the steps of lanes in a frame joins the steps.
+    public static func target(_ hit: String, in path: [String], index: DesignIndex) -> String {
+        guard var depth = path.firstIndex(of: hit) else { return hit }
+        while depth + 1 < path.count, index.node(path[depth])?.shape?.kind.isContainer == true { depth += 1 }
+        return path[depth]
     }
 
     /// The field row of an entity table an end at `point` joins: at a side when it is within `tolerance` of it, otherwise smart.

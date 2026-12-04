@@ -559,7 +559,9 @@ final class FudehandCanvasView: NSView {
         let hit = DesignHitTest.selectable(path: path, selection: selection, index: index, deep: deep)
         // A connection point lies over empty canvas, the layers its layer is in, and the connectors already attached to its
         // layer; another layer there is hit itself.
-        for id in connectionSources where hit == nil || tool == .connector || index.ancestry(of: id).dropLast().contains(hit!)
+        // In a container the layer under the point counts, as for a drop: a step next to the one showing its points is hit itself.
+        let under = hit.map { ConnectorEditing.target($0, in: path, index: index) }
+        for id in connectionSources where hit == nil || tool == .connector || index.ancestry(of: id).dropLast().contains(under!)
             || index.node(hit!)?.connector?.attached(to: id) == true {
             for place in ConnectorEditing.connectionPoints(of: id, in: index, scale: liveViewport.scale) where isNear(place.point, screen, CanvasOverlay.handleHitRadius) {
                 return .connectionPoint(id, place.anchor)
@@ -733,13 +735,20 @@ final class FudehandCanvasView: NSView {
         if spaceHeld, !gesturePanned { NSCursor.openHand.set() }
         let screen = screenPoint(event).0
         let next: String?
+        var connectable: String?
         switch hitTarget(at: screen, deep: event.modifierFlags.contains(.command)) {
-        case .node(let id), .label(let id): next = id
+        case .node(let id):
+            next = id
+            // Inside a container the connection points are those of the layer a connector end would attach to.
+            connectable = index.node(id)?.shape?.kind.isContainer == true
+                ? ConnectorEditing.target(id, in: DesignHitTest.path(at: worldPoint(screen), in: document, tolerance: 5 / liveViewport.scale), index: index)
+                : id
+        case .label(let id): next = id
         case .connectionPoint(let id, _): next = id
         case .connectorHandle(let id, _), .connectorLabel(let id, _): next = id
         case .handle, .empty, .annotation: next = nil
         }
-        updateConnecting(next, at: screen)
+        updateConnecting(connectable ?? next, at: screen)
         setHover(next)
     }
 
