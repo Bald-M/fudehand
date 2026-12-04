@@ -256,17 +256,26 @@ public struct PrototypePlayer: Equatable {
 
     // MARK: What is shown
 
-    /// The frame on show and the open overlays (with the closing one when `includingClosing`), each paired with its origin on
-    /// the stage. Overlays whose frame was deleted are left out.
-    private func placed(in document: DesignDocument, includingClosing: Bool = false) -> [(overlay: PrototypeOverlay?, frame: DesignNode, origin: Point)] {
+    /// The frame on show and the open overlays (with the closing one when `includingClosing`), bottom to top. Overlays whose
+    /// frame was deleted are left out.
+    private func placed(in document: DesignDocument, includingClosing: Bool = false) -> [(overlay: PrototypeOverlay?, frame: DesignNode)] {
         guard let base = Prototype.frame(current, in: document) else { return [] }
-        let stage = Size(width: base.width, height: base.height)
         let shown = overlays + (includingClosing ? [closing].compactMap { $0 } : [])
-        return [(nil, base, Point(x: 0, y: 0))] + shown.compactMap { overlay in
-            Prototype.frame(overlay.frame, in: document).map { frame in
-                (overlay, frame, Prototype.overlayOrigin(overlay.settings.position, size: Size(width: frame.width, height: frame.height),
-                                                         stage: stage, trigger: overlay.trigger))
+        return [(nil, base)] + shown.compactMap { overlay in Prototype.frame(overlay.frame, in: document).map { (overlay, $0) } }
+    }
+
+    /// The frames of `placed` as laid out at `now` (as stored when nil), each paired with its origin on the stage.
+    private func laidOut(in document: DesignDocument, includingClosing: Bool = false, at now: Double?,
+                         measure: TextMeasure) -> [(overlay: PrototypeOverlay?, frame: DesignNode, origin: Point)] {
+        let placed = placed(in: document, includingClosing: includingClosing)
+        guard let base = placed.first?.frame else { return [] }
+        let stage = Size(width: base.width, height: base.height)
+        return placed.map { item in
+            let frame = now.map { laidOut(item.frame, at: $0, measure: measure) } ?? item.frame
+            let origin = item.overlay.map {
+                Prototype.overlayOrigin($0.settings.position, size: Size(width: frame.width, height: frame.height), stage: stage, trigger: $0.trigger)
             }
+            return (item.overlay, frame, origin ?? Point(x: 0, y: 0))
         }
     }
 
@@ -297,10 +306,9 @@ public struct PrototypePlayer: Equatable {
     /// their texts of that time, with the layout run again (before scrolling moves the content). Input goes by the layout of `now`.
     public func scene(in document: DesignDocument, styles: [String: LayerStyle] = [:], sequencesAt now: Double? = nil,
                       measure: TextMeasure = { _, _ in Size(width: 0, height: 0) }) -> [DesignNode] {
-        let placed = placed(in: document, includingClosing: true)
-        guard let base = placed.first?.frame else { return [] }
-        return placed.flatMap { item -> [DesignNode] in
-            var frame = tree(now.map { laidOut(item.frame, at: $0, measure: measure) } ?? item.frame, styles: styles)
+        guard let base = Prototype.frame(current, in: document) else { return [] }
+        return laidOut(in: document, includingClosing: true, at: now, measure: measure).flatMap { item -> [DesignNode] in
+            var frame = tree(item.frame, styles: styles)
             frame.x = item.origin.x
             frame.y = item.origin.y
             frame.visible = true
@@ -314,11 +322,10 @@ public struct PrototypePlayer: Equatable {
     /// The hit chain in the topmost frame as laid out at `now` (with rectangles in stage coordinates), or nil when the point is outside the topmost
     /// overlay, where nothing below takes input.
     private func hits(at point: Point, in document: DesignDocument, measure: TextMeasure) -> [Prototype.Hit]? {
-        guard let top = placed(in: document).last else { return [] }
+        guard let top = laidOut(in: document, at: now, measure: measure).last else { return [] }
         let local = point - top.origin
-        let frame = laidOut(top.frame, at: now, measure: measure)
-        if top.overlay != nil, !Rect(x: 0, y: 0, width: frame.width, height: frame.height).contains(local) { return nil }
-        return Prototype.hits(in: tree(frame), at: local).map { Prototype.Hit(node: $0.node, rect: $0.rect.offsetBy(top.origin)) }
+        if top.overlay != nil, !Rect(x: 0, y: 0, width: top.frame.width, height: top.frame.height).contains(local) { return nil }
+        return Prototype.hits(in: tree(top.frame), at: local).map { Prototype.Hit(node: $0.node, rect: $0.rect.offsetBy(top.origin)) }
     }
 
     public func target(at point: Point, in document: DesignDocument,
@@ -531,8 +538,8 @@ public struct PrototypePlayer: Equatable {
             if node.id == id { return Rect(x: origin.x, y: origin.y, width: node.width, height: node.height) }
             return node.children.lazy.compactMap { find($0, Point(x: origin.x + $0.x, y: origin.y + $0.y)) }.first
         }
-        for item in placed(in: document) {
-            if let rect = find(tree(laidOut(item.frame, at: now, measure: measure)), item.origin) { return rect }
+        for item in laidOut(in: document, at: now, measure: measure) {
+            if let rect = find(tree(item.frame), item.origin) { return rect }
         }
         return nil
     }

@@ -365,6 +365,23 @@ private func row(_ id: String, _ more: String, _ fields: String = "") -> String 
     #expect(player.overlays.first?.trigger == Rect(x: 60, y: 0, width: 100, height: 40))
 }
 
+@Test func anOverlayIsPlacedByTheSizeItsTimerGivesIt() throws {
+    // The overlay is 130 wide in the document and 160 in playback.
+    func document(_ position: String) throws -> DesignDocument {
+        try decode(frames: #"{"id":"home","type":"frame","width":400,"height":600,"children":[{"id":"open","type":"rectangle","x":300,"width":100,"height":40,"interaction":{"action":"open-overlay","destination":"menu","position":"\#(position)"}}]}"#,
+            #"{"id":"menu","type":"frame","width":130,"height":40,"layout":{"direction":"horizontal"},"sizing":{"horizontal":"hug"},"children":["#
+            + timer("t", #"{"direction":"up","from":6000}"#) + #",{"id":"go","type":"rectangle","x":30,"width":100,"height":40,"interaction":{"action":"close-overlay"}}]}"#)
+    }
+    for (position, x, y) in [("below-trigger", 240.0, 50.0), ("center", 120, 290), ("bottom", 120, 570)] {
+        let document = try document(position)
+        var player = started(document)
+        _ = player.click(at: Point(x: 310, y: 10), in: document, measure: tenWide)
+        let menu = player.scene(in: document, sequencesAt: 0, measure: tenWide).last
+        #expect(menu?.id == "menu" && menu?.x == x && menu?.width == 160)
+        #expect(hits(player, x + 61, y, in: document) == "go" && hits(player, x + 159, y, in: document) == "go")
+    }
+}
+
 @Test func scrollingReachesTheEndOfContentATimerMoved() throws {
     // 30 + 400 in the document, 60 + 400 in playback.
     let document = try decode(frames: row("home", #"{"id":"wide","type":"rectangle","x":30,"width":400,"height":40}"#, #","scroll":"horizontal""#))
