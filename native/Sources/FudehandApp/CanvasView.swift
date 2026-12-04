@@ -733,13 +733,20 @@ final class FudehandCanvasView: NSView {
         if spaceHeld, !gesturePanned { NSCursor.openHand.set() }
         let screen = screenPoint(event).0
         let next: String?
+        var connectable: String?
         switch hitTarget(at: screen, deep: event.modifierFlags.contains(.command)) {
-        case .node(let id), .label(let id): next = id
+        case .node(let id):
+            next = id
+            // Inside a container the connection points are those of the layer a connector end would attach to.
+            connectable = index.node(id)?.shape?.kind.isContainer == true
+                ? ConnectorEditing.target(id, in: DesignHitTest.path(at: worldPoint(screen), in: document, tolerance: 5 / liveViewport.scale), index: index)
+                : id
+        case .label(let id): next = id
         case .connectionPoint(let id, _): next = id
         case .connectorHandle(let id, _), .connectorLabel(let id, _): next = id
         case .handle, .empty, .annotation: next = nil
         }
-        updateConnecting(next, at: screen)
+        updateConnecting(connectable ?? next, at: screen)
         setHover(next)
     }
 

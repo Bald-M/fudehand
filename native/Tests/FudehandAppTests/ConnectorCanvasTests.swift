@@ -64,6 +64,23 @@ private extension CanvasHarness {
     #expect(h.canvas.connecting == nil && h.canvas.overlay.connectionPointCount == 0)
 }
 
+@Test @MainActor func hoveringAStepOfALaneInAFrameOffersItsConnectionPoints() {
+    var lane = DesignNode(id: "lane", type: .shape, width: 300, height: 400)
+    lane.shape = DesignShape(kind: .swimlaneVertical)
+    lane.children = [rect("step", 100, 100)]
+    var frame = DesignNode(id: "f", type: .frame, width: 600, height: 400)
+    frame.children = [lane]
+    let h = CanvasHarness(document: DesignDocument(nodes: [frame]))
+    defer { h.dispose() }
+    h.move(150, 250)
+    // The hover outline follows the click rule; the connection points follow where a connector would attach.
+    #expect(h.canvas.hover == "lane" && h.canvas.connecting == "step" && h.canvas.overlay.connectionPointCount == 4)
+    h.move(212, 250)
+    #expect(h.canvas.hitTarget(at: NSPoint(x: 212, y: 250)) == .connectionPoint("step", Point(x: 1, y: 0.5)))
+    h.move(150, 450)
+    #expect(h.canvas.connecting == "lane")
+}
+
 @Test @MainActor func escapeCancelsDrawing() throws {
     let h = CanvasHarness(document: document())
     defer { h.dispose() }
