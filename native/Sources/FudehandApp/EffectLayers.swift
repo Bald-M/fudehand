@@ -96,6 +96,9 @@ enum EffectLayers {
                     let mask = glyphs(node, scale: scale)
                     backdrop.mask = mask
                     built.copies.append(mask)
+                    // An icon draws within its bounds, so clipping to them changes nothing at rest and lets a progress cut the
+                    // blur. A text's glyphs can overflow its box, and a text takes no progress.
+                    backdrop.masksToBounds = node.type == .icon
                 }
                 built.backdrops.append(backdrop)
             case .noise:
@@ -112,6 +115,9 @@ enum EffectLayers {
                 backdrop.backgroundColor = CGColor(gray: 0, alpha: 0.001)
                 backdrop.backgroundFilters = saturate(effect.saturation) + blur(effect.radius)
                 clip(backdrop, to: node, shape: shape)
+                // Glass takes no rotated shape, so an ellipse's outline lies within these bounds; clipping to them as well lets a
+                // progress cut the glass.
+                backdrop.masksToBounds = true
                 built.backdrops.append(backdrop)
                 let tint = plain(bounds)
                 tint.backgroundColor = DesignRenderer.cgColor(effect.color)

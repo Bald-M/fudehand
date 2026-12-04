@@ -383,6 +383,31 @@ private let redSVG = Data(##"<svg xmlns="http://www.w3.org/2000/svg" width="48" 
     }
 }
 
+/// Core Animation clips a background filter to its layer's bounds only with `masksToBounds`, so a glass backdrop on an ellipse
+/// and an icon's background blur, which a progress cuts by shrinking those bounds, clip to them as well as to their outline or
+/// glyphs (#318). Both lie within the bounds, so at rest nothing is cut.
+@Test @MainActor func progressCutsGlassAndGlyphBlursAtItsEdge() throws {
+    var ellipse = DesignNode(id: "e", type: .ellipse, x: 30, y: 50, width: 100, height: 60)
+    ellipse.effects = [DesignEffect(type: .glass)]
+    var icon = DesignNode(id: "i", type: .icon, x: 200, y: 50, width: 48, height: 48)
+    icon.icon = DesignIcon(name: "star.fill", color: .black)
+    icon.effects = [DesignEffect(type: .backgroundBlur)]
+    var progress = LayerAnimation(type: .progress)
+    progress.endRatio = 0.5
+    for var node in [ellipse, icon] {
+        node.animation = progress
+        let renderer = DesignRenderer()
+        renderer.sync([node])
+        let backdrop = try #require(renderer.backdrops(for: node.id).first)
+        let mask = try #require(backdrop.mask)
+        #expect(backdrop.bounds == CGRect(x: 0, y: 0, width: node.width, height: node.height))
+        #expect(backdrop.bounds.contains(mask.frame))
+        #expect(backdrop.masksToBounds, "\(node.type)")
+        LayerAnimationPlayer(renderer: renderer).start(node)
+        #expect(backdrop.animation(forKey: LayerAnimationPlayer.key) != nil)
+    }
+}
+
 /// A progress keeps its ratio, without starting over, when its layer's size changes during playback, and its mask goes with it
 /// when an effect moves the layer into another Core Animation layer.
 @Test @MainActor func progressFollowsItsLayerDuringPlayback() throws {
