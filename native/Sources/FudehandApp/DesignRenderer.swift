@@ -425,11 +425,14 @@ final class ImageLayer: CALayer {
     }
 
     /// What each item of `sequence` draws: a bitmap as it is, an SVG rasterized for the layer's size now. The rasters of a long
-    /// sequence are kept small enough that all of them together stay within `maximumPixels`.
+    /// sequence share what the bitmaps leave of `maximumPixels`, so all of them together stay within it; with nothing left, each SVG
+    /// is still drawn, at one pixel.
     @MainActor func images(of sequence: ImageSequence, maximumPixels: Int = ImageSequence.maximumPixels) -> [CGImage] {
-        let budget = Double(maximumPixels / sequence.items.count)
-        return sequence.items.map { item in
-            if let bitmap = DesignRenderer.cgImage(item.data) { return bitmap }
+        let bitmaps = sequence.items.map { DesignRenderer.cgImage($0.data) }
+        let left = maximumPixels - bitmaps.reduce(0) { $0 + ($1.map { $0.width * $0.height } ?? 0) }
+        let budget = Double(max(0, left) / max(1, bitmaps.filter { $0 == nil }.count))
+        return zip(sequence.items, bitmaps).map { item, bitmap in
+            if let bitmap { return bitmap }
             let key = SVGCache.Key(item.data)
             guard let svg = SVGCache.image(key) else { return Self.blank }
             let cover = max(bounds.width / svg.size.width, bounds.height / svg.size.height) * contentsScale
