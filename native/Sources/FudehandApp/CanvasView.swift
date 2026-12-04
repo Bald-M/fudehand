@@ -559,7 +559,9 @@ final class FudehandCanvasView: NSView {
         let hit = DesignHitTest.selectable(path: path, selection: selection, index: index, deep: deep)
         // A connection point lies over empty canvas, the layers its layer is in, and the connectors already attached to its
         // layer; another layer there is hit itself.
-        for id in connectionSources where hit == nil || tool == .connector || index.ancestry(of: id).dropLast().contains(hit!)
+        // In a container the layer under the point counts, as for a drop: a step next to the one showing its points is hit itself.
+        let under = hit.map { ConnectorEditing.target($0, in: path, index: index) }
+        for id in connectionSources where hit == nil || tool == .connector || index.ancestry(of: id).dropLast().contains(under!)
             || index.node(hit!)?.connector?.attached(to: id) == true {
             for place in ConnectorEditing.connectionPoints(of: id, in: index, scale: liveViewport.scale) where isNear(place.point, screen, CanvasOverlay.handleHitRadius) {
                 return .connectionPoint(id, place.anchor)
