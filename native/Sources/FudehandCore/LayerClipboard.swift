@@ -169,8 +169,18 @@ public struct LayerClipboard: Equatable {
     public func duplicate(in document: inout DesignDocument) throws -> [String] {
         let variants = sources.indices.filter { ComponentVariants.set(of: sources[$0], in: document) != nil }
         let others = sources.indices.filter { !variants.contains($0) }
-        let copies = preparedCopies(of: others.map { nodes[$0] }, for: document)
         var result = Array(repeating: "", count: sources.count)
+        /// The layers of the new variants by the id of the layer each copies. Added before the other copies, which point at them.
+        var renamed: [String: String] = [:]
+        func pair(_ layer: DesignNode, _ copy: DesignNode) {
+            renamed[layer.id] = copy.id
+            for (child, copied) in zip(layer.children, copy.children) { pair(child, copied) }
+        }
+        for offset in variants {
+            result[offset] = try ComponentVariants.addVariant(from: sources[offset], in: &document)
+            pair(document.node(sources[offset])!, document.node(result[offset])!)
+        }
+        let copies = preparedCopies(of: others.map { nodes[$0] }, for: document, renamed: renamed)
         for (offset, copy) in zip(others, copies) {
             let source = sources[offset]
             guard let path = document.indexPath(of: source) else { throw DesignError("Layer not found: \(source)") }
@@ -181,8 +191,6 @@ public struct LayerClipboard: Equatable {
             next.y = original.y + Self.pasteOffset
             try document.insert(next, parent: document.parentID(of: source)!, index: path.last! + 1)
         }
-        // After the other copies, so that the ids Add Variant picks cannot be taken by them.
-        for offset in variants { result[offset] = try ComponentVariants.addVariant(from: sources[offset], in: &document) }
         ComponentSync.repair(&document, within: Set(result))
         try dropUnreachableReferences(of: copies, in: &document)
         ConnectorSync.keepPaths(of: copies, in: &document)
@@ -194,8 +202,8 @@ public struct LayerClipboard: Equatable {
     /// - One whose id (and its layers' ids) `document` lacks while instances there still name it (Cut, then Paste) keeps its ids.
     /// - Any other stays a main component with a new id, and copied instances of it are linked to the copy.
     /// Layers copied out of an instance (below its root) lose their link; instances that cannot be linked are detached by the
-    /// repair after inserting.
-    private func preparedCopies(of nodes: [DesignNode], for document: DesignDocument) -> [DesignNode] {
+    /// repair after inserting. References to layers among `renamed`'s keys (copied already) are pointed at their copies.
+    private func preparedCopies(of nodes: [DesignNode], for document: DesignDocument, renamed: [String: String] = [:]) -> [DesignNode] {
         var referenced: Set<String> = []
         document.forEach { if let id = $0.instance { referenced.insert(id) } }
         let existing = document.allIDs()
@@ -215,17 +223,29 @@ public struct LayerClipboard: Equatable {
             }
         }
         var taken = existing.union(kept)
-        var renamed: [String: String] = [:]
-        DesignDocument(nodes: nodes).forEach { node in
-            if kept.contains(node.id) { renamed[node.id] = node.id; return }
-            let id = DesignDocument.newID(existing: taken)
-            taken.insert(id)
-            renamed[node.id] = id
+        var renamed = renamed
+        /// The instances copied main components become, made before the copying so that everything copied can point at their layers.
+        var instances: [String: DesignNode] = [:]
+        func rename(_ node: DesignNode) {
+            if node.component, asInstance.contains(node.id) {
+                let instance = ComponentSync.makeInstance(of: document.node(node.id)!, existing: &taken)
+                instances[node.id] = instance
+                renamed.merge(ComponentSync.instanceLayerIDs(instance)) { own, _ in own }
+                return
+            }
+            if kept.contains(node.id) {
+                renamed[node.id] = node.id
+            } else {
+                let id = DesignDocument.newID(existing: taken)
+                taken.insert(id)
+                renamed[node.id] = id
+            }
+            node.children.forEach(rename)
         }
+        nodes.forEach(rename)
         /// `relink` is true inside an instance whose main component is copied with it under a new id.
         func copy(_ node: DesignNode, inInstance: Bool, relink: Bool) -> DesignNode {
-            if node.component, asInstance.contains(node.id) {
-                var instance = ComponentSync.makeInstance(of: document.node(node.id)!, existing: &taken)
+            if var instance = instances[node.id] {
                 instance.x = node.x
                 instance.y = node.y
                 return instance
