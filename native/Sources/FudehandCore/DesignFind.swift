@@ -1,6 +1,6 @@
 import Foundation
 
-/// Find (⌘F): the layers whose text content (a text layer's, or the field names and types of an entity table) or name contains a query. The find bar and the `find_nodes` control command share
+/// Find (⌘F): the layers whose text content (a text layer's, the field names and types of an entity table, or a connector's labels) or name contains a query. The find bar and the `find_nodes` control command share
 /// these rules (#257).
 public enum DesignFind {
     /// Where a layer matched. A text layer whose content matches is a text match even when its name matches too.
@@ -31,6 +31,8 @@ public enum DesignFind {
                 if let content = node.text?.content, needle.found(in: content) {
                     matches.append(Match(id: node.id, name: node.name, type: node.type, field: .text, source: content, query: query))
                 } else if let table = node.table, let hit = table.fields.lazy.flatMap({ [$0.name, $0.type] }).first(where: needle.found) {
+                    matches.append(Match(id: node.id, name: node.name, type: node.type, field: .text, source: hit, query: query))
+                } else if node.type == .connector, let hit = node.connector?.labels.lazy.map(\.text).first(where: needle.found) {
                     matches.append(Match(id: node.id, name: node.name, type: node.type, field: .text, source: hit, query: query))
                 } else if needle.found(in: node.name) {
                     matches.append(Match(id: node.id, name: node.name, type: node.type, field: .name, source: node.name, query: query))

@@ -72,3 +72,16 @@ private func ids(_ document: DesignDocument, _ query: String) -> [String] { Desi
     #expect(node.text?.content.utf8.withContiguousStorageIfAvailable { _ in true } == true)
     #expect(DesignFind.matches(in: try DesignDocument.decode(data), query: "购买").map(\.id) == ["t"])
 }
+
+@Test func findsConnectorLabelsOncePerConnector() {
+    var line = DesignNode(id: "c", type: .connector, name: "Flow")
+    line.connector = DesignConnector(start: ConnectorEnd(), end: ConnectorEnd(point: Point(x: 100, y: 0)))
+    line.connector?.labels = [ConnectorLabel(text: "Approve"), ConnectorLabel(text: "On approval, Notify", position: 0.8)]
+    let document = DesignDocument(nodes: [line])
+    let matches = DesignFind.matches(in: document, query: "NOTIFY")
+    #expect(matches.map(\.id) == ["c"])
+    #expect(matches.first?.field == .text && matches.first?.excerpt == "On approval, Notify")
+    #expect(DesignFind.matches(in: document, query: "approv").map(\.excerpt) == ["Approve"])
+    #expect(ids(document, "flow") == ["c"])
+    #expect(ids(document, "reject").isEmpty)
+}
