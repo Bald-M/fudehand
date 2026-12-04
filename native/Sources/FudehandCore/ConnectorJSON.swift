@@ -36,7 +36,8 @@ extension DesignJSON {
             case (nil, nil): value.attachment = .smart(node)
             case (let anchor?, nil):
                 try anchor.checkKeys(["x", "y"])
-                value.attachment = .fixed(node, Point(x: try anchor.number("x", min: 0, max: 1), y: try anchor.number("y", min: 0, max: 1)))
+                // Outside 0–1 where a rotated shape reaches past its rectangle.
+                value.attachment = .fixed(node, Point(x: try anchor.number("x"), y: try anchor.number("y")))
             case (nil, _?): value.attachment = .line(node, try end.number("position", min: 0, max: 1))
             default: throw end.fail("\(end.path) takes anchor or position, not both")
             }

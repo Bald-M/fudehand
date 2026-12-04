@@ -755,10 +755,14 @@ final class FudehandCanvasView: NSView {
     /// The hovered layer shows its connection points; they stay while the pointer moves out to them, past the layer's edge and
     /// over the layers it is in.
     private func updateConnecting(_ hovered: String?, at screen: NSPoint) {
-        if let connecting, hovered != connecting, let rect = index.worldRect(connecting),
-           hovered == nil || index.ancestry(of: connecting).contains(hovered!) || index.node(hovered!)?.connector?.attached(to: connecting) == true,
-           CanvasOverlay.screenRect(rect, viewport: liveViewport)
-               .insetBy(dx: -ConnectorEditing.connectionPointOffset - 8, dy: -ConnectorEditing.connectionPointOffset - 8).contains(screen) { return }
+        if let connecting, hovered != connecting, let box = index.worldRect(connecting),
+           hovered == nil || index.ancestry(of: connecting).contains(hovered!) || index.node(hovered!)?.connector?.attached(to: connecting) == true {
+            // Out to the points too, which a rotated shape puts past its rectangle.
+            let rect = Rect.union([box] + ConnectorEditing.connectionPoints(of: connecting, in: index, scale: liveViewport.scale)
+                .map { Rect(x: $0.point.x, y: $0.point.y, width: 0, height: 0) })!
+            if CanvasOverlay.screenRect(rect, viewport: liveViewport)
+                .insetBy(dx: -ConnectorEditing.connectionPointOffset - 8, dy: -ConnectorEditing.connectionPointOffset - 8).contains(screen) { return }
+        }
         guard connecting != hovered else { return }
         connecting = hovered
         refreshOverlay()

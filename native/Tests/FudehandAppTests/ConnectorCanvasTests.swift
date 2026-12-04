@@ -64,6 +64,21 @@ private extension CanvasHarness {
     #expect(h.canvas.connecting == nil && h.canvas.overlay.connectionPointCount == 0)
 }
 
+@Test @MainActor func aRotatedShapeKeepsItsPointsOnTheWayOutToThem() {
+    // Turned upright, the 120 × 40 shape is drawn 40 pt above its rectangle, and its top point 12 pt above that.
+    var shape = DesignNode(id: "s", type: .shape, x: 0, y: 200, width: 120, height: 40)
+    shape.shape = DesignShape(kind: .process, rotation: 90)
+    let h = CanvasHarness(document: DesignDocument(nodes: [shape]))
+    defer { h.dispose() }
+    for y in stride(from: 270.0, through: 248, by: -1) {
+        h.move(60, y)
+        #expect(h.canvas.connecting == "s", "at \(y)")
+    }
+    if case .connectionPoint(let id, let anchor) = h.canvas.hitTarget(at: NSPoint(x: 60, y: 248)) {
+        #expect(id == "s" && abs(anchor.y + 1) < 0.001)
+    } else { Issue.record("no connection point") }
+}
+
 @Test @MainActor func hoveringAStepOfALaneInAFrameOffersItsConnectionPoints() {
     var lane = DesignNode(id: "lane", type: .shape, width: 300, height: 400)
     lane.shape = DesignShape(kind: .swimlaneVertical)
@@ -214,6 +229,26 @@ private extension CanvasHarness {
     #expect(h.store.editor.document.node("c")?.connector?.end.attachment == .fixed("b", Point(x: 0, y: 0.5)))
     h.store.setConnectorEnd("c", .end, fixed: false)
     #expect(h.store.editor.document.node("c")?.connector?.end.attachment == .smart("b"))
+}
+
+@Test @MainActor func aSmartEndOnARotatedShapeStaysOnItsOutlineWhenFixed() throws {
+    // Turned upright, the 120 × 40 shape reaches 40 pt above its rectangle, where the smart end meets it.
+    var shape = DesignNode(id: "s", type: .shape, x: 0, y: 200, width: 120, height: 40)
+    shape.shape = DesignShape(kind: .process, rotation: 90)
+    var line = connector("c", nil, .smart("s"))
+    line.connector?.start = ConnectorEnd(point: Point(x: 60, y: 0))
+    line.connector?.routing = .straight
+    let h = CanvasHarness(document: DesignDocument(nodes: [shape, line]))
+    defer { h.dispose() }
+    func end() throws -> Point {
+        let rect = try #require(h.store.editor.document.worldRect("c")), route = try #require(h.store.editor.document.node("c")?.connector?.geometry.route)
+        return Point(x: rect.x + route[route.count - 1].x, y: rect.y + route[route.count - 1].y)
+    }
+    let before = try end()
+    #expect(abs(before.x - 60) < 0.001 && abs(before.y - 160) < 0.001)
+    h.store.setConnectorEnd("c", .end, fixed: true)
+    let after = try end()
+    #expect(abs(after.x - before.x) < 0.001 && abs(after.y - before.y) < 0.001)
 }
 
 @Test @MainActor func snapshotsDrawConnectors() throws {

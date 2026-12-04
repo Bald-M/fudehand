@@ -82,12 +82,15 @@ public enum ConnectorEditing {
         return sides.map { side, part in
             let middle = ConnectorRouter.middle(of: side, of: part), reach = connectionPointOffset / scale
             let edge = part == rect ? node.outlinePoint(side) : middle - Point(x: rect.x, y: rect.y)
-            // A rotated shape can reach past its rectangle, where no fixed place is.
-            let anchor = Point(x: min(max(edge.x / node.width, 0), 1), y: min(max(edge.y / node.height, 0), 1))
-            return (anchor,
-                    Point(x: middle.x + side.direction.x * reach, y: middle.y + side.direction.y * reach))
+            // A rotated shape can reach past its rectangle: its anchor then lies outside 0–1, and the point sits beyond the outline.
+            let anchor = Point(x: fraction(edge.x / node.width), y: fraction(edge.y / node.height))
+            let past = max(0, (edge.x + rect.x - middle.x) * side.direction.x + (edge.y + rect.y - middle.y) * side.direction.y)
+            return (anchor, Point(x: middle.x + side.direction.x * (reach + past), y: middle.y + side.direction.y * (reach + past)))
         }
     }
+
+    /// `value` without the rounding noise of turning an outline, so a side's anchor is exactly 0 or 1.
+    public static func fraction(_ value: Double) -> Double { (value * 1e9).rounded() / 1e9 }
 
     /// A connector's handles: its ends, its waypoints, and the places bends are pulled from, leaving out those that would overlap.
     public static func handles(of id: String, in index: DesignIndex, scale: Double) -> [ConnectorHandle] {

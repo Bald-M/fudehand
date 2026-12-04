@@ -281,6 +281,30 @@ private func close(_ a: CGRect, _ b: CGRect) -> Bool {
         #expect(anchors.contains { abs($0.x - 0.75) < 0.001 && $0.y == 0.5 } && anchors.contains(Point(x: 0.5, y: 1)))
     }
 
+    @Test func connectionPointsOfARotatedShapeAreOnItsOutline() throws {
+        // Turned upright, a 120 × 40 shape reaches 40 pt past the top and bottom of its rectangle.
+        let index = DesignIndex(DesignDocument(nodes: [shape(.process, width: 120, height: 40, rotation: 90)]))
+        let places = ConnectorEditing.connectionPoints(of: "s", in: index, scale: 1)
+        let top = try #require(places.first { $0.anchor.x == 0.5 && $0.anchor.y < 0.5 })
+        #expect(abs(top.anchor.y + 1) < 0.001)
+        #expect(abs(top.point.x - 60) < 0.001 && abs(top.point.y - (-40 - ConnectorEditing.connectionPointOffset)) < 0.001)
+        var editor = DesignEditor(document: index.document, measure: fakeMeasure)
+        editor.applyLive { $0 = ConnectorEditing.applying(.connect("s", anchor: top.anchor), at: Point(x: 60, y: -300), to: index, scale: 1,
+                                                          constrained: false, freely: true, newID: "n") }
+        let drawn = editor.document
+        let rect = try #require(drawn.worldRect("n"))
+        let first = try #require(drawn.node("n")?.connector?.geometry.route.first)
+        #expect(abs(rect.x + first.x - 60) < 0.001 && abs(rect.y + first.y + 40) < 0.001)
+        // The end is saved and opens again.
+        #expect(try DesignDocument.decode(drawn.encoded()).node("n")?.connector?.start.attachment == .fixed("s", top.anchor))
+        // An unturned shape keeps its points on its rectangle.
+        let plain = ConnectorEditing.connectionPoints(of: "s", in: DesignIndex(DesignDocument(nodes: [shape(.process, width: 120, height: 40)])), scale: 1)
+        #expect(plain.map(\.anchor).contains(Point(x: 0.5, y: 0)) && plain.map(\.point).contains(Point(x: 60, y: -ConnectorEditing.connectionPointOffset)))
+        // Turned half a turn, its sides are where they were, with exact anchors.
+        let half = ConnectorEditing.connectionPoints(of: "s", in: DesignIndex(DesignDocument(nodes: [shape(.process, width: 120, height: 40, rotation: 180)])), scale: 1)
+        #expect(Set(half.map { "\($0.anchor.x),\($0.anchor.y)" }) == ["0.5,0.0", "1.0,0.5", "0.5,1.0", "0.0,0.5"])
+    }
+
     // MARK: Containers
 
     @Test func shapesHoldChildrenThatMoveWithThem() throws {
