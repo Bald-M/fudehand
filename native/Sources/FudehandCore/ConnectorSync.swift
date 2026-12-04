@@ -294,12 +294,12 @@ struct ConnectorSync {
         return container
     }
 
-    /// The layers a line in this frame goes around, on the canvas: its visible children, groups as their own children.
+    /// The layers a line in this frame goes around, on the canvas: its visible children, groups and container shapes as their own children.
     private static func obstacles(in container: [Int], of document: DesignDocument) -> [Rect] {
         var result: [Rect] = []
         func add(_ nodes: [DesignNode], _ origin: Point) {
             for node in nodes where node.visible && node.type != .connector {
-                if node.type == .group { add(node.children, Point(x: origin.x + node.x, y: origin.y + node.y)); continue }
+                if node.type == .group || node.shape?.kind.isContainer == true { add(node.children, Point(x: origin.x + node.x, y: origin.y + node.y)); continue }
                 result.append(Rect(x: origin.x + node.x, y: origin.y + node.y, width: node.width, height: node.height))
             }
         }
