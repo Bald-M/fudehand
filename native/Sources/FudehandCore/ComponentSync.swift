@@ -389,14 +389,23 @@ public enum ComponentSync {
 
     private static func sync(_ instance: inout DesignNode, from component: DesignNode, newID: () -> String) {
         syncCount?.count += 1
-        syncLayer(&instance, from: component, isRoot: true, newID: newID)
+        // Layers are matched anywhere in the instance, so one the main component moved to another parent keeps its id.
+        var pool: [String: DesignNode] = [:]
+        func add(_ layer: DesignNode) {
+            if let id = layer.source, pool[id] == nil { pool[id] = layer }
+            layer.children.forEach(add)
+        }
+        instance.children.forEach(add)
+        syncLayer(&instance, from: component, isRoot: true, pool: &pool, newID: newID)
         instance.instance = component.id
         rewriteTargets(&instance)
     }
 
-    /// Takes every property of `source` that `layer` does not override, then matches children by `source`: kept ones are synced,
-    /// new ones are mirrored with fresh ids, gone ones are dropped, and the order follows `source`.
-    private static func syncLayer(_ layer: inout DesignNode, from source: DesignNode, isRoot: Bool, newID: () -> String) {
+    /// Takes every property of `source` that `layer` does not override, then rebuilds its children from `source`'s: each takes
+    /// the layer of the instance that mirrors it out of `pool` (wherever it was) and is synced, new ones are mirrored with fresh
+    /// ids, layers left in `pool` are dropped, and the order follows `source`.
+    private static func syncLayer(_ layer: inout DesignNode, from source: DesignNode, isRoot: Bool, pool: inout [String: DesignNode],
+                                  newID: () -> String) {
         for group in propertyGroups {
             if isRoot && rootOwned.contains(group.whole.path) { continue }
             // An overridden connector's points are relative to its own corner.
@@ -410,11 +419,16 @@ public enum ComponentSync {
         }
         layer.source = source.id
         if !isRoot { layer.instance = source.instance }
-        var existing: [String: DesignNode] = [:]
-        for child in layer.children { if let id = child.source, existing[id] == nil { existing[id] = child } }
         layer.children = source.children.map { sourceChild in
-            guard var child = existing[sourceChild.id] else { return mirror(sourceChild, newID: newID) }
-            syncLayer(&child, from: sourceChild, isRoot: false, newID: newID)
+            var child: DesignNode
+            if let kept = pool.removeValue(forKey: sourceChild.id) {
+                child = kept
+            } else {
+                var shell = sourceChild
+                shell.children = []
+                child = mirror(shell, newID: newID)
+            }
+            syncLayer(&child, from: sourceChild, isRoot: false, pool: &pool, newID: newID)
             return child
         }
     }
