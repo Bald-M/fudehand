@@ -24,7 +24,7 @@ public struct DesignIndex {
     private let entries: [String: Entry]
     /// Visible frames (with every ancestor visible) that have at least one visible layout guide, in depth-first order.
     public let guideFrames: [GuideFrame]
-    /// The connectors shown (with every ancestor visible) and not locked, in depth-first order.
+    /// The connectors shown (with every ancestor visible) and not locked (nor any ancestor), in depth-first order.
     public let connectors: [String]
 
     public init(_ document: DesignDocument = DesignDocument()) {
@@ -32,22 +32,22 @@ public struct DesignIndex {
         var entries: [String: Entry] = [:]
         var guideFrames: [GuideFrame] = []
         var connectors: [String] = []
-        /// `clip` is nil while no ancestor clips; `shown` is false below a hidden layer.
-        func visit(_ nodes: [DesignNode], parent: String?, x: Double, y: Double, clip: Rect?, shown: Bool) {
+        /// `clip` is nil while no ancestor clips; `shown` is false below a hidden layer and `locked` true below a locked one.
+        func visit(_ nodes: [DesignNode], parent: String?, x: Double, y: Double, clip: Rect?, shown: Bool, locked: Bool) {
             for (position, node) in nodes.enumerated() {
                 let rect = Rect(x: x + node.x, y: y + node.y, width: node.width, height: node.height)
                 entries[node.id] = Entry(parent: parent, position: position, rect: rect)
-                let visible = shown && node.visible
-                if node.type == .connector, visible, !node.locked { connectors.append(node.id) }
+                let visible = shown && node.visible, locked = locked || node.locked
+                if node.type == .connector, visible, !locked { connectors.append(node.id) }
                 if visible, node.type == .frame {
                     let guides = node.layoutGuides.filter(\.visible)
                     if !guides.isEmpty { guideFrames.append(GuideFrame(id: node.id, rect: rect, clip: clip.map { $0.clamped(rect) } ?? rect, guides: guides)) }
                 }
                 let childClip = node.type == .frame && node.clipsContent ? (clip.map { $0.clamped(rect) } ?? rect) : clip
-                visit(node.children, parent: node.id, x: rect.x, y: rect.y, clip: childClip, shown: visible)
+                visit(node.children, parent: node.id, x: rect.x, y: rect.y, clip: childClip, shown: visible, locked: locked)
             }
         }
-        visit(document.nodes, parent: nil, x: 0, y: 0, clip: nil, shown: true)
+        visit(document.nodes, parent: nil, x: 0, y: 0, clip: nil, shown: true, locked: false)
         self.entries = entries
         self.guideFrames = guideFrames
         self.connectors = connectors
