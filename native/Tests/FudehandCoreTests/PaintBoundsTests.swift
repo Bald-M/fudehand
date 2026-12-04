@@ -40,6 +40,18 @@ import FudehandCore
     #expect(node.paintBounds == Rect(x: 0, y: 0, width: 100, height: 100))
 }
 
+// A layer blur is applied to the node with its drop shadows, so it reaches out from them (#295).
+@Test func aLayerBlurReachesOutFromTheDropShadow() {
+    var node = DesignNode(id: "a", type: .rectangle, width: 100, height: 100)
+    let shadow = DesignEffect(type: .dropShadow, x: 1000, y: 0, radius: 0)
+    let blur = DesignEffect(type: .layerBlur, radius: 100)
+    let reach = 1000.0 + 2 * 100
+    for effects in [[shadow, blur], [blur, shadow]] {
+        node.effects = effects
+        #expect(node.paintBounds == Rect(x: -reach, y: -reach, width: 100 + 2 * reach, height: 100 + 2 * reach))
+    }
+}
+
 @Test func aChildsEffectsGrowItsAncestorsPaintBounds() {
     var frame = DesignNode(id: "f", type: .frame, width: 100, height: 100)
     frame.clipsContent = false

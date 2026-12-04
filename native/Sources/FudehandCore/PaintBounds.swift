@@ -24,20 +24,22 @@ extension DesignNode {
             minX = min(minX, painted.minX); minY = min(minY, painted.minY)
             maxX = max(maxX, painted.maxX); maxY = max(maxY, painted.maxY)
         }
-        var reach = 0.0
+        // Layer blurs are applied to the node with its drop shadows (`EffectLayers`), so they reach out from the shadows.
+        var shadow = 0.0, blur = 0.0
         for effect in effects where effect.visible {
             switch effect.type {
             case .transform3D, .perspective:
                 return nil
             // A Gaussian with standard deviation radius / 2 fades out within 1.5 × radius; 2 × radius leaves a margin.
             case .dropShadow:
-                reach = max(reach, abs(effect.x) + abs(effect.y) + abs(effect.spread) + 2 * effect.radius)
+                shadow = max(shadow, abs(effect.x) + abs(effect.y) + abs(effect.spread) + 2 * effect.radius)
             case .layerBlur:
-                reach = max(reach, 2 * effect.radius)
+                blur = max(blur, 2 * effect.radius)
             case .innerShadow, .backgroundBlur, .noise, .texture, .glass, .shader:
                 break
             }
         }
+        let reach = shadow + blur
         return Rect(x: minX - reach, y: minY - reach, width: maxX - minX + 2 * reach, height: maxY - minY + 2 * reach)
     }
 
