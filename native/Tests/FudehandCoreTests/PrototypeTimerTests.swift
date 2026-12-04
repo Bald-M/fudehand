@@ -281,6 +281,122 @@ private func shown(_ player: PrototypePlayer, _ document: DesignDocument, at now
     #expect(document.node("t")?.text?.content == "own")
 }
 
+/// Ten points a character.
+private let tenWide: TextMeasure = { text, _ in Size(width: Double(text.content.count) * 10, height: 20) }
+
+private func hits(_ player: PrototypePlayer, _ x: Double, _ y: Double = 10, in document: DesignDocument) -> String? {
+    player.target(at: Point(x: x, y: y), in: document, measure: tenWide).responder?.node.id
+}
+
+/// A frame laying out a timer that shows 100:00 (its own text is "own", 30 wide) and what follows it.
+private func row(_ id: String, _ more: String, _ fields: String = "") -> String {
+    #"{"id":"\#(id)","type":"frame","width":400,"height":600,"layout":{"direction":"horizontal"}\#(fields),"children":["#
+        + timer("t", #"{"direction":"up","from":6000}"#) + ",\(more)]}"
+}
+
+@Test func clicksReachAButtonWhereATimerMovedIt() throws {
+    let document = try decode(frames: row("home", #"{"id":"go","type":"rectangle","x":30,"width":100,"height":40,"interaction":{"action":"navigate","destination":"home"},"states":{"hover":{"opacity":0.5}}}"#))
+    var player = started(document)
+    let shown = DesignDocument(nodes: player.scene(in: document, sequencesAt: 0, measure: tenWide)).node("go")
+    #expect(shown?.x == 60)
+    #expect(hits(player, 61, in: document) == "go" && hits(player, 159, in: document) == "go")
+    #expect(hits(player, 35, in: document) == nil && hits(player, 161, in: document) == nil)
+    #expect(player.target(at: Point(x: 159, y: 10), in: document, measure: tenWide).styled == "go")
+    let missed = player.click(at: Point(x: 35, y: 10), in: document, measure: tenWide)
+    #expect(missed == nil)
+    let clicked = player.click(at: Point(x: 159, y: 10), in: document, measure: tenWide)
+    #expect(clicked != nil)
+}
+
+@Test func clicksFollowTheTextAsTimePasses() throws {
+    let document = try decode(frames: #"{"id":"home","type":"frame","width":400,"height":600,"layout":{"direction":"horizontal"},"children":["#
+        + timer("t", #"{"direction":"up","from":5999}"#) + #",{"id":"go","type":"rectangle","width":100,"height":40,"interaction":{"action":"back"}}]}"#)
+    var player = started(document)
+    // 99:59, then 100:00.
+    #expect(hits(player, 55, in: document) == "go")
+    player.advance(to: 1, in: document, measure: tenWide)
+    #expect(hits(player, 55, in: document) == nil && hits(player, 159, in: document) == "go")
+}
+
+@Test func clicksReachAButtonWhereATextSequenceMovedIt() throws {
+    let document = try decode(frames: #"{"id":"home","type":"frame","width":400,"height":600,"layout":{"direction":"horizontal"},"children":[{"id":"s","type":"text","text":{"content":"own","sequence":{"items":["a","longer"]}}},{"id":"go","type":"rectangle","x":30,"width":100,"height":40,"interaction":{"action":"back"}}]}"#)
+    var player = started(document)
+    #expect(hits(player, 11, in: document) == "go")
+    player.advance(to: 1, in: document, measure: tenWide)
+    #expect(hits(player, 35, in: document) == nil && hits(player, 159, in: document) == "go")
+}
+
+@Test func clicksReachButtonsATogglePutInEachOthersPlace() throws {
+    let toggle = #""width":100,"height":40,"interaction":{"action":"toggle-visibility","targets":["start","pause"]}"#
+    let document = try decode(frames: row("home", #"{"id":"start","type":"rectangle","x":30,\#(toggle)},{"id":"pause","type":"rectangle","x":130,"visible":false,\#(toggle)}"#))
+    var player = started(document)
+    #expect(hits(player, 110, in: document) == "start")
+    _ = player.click(at: Point(x: 110, y: 10), in: document, measure: tenWide)
+    #expect(hits(player, 61, in: document) == "pause" && hits(player, 159, in: document) == "pause" && hits(player, 170, in: document) == nil)
+    _ = player.click(at: Point(x: 110, y: 10), in: document, measure: tenWide)
+    #expect(hits(player, 110, in: document) == "start")
+}
+
+@Test func clicksInAnOverlayFollowItsTimer() throws {
+    // The overlay hugs its content: 30 + 100 wide in the document, 60 + 100 in playback.
+    let document = try decode(frames: #"{"id":"home","type":"frame","width":400,"height":600,"children":[{"id":"open","type":"rectangle","width":100,"height":40,"interaction":{"action":"open-overlay","destination":"menu","position":"below-trigger"}}]}"#,
+        #"{"id":"menu","type":"frame","width":130,"height":40,"layout":{"direction":"horizontal"},"sizing":{"horizontal":"hug"},"children":["#
+        + timer("t", #"{"direction":"up","from":6000}"#) + #",{"id":"go","type":"rectangle","x":30,"width":100,"height":40,"interaction":{"action":"close-overlay"}}]}"#)
+    var player = started(document)
+    let opened = player.click(at: Point(x: 10, y: 10), in: document, measure: tenWide)
+    guard case .openOverlay = opened else { Issue.record("not opened"); return }
+    #expect(hits(player, 35, 50, in: document) == nil && hits(player, 61, 50, in: document) == "go" && hits(player, 159, 50, in: document) == "go")
+    #expect(player.target(at: Point(x: 161, y: 50), in: document, measure: tenWide).outside)
+}
+
+@Test func overlaysOpenBelowTheLayerWhereATimerMovedIt() throws {
+    let menu = #"{"id":"menu","type":"frame","width":50,"height":50}"#
+    func open(_ trigger: String) -> String {
+        row("home", #"{"id":"go","type":"rectangle","x":30,"width":100,"height":40,"interaction":{\#(trigger)"action":"open-overlay","destination":"menu","position":"below-trigger"}}"#)
+    }
+    let clicked = try decode(frames: open(""), menu)
+    var player = started(clicked)
+    _ = player.click(at: Point(x: 159, y: 10), in: clicked, measure: tenWide)
+    #expect(player.overlays.first?.trigger == Rect(x: 60, y: 0, width: 100, height: 40))
+    let delayed = try decode(frames: open(#""trigger":"after-delay","delay":1,"#), menu)
+    player = started(delayed)
+    player.advance(to: 1, in: delayed, measure: tenWide)
+    _ = player.next(in: delayed)
+    #expect(player.overlays.first?.trigger == Rect(x: 60, y: 0, width: 100, height: 40))
+}
+
+@Test func anOverlayIsPlacedByTheSizeItsTimerGivesIt() throws {
+    // The overlay is 130 wide in the document and 160 in playback.
+    func document(_ position: String) throws -> DesignDocument {
+        try decode(frames: #"{"id":"home","type":"frame","width":400,"height":600,"children":[{"id":"open","type":"rectangle","x":300,"width":100,"height":40,"interaction":{"action":"open-overlay","destination":"menu","position":"\#(position)"}}]}"#,
+            #"{"id":"menu","type":"frame","width":130,"height":40,"layout":{"direction":"horizontal"},"sizing":{"horizontal":"hug"},"children":["#
+            + timer("t", #"{"direction":"up","from":6000}"#) + #",{"id":"go","type":"rectangle","x":30,"width":100,"height":40,"interaction":{"action":"close-overlay"}}]}"#)
+    }
+    for (position, x, y) in [("below-trigger", 240.0, 50.0), ("center", 120, 290), ("bottom", 120, 570)] {
+        let document = try document(position)
+        var player = started(document)
+        _ = player.click(at: Point(x: 310, y: 10), in: document, measure: tenWide)
+        let menu = player.scene(in: document, sequencesAt: 0, measure: tenWide).last
+        #expect(menu?.id == "menu" && menu?.x == x && menu?.width == 160)
+        #expect(hits(player, x + 61, y, in: document) == "go" && hits(player, x + 159, y, in: document) == "go")
+    }
+}
+
+@Test func scrollingReachesTheEndOfContentATimerMoved() throws {
+    // 30 + 400 in the document, 60 + 400 in playback.
+    let document = try decode(frames: row("home", #"{"id":"wide","type":"rectangle","x":30,"width":400,"height":40}"#, #","scroll":"horizontal""#))
+    var player = started(document)
+    let moved = player.scroll(by: Point(x: 1000, y: 0), at: Point(x: 10, y: 10), in: document, measure: tenWide)
+    #expect(moved && player.scrollOffsets["home"]?.x == 60)
+}
+
+@Test func framesWithoutTimersOrSequencesAreHitWhereTheyStand() throws {
+    // The stored position differs from what the layout would give, and stays.
+    let document = try decode(frames: #"{"id":"home","type":"frame","width":400,"height":600,"layout":{"direction":"horizontal"},"children":[{"id":"go","type":"rectangle","x":200,"width":100,"height":40,"interaction":{"action":"back"}}]}"#)
+    let player = started(document)
+    #expect(hits(player, 210, in: document) == "go" && hits(player, 10, in: document) == nil)
+}
+
 @Test func handsFollowTheirTimer() throws {
     let document = try watch(stopwatch, #"{"id":"hand","type":"rectangle","y":400,"timerRotation":{"timer":"t","secondsPerTurn":60}}"#,
                              #"{"id":"minute","type":"rectangle","y":400,"timerRotation":{"timer":"t","secondsPerTurn":3600}}"#,
