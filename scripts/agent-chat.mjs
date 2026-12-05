@@ -255,9 +255,10 @@ async function reply(text, controller, mode) {
       count(answer)
       context = answer.usage && answer.usage.input + answer.usage.output
       if (signal.aborted) break
-      // Neither API accepts an empty reply written back into the history, so end this turn right away.
-      if (!answer.text && !answer.toolCalls.length) break
-      log.push({ role: 'assistant', text: answer.text, toolCalls: answer.toolCalls, blocks: answer.blocks })
+      // Neither API accepts an empty reply written back into the history: it ends an ordinary turn right away, and gets a goal the reminder below.
+      const empty = !answer.text && !answer.toolCalls.length
+      if (empty && !goal) break
+      if (!empty) log.push({ role: 'assistant', text: answer.text, toolCalls: answer.toolCalls, blocks: answer.blocks })
       partial = ''
       if (answer.text) emit({ type: 'assistant', text: answer.text })
       if (!answer.toolCalls.length) {

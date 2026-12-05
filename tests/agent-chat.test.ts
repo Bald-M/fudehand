@@ -1245,6 +1245,23 @@ describe('Agent harness: plan and goal modes', () => {
     expect(model.requests[0].body.messages[0].content).toMatch(/progress note/)
   })
 
+  it('keeps a goal going through an empty reply', async () => {
+    const app = await startApp()
+    const empty = { body: { choices: [{ message: { role: 'assistant', content: null } }] } }
+    const model = await fakeModel([
+      openaiTool('call_1', 'design_get_state', {}),
+      empty,
+      openaiTool('call_2', 'goal_done', { summary: 'Done.' }),
+    ])
+    const chat = await deepseek(model.baseUrl, app.socketPath)
+    const events = await chat.ask('Build the page', { mode: 'goal' })
+    expect(events.at(-2)).toEqual({ type: 'assistant', text: 'Done.' })
+    expect(model.requests).toHaveLength(3)
+    // The empty reply is not written back, since the APIs reject one; the model is only told to go on.
+    expect(model.requests[2].body.messages.at(-1)).toMatchObject({ role: 'user', content: expect.stringMatching(/not been marked as done/) })
+    expect(model.requests[2].body.messages.at(-2)).toMatchObject({ role: 'tool' })
+  })
+
   it('ends a goal the model stops working on without reporting it done', async () => {
     const app = await startApp()
     const model = await fakeModel([
