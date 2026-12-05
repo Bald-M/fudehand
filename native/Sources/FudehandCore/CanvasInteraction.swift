@@ -170,6 +170,12 @@ public struct CanvasInteraction {
         return false
     }
 
+    /// The interaction line pressed or being dragged, from the press on, whether or not it has moved past the drag threshold.
+    public var pendingLink: InteractionLink? {
+        if case .linking(let link, _, _) = state { return link }
+        return nil
+    }
+
     public mutating func pointerDown(at point: Point, hit: HitTarget, button: PointerButton, modifiers: PointerModifiers,
                                      clickCount: Int, context: InteractionContext) -> [InteractionEffect] {
         // End the previous gesture first if its release event was missed.

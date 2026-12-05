@@ -114,7 +114,7 @@ final class FudehandCanvasView: NSView {
         didSet {
             guard showsInteractions != oldValue else { return }
             // Leaving the Prototype tab mid-drag abandons the line, which is no longer shown.
-            if !showsInteractions, linkDrag != nil { apply(interaction.cancel()) }
+            if !showsInteractions, interaction.pendingLink != nil { apply(interaction.cancel()) }
             refreshOverlay()
         }
     }
@@ -339,8 +339,8 @@ final class FudehandCanvasView: NSView {
         if let hover, !next.contains(hover) { self.hover = nil; host?.canvasHover(nil) }
         if let connecting, !next.contains(connecting) { self.connecting = nil }
         interactionLayout = nil
-        // A line's end is known by its position in its layer's list: an edit to that list during the drag abandons it.
-        if let drag = linkDrag, previous.node(drag.link.source)?.interactions != next.node(drag.link.source)?.interactions {
+        // A line's end is known by its position in its layer's list: an edit to that list after the press abandons it.
+        if let link = interaction.pendingLink, previous.node(link.source)?.interactions != next.node(link.source)?.interactions {
             apply(interaction.cancel())
         }
         refreshOverlay()
@@ -563,6 +563,12 @@ final class FudehandCanvasView: NSView {
         return InteractionLines.link(drag.link, to: frame, in: &node, holdingFrame: index.ancestry(of: drag.link.source).first) ? frame : nil
     }
 
+    /// Whether a line stands out: with no selection all do; otherwise those from the selected layers and the layers in them, and
+    /// those into a selected frame.
+    private func isStandingOut(_ line: InteractionLine) -> Bool {
+        selection.isEmpty || selection.contains(line.destination) || index.ancestry(of: line.source).contains(where: selection.contains)
+    }
+
     /// What the overlay draws for interactions: nothing unless the Prototype tab is shown. With a selection, the lines from or
     /// into it stand out and the rest are faded.
     private func interactionDrawing() -> CanvasOverlay.Interactions? {
@@ -572,8 +578,7 @@ final class FudehandCanvasView: NSView {
         var dragged: InteractionLink?
         if case .retarget = linkDrag?.link { dragged = linkDrag?.link }
         for line in layout.lines where dragged != .retarget(source: line.source, index: line.index) {
-            let related = selection.isEmpty || selection.contains(line.destination) || index.ancestry(of: line.source).contains(where: selection.contains)
-            if related { drawing.lines.append(line) } else { drawing.fadedLines.append(line) }
+            if isStandingOut(line) { drawing.lines.append(line) } else { drawing.fadedLines.append(line) }
         }
         drawing.missing = layout.missing.map { ($0.point, $0.order) }
         if let id = interactionSource, let rect = index.worldRect(id) { drawing.handle = rect }
@@ -635,10 +640,11 @@ final class FudehandCanvasView: NSView {
                 }
             }
         }
-        // An arrowhead lies under the selected layer's resize handles, which come first.
-        if showsInteractions, tool == .move,
-           let line = currentInteractionLayout.lines.last(where: { isNear($0.end, screen, CanvasOverlay.handleHitRadius) && isEditable($0.source) }) {
-            return .interactionEnd(line.source, line.index)
+        // An arrowhead lies under the selected layer's resize handles, which come first. Of arrowheads on the same spot, one of a
+        // line standing out (the selection's) comes before faded ones, so the one drawn on top is the one pressed.
+        if showsInteractions, tool == .move {
+            let ends = currentInteractionLayout.lines.filter { isNear($0.end, screen, CanvasOverlay.handleHitRadius) && isEditable($0.source) }
+            if let line = ends.last(where: isStandingOut) ?? ends.last { return .interactionEnd(line.source, line.index) }
         }
         for node in document.nodes.reversed() where node.type == .frame && node.visible && !node.locked {
             if CanvasOverlay.labelRect(for: node, viewport: liveViewport).contains(screen) { return .label(node.id) }

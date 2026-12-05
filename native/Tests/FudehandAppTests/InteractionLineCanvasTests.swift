@@ -99,6 +99,27 @@ private func document() -> DesignDocument {
     #expect(h.canvas.linkDrag == nil)
     h.send(.leftMouseUp, at: NSPoint(x: 500, y: 650))
     #expect(h.node("card")?.interactions.count == 2)
+    // Also when the edit comes after the press, before the drag starts.
+    h.send(.leftMouseDown, at: NSPoint(x: 600, y: 145))
+    h.store.updateNode("card", "Agent: Update Layer") { $0.interactions.insert(DesignInteraction(.back), at: 0) }
+    h.send(.leftMouseDragged, at: NSPoint(x: 550, y: 400))
+    h.send(.leftMouseDragged, at: NSPoint(x: 500, y: 650))
+    h.send(.leftMouseUp, at: NSPoint(x: 500, y: 650))
+    #expect(h.node("card")?.interactions.count == 3)
+}
+
+@Test @MainActor func overlappingArrowheadsPreferTheSelectionsLine() {
+    // A second layer at the card's height, later in the document, also navigates to detail: both lines end at (600, 145).
+    var document = document()
+    var twin = DesignNode(id: "twin", type: .rectangle, x: 200, y: 20, width: 100, height: 50)
+    twin.interactions = [DesignInteraction(.navigate(destination: "detail", transition: PrototypeTransition()))]
+    document.nodes[0].children.append(twin)
+    let h = CanvasHarness(document: document)
+    defer { h.dispose() }
+    h.canvas.showsInteractions = true
+    #expect(h.canvas.hitTarget(at: NSPoint(x: 600, y: 145)) == .interactionEnd("twin", 0))
+    h.store.setSelection(["card"])
+    #expect(h.canvas.hitTarget(at: NSPoint(x: 600, y: 145)) == .interactionEnd("card", 0))
 }
 
 @Test @MainActor func aSelectedFramesResizeHandleComesBeforeAnArrowheadUnderIt() {
