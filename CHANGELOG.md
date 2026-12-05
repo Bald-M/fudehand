@@ -14,6 +14,10 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 - *Edit → Find* (⌘F) and `design_find_nodes` also find connectors by the text of their labels (#301).
 
+### Changed
+
+- The window toolbar now spans the whole window, and the inspector sits below it, its top edge level with the canvas (#328).
+
 ### Fixed
 
 - A connector drawn from a connection point of a rotated shape starts on the shape's outline where the shape reaches past its rectangle, instead of inside the shape, and the connection point sits outside the outline there and stays shown while the pointer moves out to it; making such a shape's smart end *Fixed* keeps it on the outline. The project file format moves to version 20; earlier versions of Fudehand cannot open files saved by this one (#299).

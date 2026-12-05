@@ -462,8 +462,11 @@ final class CanvasHarness {
     let root = try #require(window.contentView)
     let canvas = try #require(find(root))
     defer { canvas.dispose() }
-    // The frame arrives on the SwiftUI update after layout.
-    for _ in 0..<20 where canvas.floatingFrame.isEmpty { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    // The frame arrives on the SwiftUI update after layout; with the inspector in the detail column the first report
+    // comes from an interim layout pass, so wait until the frame lies inside the canvas's final bounds.
+    for _ in 0..<40 where canvas.floatingFrame.isEmpty || !canvas.bounds.contains(canvas.floatingFrame) {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    }
     let frame = canvas.floatingFrame
     #expect(frame.width > 200 && frame.height > 30)
     #expect(abs(frame.midX - canvas.bounds.midX) <= 1)
