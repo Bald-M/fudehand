@@ -10,6 +10,8 @@ struct NativeCanvas: NSViewRepresentable {
     let tool: CanvasTool
     /// The floating toolbar's frame in the canvas's coordinates.
     var toolbarFrame = CGRect.zero
+    /// The inspector shows its Prototype tab: the canvas draws interaction lines.
+    var showsInteractions = false
 
     func makeNSView(context: Context) -> FudehandCanvasView {
         let view = FudehandCanvasView()
@@ -18,12 +20,14 @@ struct NativeCanvas: NSViewRepresentable {
         store.attach(view)
         view.update(viewportRequest: viewportRequest, tool: tool)
         view.floatingFrame = toolbarFrame
+        view.showsInteractions = showsInteractions
         return view
     }
 
     func updateNSView(_ view: FudehandCanvasView, context: Context) {
         view.update(viewportRequest: viewportRequest, tool: tool)
         view.floatingFrame = toolbarFrame
+        view.showsInteractions = showsInteractions
     }
 
     static func dismantleNSView(_ view: FudehandCanvasView, coordinator: ()) {

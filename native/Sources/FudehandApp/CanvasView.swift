@@ -16,6 +16,8 @@ protocol CanvasHost: AnyObject {
     func canvasDragConnector(_ drag: ConnectorDrag, to point: Point, scale: Double, constrained: Bool, freely: Bool)
     func canvasEndConnector(_ drag: ConnectorDrag, scale: Double)
     func canvasCancelConnector()
+    /// An interaction line was dropped on a top-level frame (nil: on no frame).
+    func canvasLink(_ link: InteractionLink, to destination: String?)
     /// Inserts the layer being moved into a connector, as part of the move.
     func canvasInsert(_ id: String, into connector: String)
     /// Double-clicking a connector adds a label there (canvas coordinates).
@@ -107,6 +109,14 @@ final class FudehandCanvasView: NSView {
     private var guides: [Guide] = []
     /// The layer whose connection points stay shown while the pointer is on its way to them.
     private(set) var connecting: String?
+    /// Whether the inspector shows its Prototype tab: the canvas then draws interaction lines and lets them be dragged.
+    var showsInteractions = false {
+        didSet { if showsInteractions != oldValue { refreshOverlay() } }
+    }
+    /// The interaction lines of the document shown, worked out when first needed after each change.
+    private var interactionLayout: InteractionLines.Layout?
+    /// The interaction line being dragged and where its end is now (canvas coordinates).
+    private(set) var linkDrag: (link: InteractionLink, point: Point)?
     /// The document when the gesture in progress began.
     private var gestureIndex = DesignIndex()
     /// The connector the layer being moved would be inserted into.
@@ -323,6 +333,7 @@ final class FudehandCanvasView: NSView {
         }
         if let hover, !next.contains(hover) { self.hover = nil; host?.canvasHover(nil) }
         if let connecting, !next.contains(connecting) { self.connecting = nil }
+        interactionLayout = nil
         refreshOverlay()
     }
 
@@ -430,7 +441,7 @@ final class FudehandCanvasView: NSView {
                        marquee: marquee, guides: guides, handlesFor: handleTarget, markers: markers, expanded: expanded,
                        connectionPoints: connectionSources.flatMap { ConnectorEditing.connectionPoints(of: $0, in: index, scale: liveViewport.scale).map(\.point) },
                        connectorHandles: selectedConnector.map { ConnectorEditing.handles(of: $0, in: index, scale: liveViewport.scale) } ?? [],
-                       insertTarget: insertTarget?.connector, fieldRow: selectedFieldRow())
+                       insertTarget: insertTarget?.connector ?? linkTarget, fieldRow: selectedFieldRow(), interactions: interactionDrawing())
         cellEditor?.place()
         // The popover follows its marker while the canvas pans and zooms; AppKit throws if it is moved while not on screen.
         if let popover = annotationPopover, popover.isShown, let rect = annotationAnchorRect(visible), popover.positioningRect != rect {
@@ -515,9 +526,64 @@ final class FudehandCanvasView: NSView {
         return id
     }
 
-    /// The layers that show connection points: the one hovered last and the one selected.
+    // MARK: Interaction lines
+
+    private var currentInteractionLayout: InteractionLines.Layout {
+        if let interactionLayout { return interactionLayout }
+        let layout = InteractionLines.layout(in: index)
+        interactionLayout = layout
+        return layout
+    }
+
+    /// Whether a layer and every layer it is in can be edited (none is locked).
+    private func isEditable(_ id: String) -> Bool {
+        !index.ancestry(of: id).contains { index.node($0)?.locked ?? true }
+    }
+
+    /// The single selected layer that shows the handle new interaction lines are dragged out of.
+    var interactionSource: String? {
+        guard showsInteractions, tool == .move, selection.count == 1, let id = selection.first, index.node(id)?.type != .connector,
+              isEditable(id) else { return nil }
+        return id
+    }
+
+    /// The top-level frame a dragged interaction line would land on.
+    private var linkTarget: String? {
+        linkDrag.flatMap { InteractionLines.destination(at: $0.point, in: document) }
+    }
+
+    /// What the overlay draws for interactions: nothing unless the Prototype tab is shown. With a selection, the lines from or
+    /// into it stand out and the rest are faded.
+    private func interactionDrawing() -> CanvasOverlay.Interactions? {
+        guard showsInteractions else { return nil }
+        let layout = currentInteractionLayout
+        var drawing = CanvasOverlay.Interactions()
+        var dragged: InteractionLink?
+        if case .retarget = linkDrag?.link { dragged = linkDrag?.link }
+        for line in layout.lines where dragged != .retarget(source: line.source, index: line.index) {
+            let related = selection.isEmpty || selection.contains(line.destination) || index.ancestry(of: line.source).contains(where: selection.contains)
+            if related { drawing.lines.append(line) } else { drawing.fadedLines.append(line) }
+        }
+        drawing.missing = layout.missing.map(\.point)
+        if let id = interactionSource, let rect = index.worldRect(id) { drawing.handle = rect }
+        if let drag = linkDrag {
+            switch drag.link {
+            case .new(let source):
+                if let rect = index.worldRect(source) {
+                    let right = drag.point.x >= rect.midX
+                    drawing.preview = (Point(x: right ? rect.maxX : rect.minX, y: rect.midY), drag.point)
+                }
+            case .retarget(let source, let position):
+                if let line = layout.lines.first(where: { $0.source == source && $0.index == position }) { drawing.preview = (line.start, drag.point) }
+            }
+        }
+        return drawing
+    }
+
+    /// The layers that show connection points: the one hovered last and the one selected. With the Prototype tab shown, dragging
+    /// from beside a layer makes an interaction with the move tool, so none show.
     private var connectionSources: [String] {
-        guard tool == .move || tool == .connector, interaction.isIdle else { return [] }
+        guard tool == .move && !showsInteractions || tool == .connector, interaction.isIdle else { return [] }
         let selected = selection.count == 1 ? selection.first : nil
         return Array(Set([connecting, selected].compactMap { $0 })).filter { index.node($0).map { !$0.locked && $0.visible } ?? false }
     }
@@ -534,6 +600,15 @@ final class FudehandCanvasView: NSView {
     func hitTarget(at screen: NSPoint, deep: Bool = false) -> HitTarget {
         for marker in index.annotationMarkers().reversed() where CanvasOverlay.markerRect(marker.anchor, viewport: liveViewport).contains(screen) {
             return .annotation(marker.annotation.id)
+        }
+        if showsInteractions, tool == .move {
+            if let id = interactionSource, let rect = index.worldRect(id),
+               CanvasOverlay.interactionHandleRect(of: rect, viewport: liveViewport).insetBy(dx: -2, dy: -2).contains(screen) {
+                return .interactionHandle(id)
+            }
+            if let line = currentInteractionLayout.lines.last(where: { isNear($0.end, screen, CanvasOverlay.handleHitRadius) && isEditable($0.source) }) {
+                return .interactionEnd(line.source, line.index)
+            }
         }
         if let id = selectedConnector {
             if let handle = ConnectorEditing.handles(of: id, in: index, scale: liveViewport.scale).first(where: { isNear($0.point, screen, CanvasOverlay.handleHitRadius) }) {
@@ -746,6 +821,7 @@ final class FudehandCanvasView: NSView {
         case .label(let id): next = id
         case .connectionPoint(let id, _): next = id
         case .connectorHandle(let id, _), .connectorLabel(let id, _): next = id
+        case .interactionHandle(let id), .interactionEnd(let id, _): next = id
         case .handle, .empty, .annotation: next = nil
         }
         updateConnecting(connectable ?? next, at: screen)
@@ -830,6 +906,16 @@ final class FudehandCanvasView: NSView {
                 host?.canvasToggleAnnotation(id)
             case .annotate(let node, let point):
                 host?.canvasAnnotate(node, at: point)
+            case .dragLink(let link, let point):
+                linkDrag = (link, point)
+                refreshOverlay()
+            case .endLink(let link, let point):
+                linkDrag = nil
+                host?.canvasLink(link, to: InteractionLines.destination(at: point, in: document))
+                refreshOverlay()
+            case .cancelLink:
+                linkDrag = nil
+                refreshOverlay()
             }
         }
     }
@@ -941,7 +1027,7 @@ final class FudehandCanvasView: NSView {
         return true
     }
 
-    /// Esc while drawing or changing a connector abandons it.
+    /// Esc while drawing or changing a connector, or dragging an interaction line, abandons it.
     private func escapeConnector() -> Bool {
         guard let effects = interaction.escape() else { return false }
         apply(effects)

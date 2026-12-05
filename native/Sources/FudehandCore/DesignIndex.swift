@@ -26,12 +26,15 @@ public struct DesignIndex {
     public let guideFrames: [GuideFrame]
     /// The connectors shown (with every ancestor visible) and not locked (nor any ancestor), in depth-first order.
     public let connectors: [String]
+    /// The layers shown (with every ancestor shown) that have at least one interaction, in depth-first order.
+    public let interactive: [String]
 
     public init(_ document: DesignDocument = DesignDocument()) {
         self.document = document
         var entries: [String: Entry] = [:]
         var guideFrames: [GuideFrame] = []
         var connectors: [String] = []
+        var interactive: [String] = []
         /// `clip` is nil while no ancestor clips; `shown` is false below a hidden layer and `locked` true below a locked one.
         func visit(_ nodes: [DesignNode], parent: String?, x: Double, y: Double, clip: Rect?, shown: Bool, locked: Bool) {
             for (position, node) in nodes.enumerated() {
@@ -39,6 +42,7 @@ public struct DesignIndex {
                 entries[node.id] = Entry(parent: parent, position: position, rect: rect)
                 let visible = shown && node.visible, locked = locked || node.locked
                 if node.type == .connector, visible, !locked { connectors.append(node.id) }
+                if visible, !node.interactions.isEmpty { interactive.append(node.id) }
                 if visible, node.type == .frame {
                     let guides = node.layoutGuides.filter(\.visible)
                     if !guides.isEmpty { guideFrames.append(GuideFrame(id: node.id, rect: rect, clip: clip.map { $0.clamped(rect) } ?? rect, guides: guides)) }
@@ -51,6 +55,7 @@ public struct DesignIndex {
         self.entries = entries
         self.guideFrames = guideFrames
         self.connectors = connectors
+        self.interactive = interactive
     }
 
     public func contains(_ id: String) -> Bool { entries[id] != nil }

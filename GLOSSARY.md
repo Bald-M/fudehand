@@ -93,6 +93,9 @@ _Avoid_: snapping guide (吸附参考线, the red lines shown while dragging), r
 **Interaction (交互 / 互動)**: One of a layer's behaviors in a prototype: a *Trigger* (触发方式 / 觸發方式) — *On click* (点击时 / 點按時), *After delay* (延迟后 / 延遲後) once its frame has appeared, *Animation ends* (动画结束时 / 動畫結束時) for a layer's animation, or *Timer ends* (计时器结束时 / 計時器結束時) for a countdown — and an action: *Navigate to* (跳转到 / 跳至) a top-level frame, *Back* (返回 / 返回) to the frame shown before, *Open Overlay* (打开弹层 / 打開彈出層), *Close Overlay* (关闭弹层 / 關閉彈出層), *Toggle Visibility* (切换显示 / 切換顯示), *Play Animation* (播放动画 / 播放動畫), which plays layers' animations from the start, or *Start*, *Pause*, *Resume*, or *Reset Timer* (开始、暂停、继续、重置计时器 / 開始、暫停、繼續、重設計時器). A layer can have several, performed in order. Saved on the layer in the project file.
 _Avoid_: link, hotspot, action (an interaction's *Action* is only which of these it does)
 
+**Interaction line (交互连线 / 互動連線)**: The curve the canvas draws, while the inspector shows its Prototype tab, from a layer to the top-level frame one of its interactions goes to or opens as an overlay. Dragging out a new one from the selected layer's handle adds an interaction; dragging its arrowhead changes or removes one.
+_Avoid_: connector (a connector is a layer drawn in the design; an interaction line is not part of the design), noodle, link
+
 **Overlay (弹层 / 彈出層)**: A top-level frame shown over the frame on show in the prototype window — a dialog, bottom panel, or menu — placed at the center, along the bottom, or below the layer that opened it, optionally over a background color that dims the frame below. While it is open only it takes input.
 _Avoid_: modal, popup, popover
 

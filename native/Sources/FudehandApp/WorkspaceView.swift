@@ -10,7 +10,8 @@ struct WorkspaceView: View {
         NavigationSplitView {
             Sidebar(store: store).navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 360)
         } detail: {
-            NativeCanvas(store: store, viewportRequest: store.viewportRequest, tool: store.tool, toolbarFrame: toolbarFrame)
+            NativeCanvas(store: store, viewportRequest: store.viewportRequest, tool: store.tool, toolbarFrame: toolbarFrame,
+                         showsInteractions: store.showingInspector && store.inspectorTab == .prototype)
                 .clipped()
                 .overlay(alignment: .topTrailing) {
                     FindOverlay(store: store, find: store.find)

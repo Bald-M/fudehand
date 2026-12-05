@@ -256,3 +256,32 @@ private func guides(_ effects: [InteractionEffect]) -> [Guide]? {
     #expect(machine.escape() == [.cancelConnector] && machine.isIdle)
     #expect(machine.pointerUp(at: Point(x: 60, y: 60), context: ctx) == [])
 }
+
+@Test func draggingFromTheInteractionHandleLinksTheLayer() {
+    var machine = CanvasInteraction()
+    let ctx = context(selection: ["a"])
+    let link = InteractionLink.new(source: "a")
+    #expect(down(&machine, 100, 100, hit: .interactionHandle("a"), context: ctx) == [])
+    #expect(machine.pointerDragged(to: Point(x: 102, y: 100), modifiers: [], context: ctx) == [])
+    #expect(machine.pointerDragged(to: Point(x: 150, y: 100), modifiers: [], context: ctx) == [.dragLink(link, Point(x: 300, y: 200))])
+    #expect(machine.pointerUp(at: Point(x: 160, y: 110), context: ctx) == [.endLink(link, Point(x: 320, y: 220))])
+    #expect(machine.isIdle)
+    // A press on the handle without a drag does nothing.
+    _ = down(&machine, 100, 100, hit: .interactionHandle("a"), context: ctx)
+    #expect(machine.pointerUp(at: Point(x: 100, y: 100), context: ctx) == [])
+}
+
+@Test func draggingAnInteractionLinesEndRetargetsItAndClickingItSelectsItsLayer() {
+    var machine = CanvasInteraction()
+    let ctx = context()
+    let link = InteractionLink.retarget(source: "a", index: 1)
+    #expect(down(&machine, 100, 100, hit: .interactionEnd("a", 1), context: ctx) == [])
+    #expect(machine.pointerDragged(to: Point(x: 150, y: 100), modifiers: [], context: ctx) == [.dragLink(link, Point(x: 300, y: 200))])
+    #expect(machine.escape() == [.cancelLink] && machine.isIdle)
+    _ = down(&machine, 100, 100, hit: .interactionEnd("a", 1), context: ctx)
+    #expect(machine.pointerUp(at: Point(x: 101, y: 100), context: ctx) == [.select(["a"])])
+    // Focus leaving mid-drag abandons the link.
+    _ = down(&machine, 100, 100, hit: .interactionEnd("a", 1), context: ctx)
+    _ = machine.pointerDragged(to: Point(x: 150, y: 100), modifiers: [], context: ctx)
+    #expect(machine.cancel() == [.cancelLink])
+}

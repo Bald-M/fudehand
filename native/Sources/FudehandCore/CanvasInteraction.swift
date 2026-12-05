@@ -43,6 +43,10 @@ public enum HitTarget: Equatable, Sendable {
     case connectorLabel(String, Int)
     /// An annotation marker; markers sit above everything else on the canvas.
     case annotation(String)
+    /// The handle beside the selected layer that a new interaction line is dragged out of (Prototype tab only).
+    case interactionHandle(String)
+    /// The end of the line of a layer's interaction at that position in its list (Prototype tab only).
+    case interactionEnd(String, Int)
 }
 
 public enum PointerButton: Equatable { case primary, middle }
@@ -86,6 +90,12 @@ public enum InteractionEffect: Equatable {
     case toggleAnnotation(String)
     /// Annotate tool: starts a new annotation on a layer at a point in canvas coordinates.
     case annotate(String, Point)
+    /// Where the end of an interaction line being dragged is now, in canvas coordinates.
+    case dragLink(InteractionLink, Point)
+    /// The interaction line was dropped there (canvas coordinates): the App links it to the frame under that point.
+    case endLink(InteractionLink, Point)
+    /// The interaction line being dragged was abandoned; nothing changes.
+    case cancelLink
 }
 
 public struct InteractionContext {
@@ -147,6 +157,7 @@ public struct CanvasInteraction {
         case marquee(origin: Point, base: Set<String>)
         case creating(NodeType, origin: Point)
         case connecting(ConnectorDrag, origin: Point, started: Bool)
+        case linking(InteractionLink, origin: Point, started: Bool)
         case panning(origin: Point, viewport: Viewport)
     }
 
@@ -197,6 +208,12 @@ public struct CanvasInteraction {
         let id: String
         switch hit {
         case .annotation: return []
+        case .interactionHandle(let source):
+            state = .linking(.new(source: source), origin: point, started: false)
+            return []
+        case .interactionEnd(let source, let index):
+            state = .linking(.retarget(source: source, index: index), origin: point, started: false)
+            return []
         case .connectionPoint(let id, let anchor):
             state = .connecting(.connect(id, anchor: anchor), origin: point, started: false)
             return []
@@ -291,6 +308,11 @@ public struct CanvasInteraction {
             return (started ? [] : [.beginConnector(drag)])
                 + [.dragConnector(drag, CanvasGeometry.screenToWorld(point, viewport: context.viewport),
                                   constrained: modifiers.contains(.shift), freely: modifiers.contains(.control))]
+        case .linking(let link, let origin, let started):
+            let dx = point.x - origin.x, dy = point.y - origin.y
+            guard started || (dx * dx + dy * dy).squareRoot() > Self.dragThreshold else { return [] }
+            state = .linking(link, origin: origin, started: true)
+            return [.dragLink(link, CanvasGeometry.screenToWorld(point, viewport: context.viewport))]
         case .panning(let origin, let viewport):
             return [.pan(Viewport(x: viewport.x + point.x - origin.x, y: viewport.y + point.y - origin.y, scale: viewport.scale))]
         }
@@ -308,15 +330,23 @@ public struct CanvasInteraction {
         case .resizing(let resizing): return resizing.started ? [.endGesture, .guides([])] : []
         case .marquee, .creating: return [.marquee(nil)]
         case .connecting(let drag, _, let started): return started ? [drag.isNew ? .cancelConnector : .endConnector(drag)] : []
+        case .linking(_, _, let started): return started ? [.cancelLink] : []
         default: return []
         }
     }
 
-    /// Esc while drawing or changing a connector abandons it; nil when no such gesture is in progress.
+    /// Esc while drawing or changing a connector, or dragging an interaction line, abandons it; nil when no such gesture is in progress.
     public mutating func escape() -> [InteractionEffect]? {
-        guard case .connecting(_, _, let started) = state else { return nil }
-        state = .idle
-        return started ? [.cancelConnector] : []
+        switch state {
+        case .connecting(_, _, let started):
+            state = .idle
+            return started ? [.cancelConnector] : []
+        case .linking(_, _, let started):
+            state = .idle
+            return started ? [.cancelLink] : []
+        default:
+            return nil
+        }
     }
 
     private mutating func finish(at point: Point, context: InteractionContext) -> [InteractionEffect] {
@@ -330,6 +360,11 @@ public struct CanvasInteraction {
             return [.marquee(nil)]
         case .connecting(let drag, _, let started):
             return started ? [.endConnector(drag)] : []
+        case .linking(let link, _, let started):
+            // Clicking a line's end without dragging it selects the line's layer.
+            if started { return [.endLink(link, CanvasGeometry.screenToWorld(point, viewport: context.viewport))] }
+            if case .retarget(let source, _) = link { return [.select([source])] }
+            return []
         case .moving:
             return [.endGesture, .guides([])]
         case .resizing(let resizing):

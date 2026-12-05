@@ -77,6 +77,31 @@ enum CanvasBenchmark {
     } }
 }
 
+/// Drag and hover with the Prototype tab shown (#327): every frame's first child navigates to the next frame, so the canvas draws
+/// one interaction line per frame and works them out again after each document change of the drag.
+@Test(.enabled(if: CanvasBenchmark.enabled)) @MainActor func interactionLinesBenchmark() {
+    for frames in [10, 40, 100, 320] {
+        var document = CanvasBenchmark.document(frames: frames)
+        for index in document.nodes.indices {
+            document.nodes[index].children[0].interactions = [DesignInteraction(.navigate(destination: "f\((index + 1) % frames)", transition: PrototypeTransition()))]
+        }
+        let h = CanvasHarness(document: document)
+        defer { h.dispose() }
+        h.canvas.showsInteractions = true
+        #expect(h.canvas.overlay.interactionLineCount == frames)
+        let label = NSPoint(x: 5, y: 88)
+        h.send(.leftMouseDown, at: label)
+        let drag = CanvasBenchmark.time(200) { run in
+            h.send(.leftMouseDragged, at: NSPoint(x: label.x + 4 + Double(run), y: label.y + Double(run % 7)))
+        }
+        h.send(.leftMouseUp, at: label)
+        let hover = CanvasBenchmark.time(1000) { _ in _ = h.canvas.hitTarget(at: NSPoint(x: 520, y: 130)) }
+        let pan = CanvasBenchmark.time(200) { run in h.request(Viewport(x: Double(run % 50), y: 100, scale: 1)) }
+        print(String(format: "[bench] interactionLines layers=%d lines=%d dragEvent=%.2fms hoverHit=%.3fms viewport=%.2fms",
+                     document.nodeCount, frames, drag, hover, pan))
+    }
+}
+
 /// Pan compositing cost (#241): Core Animation's GPU time for each frame of a pan, rendered offscreen with `CARenderer` the way
 /// the window server composites the canvas. *live* draws every top-level layer as it is (the canvas before #241); *moving* is
 /// what the canvas shows while the view moves: layers off screen left out and frames with effects drawn as their bitmaps.

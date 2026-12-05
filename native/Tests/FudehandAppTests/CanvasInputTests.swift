@@ -22,6 +22,7 @@ final class RecordingHost: CanvasHost {
     }
     func canvasEndConnector(_ drag: ConnectorDrag, scale: Double) { store.canvasEndConnector(drag, scale: scale) }
     func canvasCancelConnector() { store.canvasCancelConnector() }
+    func canvasLink(_ link: InteractionLink, to destination: String?) { store.canvasLink(link, to: destination) }
     func canvasInsert(_ id: String, into connector: String) { store.canvasInsert(id, into: connector) }
     func canvasAddLabel(_ connector: String, at point: Point) { store.canvasAddLabel(connector, at: point) }
     func canvasConnectorMenu(_ id: String, waypoint: Int?, at point: Point) -> NSMenu { store.canvasConnectorMenu(id, waypoint: waypoint, at: point) }
