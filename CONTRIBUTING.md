@@ -91,10 +91,9 @@ Keep the PR as a **draft** until verification, evidence, and external dependenci
 
 GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs on every pull request and every push to `main`, on a macOS 15 runner: `pnpm version:check` and `pnpm check`, `pnpm test:native`, and `pnpm build:native` with `pnpm package:native`. All three jobs must pass before merging.
 
-CI cannot check the App on screen, and a local failure is quicker to fix, so before merging these must also pass locally:
+The full test suites run only in CI; do not run `pnpm check` or the whole of `pnpm test:native` locally as a gate. CI cannot check the App on screen, so before merging these must pass locally:
 
-- [ ] `pnpm check`
-- [ ] `pnpm test:native`
+- [ ] The tests for what you changed (see "Run a single test" above)
 - [ ] For native UI changes: `pnpm build:native`, plus a check in the real App in both light and dark appearance; for new or changed copy, also in each UI language
 
 When fixing a bug, first write a test that reproduces it. Testable rules belong in `FudehandCore` (no AppKit dependency). Never delete or skip a valid test to make a check pass.

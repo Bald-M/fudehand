@@ -226,6 +226,8 @@ Layers can have interactions that turn the design document into a clickable prot
 
 ## Verification
 
+CI runs these on every PR; see "Verification gate" in [CONTRIBUTING.md](../CONTRIBUTING.md) for what to run locally.
+
 ```bash
 pnpm test:native
 pnpm check
