@@ -111,7 +111,12 @@ final class FudehandCanvasView: NSView {
     private(set) var connecting: String?
     /// Whether the inspector shows its Prototype tab: the canvas then draws interaction lines and lets them be dragged.
     var showsInteractions = false {
-        didSet { if showsInteractions != oldValue { refreshOverlay() } }
+        didSet {
+            guard showsInteractions != oldValue else { return }
+            // Leaving the Prototype tab mid-drag abandons the line, which is no longer shown.
+            if !showsInteractions, linkDrag != nil { apply(interaction.cancel()) }
+            refreshOverlay()
+        }
     }
     /// The interaction lines of the document shown, worked out when first needed after each change.
     private var interactionLayout: InteractionLines.Layout?
@@ -334,6 +339,10 @@ final class FudehandCanvasView: NSView {
         if let hover, !next.contains(hover) { self.hover = nil; host?.canvasHover(nil) }
         if let connecting, !next.contains(connecting) { self.connecting = nil }
         interactionLayout = nil
+        // A line's end is known by its position in its layer's list: an edit to that list during the drag abandons it.
+        if let drag = linkDrag, previous.node(drag.link.source)?.interactions != next.node(drag.link.source)?.interactions {
+            apply(interaction.cancel())
+        }
         refreshOverlay()
     }
 
@@ -543,13 +552,15 @@ final class FudehandCanvasView: NSView {
     /// The single selected layer that shows the handle new interaction lines are dragged out of.
     var interactionSource: String? {
         guard showsInteractions, tool == .move, selection.count == 1, let id = selection.first, index.node(id)?.type != .connector,
-              isEditable(id) else { return nil }
+              isEditable(id), index.ancestry(of: id).allSatisfy({ index.node($0)?.visible ?? false }) else { return nil }
         return id
     }
 
-    /// The top-level frame a dragged interaction line would land on.
+    /// The top-level frame a dragged interaction line would land on and change something there; outlined while dragging.
     private var linkTarget: String? {
-        linkDrag.flatMap { InteractionLines.destination(at: $0.point, in: document) }
+        guard let drag = linkDrag, let frame = InteractionLines.destination(at: drag.point, in: document),
+              var node = index.node(drag.link.source) else { return nil }
+        return InteractionLines.link(drag.link, to: frame, in: &node, holdingFrame: index.ancestry(of: drag.link.source).first) ? frame : nil
     }
 
     /// What the overlay draws for interactions: nothing unless the Prototype tab is shown. With a selection, the lines from or
@@ -564,7 +575,7 @@ final class FudehandCanvasView: NSView {
             let related = selection.isEmpty || selection.contains(line.destination) || index.ancestry(of: line.source).contains(where: selection.contains)
             if related { drawing.lines.append(line) } else { drawing.fadedLines.append(line) }
         }
-        drawing.missing = layout.missing.map(\.point)
+        drawing.missing = layout.missing.map { ($0.point, $0.order) }
         if let id = interactionSource, let rect = index.worldRect(id) { drawing.handle = rect }
         if let drag = linkDrag {
             switch drag.link {
@@ -606,9 +617,6 @@ final class FudehandCanvasView: NSView {
                CanvasOverlay.interactionHandleRect(of: rect, viewport: liveViewport).insetBy(dx: -2, dy: -2).contains(screen) {
                 return .interactionHandle(id)
             }
-            if let line = currentInteractionLayout.lines.last(where: { isNear($0.end, screen, CanvasOverlay.handleHitRadius) && isEditable($0.source) }) {
-                return .interactionEnd(line.source, line.index)
-            }
         }
         if let id = selectedConnector {
             if let handle = ConnectorEditing.handles(of: id, in: index, scale: liveViewport.scale).first(where: { isNear($0.point, screen, CanvasOverlay.handleHitRadius) }) {
@@ -626,6 +634,11 @@ final class FudehandCanvasView: NSView {
                     return .handle(id, handle)
                 }
             }
+        }
+        // An arrowhead lies under the selected layer's resize handles, which come first.
+        if showsInteractions, tool == .move,
+           let line = currentInteractionLayout.lines.last(where: { isNear($0.end, screen, CanvasOverlay.handleHitRadius) && isEditable($0.source) }) {
+            return .interactionEnd(line.source, line.index)
         }
         for node in document.nodes.reversed() where node.type == .frame && node.visible && !node.locked {
             if CanvasOverlay.labelRect(for: node, viewport: liveViewport).contains(screen) { return .label(node.id) }

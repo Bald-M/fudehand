@@ -57,18 +57,58 @@ private func document() -> DesignDocument {
     h.click(NSPoint(x: 50, y: 140))
     #expect(h.store.selection == ["card"] && h.canvas.overlay.showsInteractionHandle && h.canvas.overlay.connectionPointCount == 0)
     #expect(h.canvas.hitTarget(at: NSPoint(x: 134, y: 145)) == .interactionHandle("card"))
-    h.drag(from: NSPoint(x: 134, y: 145), to: NSPoint(x: 300, y: 300), release: false)
+    h.drag(from: NSPoint(x: 134, y: 145), to: NSPoint(x: 700, y: 300), release: false)
     // The line being dragged is drawn to the pointer.
     #expect(h.canvas.overlay.interactionLineCount == 2)
-    h.send(.leftMouseUp, at: NSPoint(x: 300, y: 300))
-    #expect(h.node("card")?.interactions.last == DesignInteraction(.navigate(destination: "home", transition: PrototypeTransition())))
+    h.send(.leftMouseUp, at: NSPoint(x: 700, y: 300))
+    #expect(h.node("card")?.interactions.last == DesignInteraction(.navigate(destination: "detail", transition: PrototypeTransition())))
     #expect(h.store.editor.undoName == "Add Interaction" && h.canvas.linkDrag == nil)
     #expect(h.canvas.overlay.interactionLineCount == 2)
     h.store.undo()
     #expect(h.node("card")?.interactions.count == 1)
-    // Dropped on no frame, it adds nothing.
+    // Dropped on no frame, or on the frame holding the layer (a short drag), it adds nothing.
     h.drag(from: NSPoint(x: 134, y: 145), to: NSPoint(x: 500, y: 650))
+    h.drag(from: NSPoint(x: 134, y: 145), to: NSPoint(x: 160, y: 160))
     #expect(h.node("card")?.interactions.count == 1)
+}
+
+@Test @MainActor func lockedOrHiddenLayersOfferNoHandleAndLockedLinesCannotBeDragged() {
+    let h = harness()
+    defer { h.dispose() }
+    h.store.updateNode("home", "Lock") { $0.locked = true }
+    h.store.setSelection(["card"])
+    #expect(!h.canvas.overlay.showsInteractionHandle && h.canvas.hitTarget(at: NSPoint(x: 600, y: 145)) != .interactionEnd("card", 0))
+    h.store.updateNode("home", "Unlock") { $0.locked = false }
+    h.store.updateNode("card", "Hide") { $0.visible = false }
+    h.store.setSelection(["card"])
+    #expect(!h.canvas.overlay.showsInteractionHandle)
+}
+
+@Test @MainActor func leavingThePrototypeTabOrAnEditDuringADragAbandonsIt() {
+    let h = harness()
+    defer { h.dispose() }
+    h.drag(from: NSPoint(x: 600, y: 145), to: NSPoint(x: 300, y: 300), release: false)
+    h.canvas.showsInteractions = false
+    #expect(h.canvas.linkDrag == nil)
+    h.send(.leftMouseUp, at: NSPoint(x: 300, y: 300))
+    #expect(h.node("card")?.interactions == document().node("card")?.interactions)
+    h.canvas.showsInteractions = true
+    h.drag(from: NSPoint(x: 600, y: 145), to: NSPoint(x: 500, y: 650), release: false)
+    // An Agent adds an interaction in front of the one being dragged.
+    h.store.updateNode("card", "Agent: Update Layer") { $0.interactions.insert(DesignInteraction(.back), at: 0) }
+    #expect(h.canvas.linkDrag == nil)
+    h.send(.leftMouseUp, at: NSPoint(x: 500, y: 650))
+    #expect(h.node("card")?.interactions.count == 2)
+}
+
+@Test @MainActor func aSelectedFramesResizeHandleComesBeforeAnArrowheadUnderIt() {
+    // detail's left-middle handle sits at (600, 250); move card so its line ends there.
+    let h = harness()
+    defer { h.dispose() }
+    h.store.updateNode("card", "Move") { $0.y = 125 }
+    #expect(h.canvas.hitTarget(at: NSPoint(x: 600, y: 250)) == .interactionEnd("card", 0))
+    h.store.setSelection(["detail"])
+    #expect(h.canvas.hitTarget(at: NSPoint(x: 600, y: 250)) == .handle("detail", .left))
 }
 
 @Test @MainActor func draggingALinesEndRetargetsOrRemovesIt() {

@@ -35,6 +35,8 @@ public enum InteractionLines {
         public var source: String
         public var index: Int
         public var point: Point
+        /// How many missing marks of the same layer come before this one; the overlay draws them side by side.
+        public var order: Int
     }
 
     public struct Layout: Equatable, Sendable {
@@ -46,7 +48,7 @@ public enum InteractionLines {
     static let endInset = 24.0
 
     /// The lines of every shown layer (with every ancestor shown) in depth-first order. A destination frame that is hidden gets no
-    /// line, as there is nothing on the canvas to point at; one that no longer exists is marked as missing.
+    /// line, as there is nothing on the canvas to point at; one that was deleted or is no longer a top-level frame is marked as missing.
     public static func layout(in index: DesignIndex) -> Layout {
         let document = index.document
         var frames: [String: DesignNode] = [:]
@@ -62,7 +64,8 @@ public enum InteractionLines {
                 default: continue
                 }
                 guard let frame = frames[destination] else {
-                    layout.missing.append(Missing(source: node.id, index: position, point: Point(x: rect.maxX, y: rect.midY)))
+                    let order = layout.missing.filter { $0.source == node.id }.count
+                    layout.missing.append(Missing(source: node.id, index: position, point: Point(x: rect.maxX, y: rect.midY), order: order))
                     continue
                 }
                 guard frame.visible else { continue }
@@ -93,13 +96,14 @@ public enum InteractionLines {
     }
 
     /// Drops a link on a destination frame (nil: on no frame). A new link adds *On click → Navigate to* that frame with the
-    /// default transition; dropped on no frame it does nothing. A retargeted one keeps its action and settings and changes only
+    /// default transition; dropped on no frame, or on the frame holding its layer (where a short drag from the handle lands), it
+    /// does nothing. A retargeted one keeps its action and settings and changes only
     /// the frame, except that an overlay cannot open over the frame holding its layer; dropped on no frame it removes the
     /// interaction. Returns whether the layer changed.
     public static func link(_ link: InteractionLink, to destination: String?, in node: inout DesignNode, holdingFrame: String?) -> Bool {
         switch link {
         case .new:
-            guard let destination else { return false }
+            guard let destination, destination != holdingFrame else { return false }
             node.interactions.append(DesignInteraction(.navigate(destination: destination, transition: PrototypeTransition())))
             return true
         case .retarget(_, let index):

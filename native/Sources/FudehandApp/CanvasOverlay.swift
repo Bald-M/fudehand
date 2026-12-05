@@ -52,8 +52,9 @@ final class CanvasOverlay: NSView {
     struct Interactions {
         var lines: [InteractionLine] = []
         var fadedLines: [InteractionLine] = []
-        /// Where the marks of interactions whose destination frame was deleted go: beside their layers' right edges.
-        var missing: [Point] = []
+        /// The marks of interactions whose destination frame is gone: beside their layers' right edges, the nth mark of a layer
+        /// the nth past where its interaction handle goes.
+        var missing: [(point: Point, order: Int)] = []
         /// The rectangle of the layer that shows the interaction handle.
         var handle: Rect?
         /// The line being dragged, from its start to the pointer.
@@ -306,8 +307,8 @@ final class CanvasOverlay: NSView {
         }
         // A missing destination: a small ring with a cross, just right of the layer.
         let missing = CGMutablePath()
-        for point in interactions.missing {
-            let center = CGPoint(x: screen(point).x + Self.interactionHandleOffset, y: screen(point).y), radius = 6.0, arm = 2.5
+        for (point, order) in interactions.missing {
+            let center = CGPoint(x: screen(point).x + Self.interactionHandleOffset + 16 * Double(order + 1), y: screen(point).y), radius = 6.0, arm = 2.5
             missing.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius))
             missing.move(to: CGPoint(x: center.x - arm, y: center.y - arm)); missing.addLine(to: CGPoint(x: center.x + arm, y: center.y + arm))
             missing.move(to: CGPoint(x: center.x - arm, y: center.y + arm)); missing.addLine(to: CGPoint(x: center.x + arm, y: center.y - arm))

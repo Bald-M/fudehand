@@ -64,7 +64,7 @@ private func overlay(_ destination: String) -> DesignInteraction {
     ])
     let layout = InteractionLines.layout(in: DesignIndex(document))
     #expect(layout.lines.isEmpty)
-    #expect(layout.missing == [InteractionLines.Missing(source: "gone", index: 1, point: Point(x: 120, y: 120))])
+    #expect(layout.missing == [InteractionLines.Missing(source: "gone", index: 1, point: Point(x: 120, y: 120), order: 0)])
 }
 
 @Test func theDestinationUnderAPointIsTheTopmostVisibleTopLevelFrame() {
@@ -82,8 +82,9 @@ private func overlay(_ destination: String) -> DesignInteraction {
     // A new link navigates to the frame it was dropped on.
     #expect(InteractionLines.link(.new(source: "go"), to: "detail", in: &node, holdingFrame: "home"))
     #expect(node.interactions.last == navigate("detail"))
-    // Dropped on nothing, a new link does nothing.
+    // Dropped on nothing, or on the frame holding the layer, a new link does nothing.
     #expect(!InteractionLines.link(.new(source: "go"), to: nil, in: &node, holdingFrame: "home"))
+    #expect(!InteractionLines.link(.new(source: "go"), to: "home", in: &node, holdingFrame: "home"))
     // Retargeting keeps the action and its settings.
     #expect(InteractionLines.link(.retarget(source: "go", index: 0), to: "menu", in: &node, holdingFrame: "home"))
     #expect(node.interactions[0] == overlay("menu"))
