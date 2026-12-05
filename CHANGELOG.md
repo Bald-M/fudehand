@@ -10,6 +10,12 @@ names from [GLOSSARY.md](GLOSSARY.md).
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-05
+
+### Summary
+
+A release on top of v0.0.6, mostly fixes. Instances keep their overrides, ids, and links through more edits to the main component, and interactions, connectors, and timer rotations follow copies and resets. Connectors route around the layers in containers, attach to steps inside swimlanes, and start on the outline of rotated shapes. Prototype playback clicks where re-flowed layers are drawn, and *Progress* animations keep glass and background blur inside the part shown. *Find* (⌘F) also matches connector labels. The *Prototype* tab draws interaction lines on the canvas that you can drag to add, change, or remove *Navigate to* and *Open Overlay* interactions, and the window toolbar now spans the whole window with the inspector below it. *Export as HTML…* keeps layer effects as CSS, the chat panel's default DeepSeek model is now `deepseek-flash`, and a goal set with `/goal` no longer ends early on an empty model reply. Project files are now format version 20; older files still open, and earlier versions of Fudehand cannot open files saved by this one.
+
 ### Added
 
 - *Edit → Find* (⌘F) and `design_find_nodes` also find connectors by the text of their labels (#301).
@@ -39,6 +45,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 - Resetting the interaction, connector, or timer rotation of a layer inside an instance points it at the instance's own layers instead of the main component's, and it follows the main component again (#287).
 - A layer with both a drop shadow and a layer blur keeps the blurred edge of its shadow: the canvas measured how far the layer paints by the larger of the two instead of adding the blur to the shadow, so a canvas bitmap could cut off the shadow's blur and a layer whose shadow was still in view could be left out (#295).
 - A main component cut and then pasted into a selected component set keeps its id, so its instances stay linked to the new variant instead of becoming ordinary layers when the file is opened again (#300).
+- Opening a document again after the canvas ran out of its pixel budget for bitmaps no longer composites its glass and blur effects live at once: its layers wait for their bitmaps again and show without effects until then (#298).
 - Chat panel with DeepSeek: the default model is now `deepseek-flash`. The previous default, `deepseek-chat`, was discontinued by DeepSeek on 2026-07-24 and is not in its model list, so the context ring had no context window for it (#169).
 - Chat panel goal mode (`/goal`): a reply from the model with no text and no tool calls no longer ends the goal before it is done; the Agent is told to go on, as after a progress note (#332).
 
@@ -288,7 +295,8 @@ The first release of ui-atlas: a native macOS AI design tool that runs locally. 
 - After the rename, the app bundle is `dist/ui-atlas.app`, the control channel lives at `~/Library/Application Support/ui-atlas/control.sock`, and the Keychain service name is `ui-atlas.agent`. A chat panel API key saved in the Keychain before the rename must be entered again (#45).
 - See the [README](README.md) for Codex approval settings for MCP tool calls (#33); see [ADR 0003](docs/adr/0003-agent-mcp.md) for the design of MCP, the control channel, and the chat panel (#27).
 
-[Unreleased]: https://github.com/Bald-M/fudehand/compare/v0.0.6...HEAD
+[Unreleased]: https://github.com/Bald-M/fudehand/compare/v0.0.7...HEAD
+[0.0.7]: https://github.com/Bald-M/fudehand/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/Bald-M/fudehand/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/Bald-M/fudehand/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/Bald-M/fudehand/compare/v0.0.3...v0.0.4
