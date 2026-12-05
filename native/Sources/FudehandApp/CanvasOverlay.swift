@@ -2,7 +2,7 @@ import AppKit
 import FudehandCore
 
 /// Screen-space decorations drawn above the layers: frame layout guides, hover, selection box, resize handles, top-level frame
-/// names, marquee selection, snapping guides, and annotation markers. Never receives pointer input (the canvas hit-tests markers
+/// names, marquee selection, snapping guides, annotation markers, and (Prototype tab) interaction lines. Never receives pointer input (the canvas hit-tests markers
 /// with `markerRect`), and layout guides never appear in snapshots or playback.
 final class CanvasOverlay: NSView {
     override var isFlipped: Bool { true }
@@ -17,6 +17,14 @@ final class CanvasOverlay: NSView {
     private let connectorHandleLayer = CAShapeLayer()
     private let bendHandleLayer = CAShapeLayer()
     private let connectionPointLayer = CAShapeLayer()
+    /// Interaction lines: those standing out and those faded, each with the dots they leave from and the arrows they end in;
+    /// the line being dragged; the handle new lines are dragged out of; and the marks of interactions whose frame was deleted.
+    private let interactionLineLayer = CAShapeLayer()
+    private let interactionTipLayer = CAShapeLayer()
+    private let fadedInteractionLineLayer = CAShapeLayer()
+    private let fadedInteractionTipLayer = CAShapeLayer()
+    private let interactionHandleLayer = CAShapeLayer()
+    private let missingInteractionLayer = CAShapeLayer()
     private let labelHost = CALayer()
     private let layoutGuideHost = CALayer()
     /// One shape per drawn layout guide, reused across renders; the first `layoutGuideCount` are in use.
@@ -35,6 +43,30 @@ final class CanvasOverlay: NSView {
     static let connectionPointRadius = 4.0
     static let labelHeight = 16.0
     static let labelFont = NSFont.systemFont(ofSize: 11, weight: .medium)
+    /// How far the interaction handle's center sits right of the selected layer's right edge, and its radius (screen points);
+    /// its click target is 16 × 16 or more.
+    static let interactionHandleOffset = 14.0
+    static let interactionHandleRadius = 6.0
+
+    /// What the Prototype tab adds to the overlay, in canvas coordinates.
+    struct Interactions {
+        var lines: [InteractionLine] = []
+        var fadedLines: [InteractionLine] = []
+        /// The marks of interactions whose destination frame is gone: beside their layers' right edges, the nth mark of a layer
+        /// the nth past where its interaction handle goes.
+        var missing: [(point: Point, order: Int)] = []
+        /// The rectangle of the layer that shows the interaction handle.
+        var handle: Rect?
+        /// The line being dragged, from its start to the pointer.
+        var preview: (start: Point, end: Point)?
+    }
+
+    /// The screen rectangle of the interaction handle beside a layer's rectangle.
+    static func interactionHandleRect(of rect: Rect, viewport: Viewport) -> NSRect {
+        let screen = screenRect(rect, viewport: viewport)
+        let size = max(2 * interactionHandleRadius, 16)
+        return NSRect(x: screen.maxX + interactionHandleOffset - size / 2, y: screen.midY - size / 2, width: size, height: size)
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -45,7 +77,11 @@ final class CanvasOverlay: NSView {
         marqueeLayer.lineWidth = 1
         guideLayer.lineWidth = 1
         for shape in [connectorHandleLayer, bendHandleLayer, connectionPointLayer] { shape.lineWidth = 1 }
-        for shape in [hoverLayer, fieldRowLayer, selectionLayer, connectionPointLayer, handleLayer, bendHandleLayer, connectorHandleLayer, marqueeLayer, guideLayer] {
+        for shape in [interactionLineLayer, fadedInteractionLineLayer, missingInteractionLayer] { shape.lineWidth = 1.5 }
+        interactionHandleLayer.lineWidth = 1.5
+        for shape in [fadedInteractionLineLayer, fadedInteractionTipLayer, interactionLineLayer, interactionTipLayer, missingInteractionLayer,
+                      hoverLayer, fieldRowLayer, selectionLayer, connectionPointLayer, handleLayer, bendHandleLayer, connectorHandleLayer,
+                      interactionHandleLayer, marqueeLayer, guideLayer] {
             shape.fillColor = nil
             shape.actions = DesignRenderer.noActions
             layer?.addSublayer(shape)
@@ -68,6 +104,12 @@ final class CanvasOverlay: NSView {
     /// How many connection points and connector handles are drawn; for tests.
     var connectionPointCount: Int { Self.subpaths(connectionPointLayer.path) }
     var connectorHandleCount: Int { Self.subpaths(connectorHandleLayer.path) + Self.subpaths(bendHandleLayer.path) }
+    /// How many interaction lines are drawn standing out and faded (the one being dragged counts as standing out), how many
+    /// missing-destination marks, and whether the interaction handle is shown; for tests.
+    var interactionLineCount: Int { Self.subpaths(interactionLineLayer.path) }
+    var fadedInteractionLineCount: Int { Self.subpaths(fadedInteractionLineLayer.path) }
+    var missingInteractionCount: Int { Self.subpaths(missingInteractionLayer.path) / 3 }
+    var showsInteractionHandle: Bool { !(interactionHandleLayer.path?.isEmpty ?? true) }
 
     private static func subpaths(_ path: CGPath?) -> Int {
         var count = 0
@@ -88,7 +130,8 @@ final class CanvasOverlay: NSView {
         super.layout()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for shape in [hoverLayer, fieldRowLayer, selectionLayer, connectionPointLayer, handleLayer, bendHandleLayer, connectorHandleLayer, marqueeLayer, guideLayer, labelHost, layoutGuideHost, markerHost] { shape.frame = bounds }
+        for shape in [hoverLayer, fieldRowLayer, selectionLayer, connectionPointLayer, handleLayer, bendHandleLayer, connectorHandleLayer, marqueeLayer, guideLayer, labelHost, layoutGuideHost, markerHost,
+                      interactionLineLayer, interactionTipLayer, fadedInteractionLineLayer, fadedInteractionTipLayer, interactionHandleLayer, missingInteractionLayer] { shape.frame = bounds }
         CATransaction.commit()
     }
 
@@ -118,6 +161,14 @@ final class CanvasOverlay: NSView {
             marqueeLayer.strokeColor = accent
             marqueeLayer.fillColor = NSColor.controlAccentColor.withAlphaComponent(0.12).cgColor
             guideLayer.strokeColor = NSColor.systemRed.cgColor
+            interactionLineLayer.strokeColor = accent
+            interactionTipLayer.fillColor = accent
+            fadedInteractionLineLayer.strokeColor = accent.copy(alpha: 0.3)
+            fadedInteractionTipLayer.fillColor = accent.copy(alpha: 0.3)
+            interactionHandleLayer.strokeColor = NSColor.white.cgColor
+            interactionHandleLayer.fillColor = accent
+            missingInteractionLayer.strokeColor = NSColor.systemRed.cgColor
+            missingInteractionLayer.fillColor = NSColor.textBackgroundColor.cgColor
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -162,7 +213,8 @@ final class CanvasOverlay: NSView {
     func render(viewport: Viewport, index: DesignIndex, selection: Set<String>, hover: String?,
                 marquee: Rect?, guides: [Guide], handlesFor handleTarget: String?,
                 markers: [(id: String, count: Int, anchor: Point)] = [], expanded: String? = nil,
-                connectionPoints: [Point] = [], connectorHandles: [ConnectorHandle] = [], insertTarget: String? = nil, fieldRow: Rect? = nil) {
+                connectionPoints: [Point] = [], connectorHandles: [ConnectorHandle] = [], insertTarget: String? = nil, fieldRow: Rect? = nil,
+                interactions: Interactions? = nil) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         func outline(_ ids: [String]) -> CGPath {
@@ -222,10 +274,64 @@ final class CanvasOverlay: NSView {
             }
         }
         guideLayer.path = guidePath
+        renderInteractions(interactions ?? Interactions(), viewport: viewport)
         renderLayoutGuides(index.guideFrames, viewport: viewport)
         renderLabels(document: index.document, viewport: viewport, selection: selection)
         renderMarkers(markers, expanded: expanded, viewport: viewport)
         CATransaction.commit()
+    }
+
+    private func renderInteractions(_ interactions: Interactions, viewport: Viewport) {
+        func screen(_ point: Point) -> CGPoint { CGPoint(x: point.x * viewport.scale + viewport.x, y: point.y * viewport.scale + viewport.y) }
+        func draw(_ lines: [(start: Point, end: Point, startDirection: Double, endDirection: Double)]) -> (CGPath, CGPath) {
+            let strokes = CGMutablePath(), tips = CGMutablePath()
+            for line in lines {
+                let start = screen(line.start), end = screen(line.end)
+                Self.addInteractionLine(from: start, to: end, startDirection: line.startDirection, endDirection: line.endDirection,
+                                        strokes: strokes, tips: tips)
+            }
+            return (strokes, tips)
+        }
+        func plain(_ line: InteractionLine) -> (Point, Point, Double, Double) { (line.start, line.end, line.startDirection, line.endDirection) }
+        var standing = interactions.lines.map(plain)
+        if let preview = interactions.preview {
+            let direction: Double = preview.end.x >= preview.start.x ? 1 : -1
+            standing.append((preview.start, preview.end, direction, direction))
+        }
+        (interactionLineLayer.path, interactionTipLayer.path) = draw(standing)
+        (fadedInteractionLineLayer.path, fadedInteractionTipLayer.path) = draw(interactions.fadedLines.map(plain))
+        interactionHandleLayer.path = interactions.handle.map {
+            let rect = Self.interactionHandleRect(of: $0, viewport: viewport)
+            let radius = Self.interactionHandleRadius
+            return CGPath(ellipseIn: CGRect(x: rect.midX - radius, y: rect.midY - radius, width: 2 * radius, height: 2 * radius), transform: nil)
+        }
+        // A missing destination: a small ring with a cross, just right of the layer.
+        let missing = CGMutablePath()
+        for (point, order) in interactions.missing {
+            let center = CGPoint(x: screen(point).x + Self.interactionHandleOffset + 16 * Double(order + 1), y: screen(point).y), radius = 6.0, arm = 2.5
+            missing.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius))
+            missing.move(to: CGPoint(x: center.x - arm, y: center.y - arm)); missing.addLine(to: CGPoint(x: center.x + arm, y: center.y + arm))
+            missing.move(to: CGPoint(x: center.x - arm, y: center.y + arm)); missing.addLine(to: CGPoint(x: center.x + arm, y: center.y - arm))
+        }
+        missingInteractionLayer.path = missing
+    }
+
+    /// One interaction line in screen space: a curve leaving its start and reaching its end horizontally, the way the directions
+    /// say, added to `strokes`; a dot at the start and an arrowhead at the end added to `tips`.
+    static func addInteractionLine(from start: CGPoint, to end: CGPoint, startDirection: Double, endDirection: Double,
+                                   strokes: CGMutablePath, tips: CGMutablePath) {
+        let reach = max(40, abs(end.x - start.x) / 2)
+        let arrow = 8.0
+        // The curve stops at the arrowhead's base, so its stroke does not blunt the tip.
+        let base = CGPoint(x: end.x - endDirection * arrow, y: end.y)
+        strokes.move(to: start)
+        strokes.addCurve(to: base, control1: CGPoint(x: start.x + startDirection * reach, y: start.y),
+                         control2: CGPoint(x: base.x - endDirection * reach, y: base.y))
+        tips.addEllipse(in: CGRect(x: start.x - 3, y: start.y - 3, width: 6, height: 6))
+        tips.move(to: end)
+        tips.addLine(to: CGPoint(x: base.x, y: end.y - arrow / 2))
+        tips.addLine(to: CGPoint(x: base.x, y: end.y + arrow / 2))
+        tips.closeSubpath()
     }
 
     private func renderLayoutGuides(_ frames: [DesignIndex.GuideFrame], viewport: Viewport) {

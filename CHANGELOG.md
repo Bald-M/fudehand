@@ -13,6 +13,7 @@ names from [GLOSSARY.md](GLOSSARY.md).
 ### Added
 
 - *Edit → Find* (⌘F) and `design_find_nodes` also find connectors by the text of their labels (#301).
+- Interaction lines: while the inspector shows its *Prototype* tab, the canvas draws a line from each layer to the frame its *Navigate to* or *Open Overlay* interaction goes to, with the selection's lines standing out and a mark where the frame was deleted. Dragging the selected layer's handle to a frame adds an interaction; dragging a line's arrowhead to another frame changes it, and to empty canvas removes it (#327).
 
 ### Changed
 
