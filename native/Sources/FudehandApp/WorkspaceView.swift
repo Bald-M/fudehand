@@ -24,11 +24,12 @@ struct WorkspaceView: View {
                 // Keeps the canvas wider than its toolbar when both side panels are dragged wide in a small window.
                 .frame(minWidth: 320)
                 .navigationTitle(store.isDirty ? L("%@ — Edited", store.title) : store.title)
+                // Inside the detail column the inspector sits below a toolbar that spans to the window's edge (#328).
+                .inspector(isPresented: $store.showingInspector) {
+                    InspectorPanel(store: store).inspectorColumnWidth(min: 260, ideal: 300, max: 520)
+                }
+                .toolbar { toolbar }
         }
-        .inspector(isPresented: $store.showingInspector) {
-            InspectorPanel(store: store).inspectorColumnWidth(min: 260, ideal: 300, max: 520)
-        }
-        .toolbar { toolbar }
         .storeAlert(store)
         .sheet(item: $store.sqlExport) { ExportSQLSheet(export: $0) }
     }
